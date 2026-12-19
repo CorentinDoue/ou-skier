@@ -3,7 +3,14 @@ import { setupCollect } from '@functions/collect/config';
 // Seul le préfixe `data/` de ce bucket est exposé, en lecture, via CloudFront.
 export const dataBucket = new sst.aws.Bucket('Data', { access: 'cloudfront' });
 
-export const router = new sst.aws.Router('Router');
+// Domaine acheté sur Route 53 : SST crée le certificat (us-east-1, requis par
+// CloudFront) et les enregistrements DNS dans la zone ou-skier.fr.
+export const router = new sst.aws.Router('Router', {
+  domain:
+    $app.stage === 'prod'
+      ? { name: 'ou-skier.fr', redirects: ['www.ou-skier.fr'] }
+      : undefined,
+});
 router.routeBucket('/data', dataBucket);
 
 // Le site ne charge que des fichiers statiques : la page et `data/forecast.json`.

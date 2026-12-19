@@ -8,6 +8,7 @@
     "start": "sst dev",
     "deploy": "sst deploy --stage prod",
     "collect:local": "tsx scripts/collect-local.ts",
+    "origins": "tsx scripts/build-origins.ts",
     "dev:front": "pnpm --filter @ski-planner/frontend dev",
     "fix:format": "prettier . --write --ignore-unknown",
     "test:all": "pnpm run test:format && pnpm run test:type && pnpm run test:unit",
@@ -18,7 +19,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.962.0",
     "@ski-planner/shared": "workspace:*",
-    "sst": "^3.17.25"
+    "sst": "4.17.2"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.159",

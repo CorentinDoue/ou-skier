@@ -8,6 +8,13 @@ import { createFsStorage } from '@functions/collect/fsStorage';
 import { runCollect } from '@functions/collect/run';
 
 const root = path.resolve(import.meta.dirname, '..');
+
+// Clés d'API locales : fichier `.env` à la racine (voir `.env.example`).
+try {
+  process.loadEnvFile(path.join(root, '.env'));
+} catch {
+  // Pas de fichier `.env` : les sources à clé sont simplement ignorées.
+}
 const result = await runCollect({
   storage: createFsStorage({
     publicDir: path.join(root, 'frontend/public'),

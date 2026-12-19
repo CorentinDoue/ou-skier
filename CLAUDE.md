@@ -1,4 +1,4 @@
-# Ski planner
+# Où skier
 
 Lire le [README](README.md) pour le principe et les commandes.
 

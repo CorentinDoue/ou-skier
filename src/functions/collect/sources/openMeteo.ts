@@ -1,6 +1,8 @@
 import {
+  cloudLayerAt,
   stationBands,
   type BandId,
+  type CloudLevel,
   type HourlyInput,
   type Station,
   type StationBandWeather,
@@ -9,24 +11,44 @@ import {
 const ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 const HOURLY_VARIABLES = [
   'temperature_2m',
+  'wet_bulb_temperature_2m',
   'precipitation',
-  'snow_depth',
   'freezing_level_height',
   'cloud_cover',
+  'cloud_cover_low',
   'wind_speed_10m',
   'wind_gusts_10m',
   'sunshine_duration',
+  'shortwave_radiation',
+] as const;
+/**
+ * Modèles moyennés heure par heure. Aucun n'est fiable seul en montagne :
+ * Météo-France (AROME/ARPEGE) est le plus fin mais s'arrête à 4 jours, ICON
+ * à 7 jours, le modèle européen va jusqu'à 15 jours.
+ */
+export const MODELS = [
+  'meteofrance_seamless',
+  'icon_seamless',
+  'ecmwf_ifs025',
 ] as const;
 /** Jours passés récupérés pour initialiser l'état de la neige. */
 const PAST_DAYS = 10;
 const FORECAST_DAYS = 16;
-const MAX_POINTS_PER_REQUEST = 40;
+const MAX_POINTS_PER_REQUEST = 20;
+
+/**
+ * Profil vertical des nuages : nébulosité par niveau de pression, pour savoir
+ * si l'on skie dans la couche, au-dessus ou en dessous. Seul le modèle
+ * Météo-France est assez fin pour cela, et seulement à 4 jours.
+ */
+const PROFILE_MODEL = 'meteofrance_seamless';
+const PROFILE_LEVELS = [925, 900, 850, 800, 750, 700, 650, 600] as const;
+const PROFILE_DAYS = 4;
 
 type Variable = (typeof HOURLY_VARIABLES)[number];
 
 interface OpenMeteoLocation {
-  elevation: number;
-  hourly: { time: string[] } & Record<Variable, (number | null)[]>;
+  hourly: { time: string[] } & Record<string, (number | null)[]>;
 }
 
 interface Point {
@@ -55,6 +77,7 @@ export const buildUrl = (points: Point[]): string => {
     // L'altitude demandée sert à corriger la température de la maille du modèle.
     elevation: points.map((point) => point.altM).join(','),
     hourly: HOURLY_VARIABLES.join(','),
+    models: MODELS.join(','),
     past_days: String(PAST_DAYS),
     forecast_days: String(FORECAST_DAYS),
     timezone: 'Europe/Paris',
@@ -63,30 +86,115 @@ export const buildUrl = (points: Point[]): string => {
   return `${ENDPOINT}?${params.toString()}`;
 };
 
+const round = (value: number, digits: number): number => {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+};
+
 export const toHourlyInputs = (location: OpenMeteoLocation): HourlyInput[] => {
   const { hourly } = location;
+  /** Valeur de chaque modèle pour une variable à une heure donnée. */
+  const members = (variable: Variable, index: number): (number | null)[] =>
+    MODELS.map((model) => hourly[`${variable}_${model}`]?.[index] ?? null);
+  const mean = (variable: Variable, index: number): number | null => {
+    const values = members(variable, index).filter(
+      (value): value is number => value !== null,
+    );
+    if (values.length === 0) return null;
+    return values.reduce((total, value) => total + value, 0) / values.length;
+  };
+
   return hourly.time.flatMap((time, index): HourlyInput[] => {
-    const tempC = hourly.temperature_2m[index];
-    // Au-delà de l'horizon d'un modèle, les valeurs sont nulles : on s'arrête là.
-    if (tempC === null || tempC === undefined) return [];
-    const windKmh = hourly.wind_speed_10m[index] ?? 0;
+    const tempC = mean('temperature_2m', index);
+    // Au-delà de l'horizon de tous les modèles, on s'arrête là.
+    if (tempC === null) return [];
+    const windKmh = mean('wind_speed_10m', index) ?? 0;
+    const freezing = mean('freezing_level_height', index);
     return [
       {
         time,
-        tempC,
-        precipMm: hourly.precipitation[index] ?? 0,
-        windKmh,
-        gustKmh: hourly.wind_gusts_10m[index] ?? windKmh * 1.6,
-        cloudPct: hourly.cloud_cover[index] ?? 0,
-        sunshineS: hourly.sunshine_duration[index] ?? 0,
-        snowDepthM: hourly.snow_depth[index] ?? null,
-        freezingLevelM: hourly.freezing_level_height[index] ?? null,
+        tempC: round(tempC, 1),
+        wetBulbC: round(mean('wet_bulb_temperature_2m', index) ?? tempC, 1),
+        precipMm: round(mean('precipitation', index) ?? 0, 2),
+        windKmh: round(windKmh, 0),
+        gustKmh: round(mean('wind_gusts_10m', index) ?? windKmh * 1.6, 0),
+        cloudPct: round(mean('cloud_cover', index) ?? 0, 0),
+        cloudLowPct: round(mean('cloud_cover_low', index) ?? 0, 0),
+        sunshineS: round(mean('sunshine_duration', index) ?? 0, 0),
+        swRadWm2: round(mean('shortwave_radiation', index) ?? 0, 0),
+        freezingLevelM: freezing === null ? null : round(freezing, 0),
+        members: {
+          sunshineS: members('sunshine_duration', index),
+          precipMm: members('precipitation', index),
+        },
       },
     ];
   });
 };
 
-/** Récupère la météo horaire de toutes les tranches d'altitude des stations. */
+export const buildProfileUrl = (stations: Station[]): string => {
+  const params = new URLSearchParams({
+    latitude: stations.map((station) => station.coords.lat).join(','),
+    longitude: stations.map((station) => station.coords.lon).join(','),
+    hourly: PROFILE_LEVELS.flatMap((level) => [
+      `cloud_cover_${level}hPa`,
+      `geopotential_height_${level}hPa`,
+    ]).join(','),
+    models: PROFILE_MODEL,
+    forecast_days: String(PROFILE_DAYS),
+    timezone: 'Europe/Paris',
+  });
+  return `${ENDPOINT}?${params.toString()}`;
+};
+
+/** Profil de nébulosité heure par heure : `time` → niveaux. */
+export const toCloudProfiles = (
+  location: OpenMeteoLocation,
+): Map<string, CloudLevel[]> => {
+  const { hourly } = location;
+  const profiles = new Map<string, CloudLevel[]>();
+  hourly.time.forEach((time, index) => {
+    const levels = PROFILE_LEVELS.flatMap((level): CloudLevel[] => {
+      const coverPct = hourly[`cloud_cover_${level}hPa`]?.[index];
+      const heightM = hourly[`geopotential_height_${level}hPa`]?.[index];
+      return coverPct === null ||
+        coverPct === undefined ||
+        heightM === null ||
+        heightM === undefined
+        ? []
+        : [{ heightM, coverPct }];
+    });
+    if (levels.length >= 2) profiles.set(time, levels);
+  });
+  return profiles;
+};
+
+const fetchLocations = async (
+  url: string,
+  expected: number,
+  fetchImpl: typeof fetch,
+): Promise<OpenMeteoLocation[]> => {
+  const response = await fetchImpl(url);
+  if (!response.ok) {
+    throw new Error(
+      `Open-Meteo a répondu ${response.status} : ${await response.text()}`,
+    );
+  }
+  const body = (await response.json()) as
+    OpenMeteoLocation | OpenMeteoLocation[];
+  const locations = Array.isArray(body) ? body : [body];
+  if (locations.length !== expected) {
+    throw new Error(
+      `Open-Meteo a renvoyé ${locations.length} points pour ${expected} demandés`,
+    );
+  }
+  return locations;
+};
+
+/**
+ * Récupère la météo horaire de toutes les tranches d'altitude des stations,
+ * puis situe chaque tranche par rapport aux nuages à courte échéance.
+ */
 export const fetchOpenMeteo = async (
   stations: Station[],
   fetchImpl: typeof fetch = fetch,
@@ -95,20 +203,11 @@ export const fetchOpenMeteo = async (
   const weather: StationBandWeather[] = [];
   for (let start = 0; start < points.length; start += MAX_POINTS_PER_REQUEST) {
     const chunk = points.slice(start, start + MAX_POINTS_PER_REQUEST);
-    const response = await fetchImpl(buildUrl(chunk));
-    if (!response.ok) {
-      throw new Error(
-        `Open-Meteo a répondu ${response.status} : ${await response.text()}`,
-      );
-    }
-    const body = (await response.json()) as
-      OpenMeteoLocation | OpenMeteoLocation[];
-    const locations = Array.isArray(body) ? body : [body];
-    if (locations.length !== chunk.length) {
-      throw new Error(
-        `Open-Meteo a renvoyé ${locations.length} points pour ${chunk.length} demandés`,
-      );
-    }
+    const locations = await fetchLocations(
+      buildUrl(chunk),
+      chunk.length,
+      fetchImpl,
+    );
     chunk.forEach((point, index) => {
       weather.push({
         stationId: point.stationId,
@@ -117,6 +216,35 @@ export const fetchOpenMeteo = async (
         hours: toHourlyInputs(locations[index] as OpenMeteoLocation),
       });
     });
+  }
+
+  // Le profil des nuages est un plus : son échec ne doit pas bloquer la météo.
+  try {
+    for (
+      let start = 0;
+      start < stations.length;
+      start += MAX_POINTS_PER_REQUEST
+    ) {
+      const chunk = stations.slice(start, start + MAX_POINTS_PER_REQUEST);
+      const locations = await fetchLocations(
+        buildProfileUrl(chunk),
+        chunk.length,
+        fetchImpl,
+      );
+      chunk.forEach((station, index) => {
+        const profiles = toCloudProfiles(locations[index] as OpenMeteoLocation);
+        for (const entry of weather) {
+          if (entry.stationId !== station.id) continue;
+          for (const hour of entry.hours) {
+            const levels = profiles.get(hour.time);
+            const layer = levels && cloudLayerAt(levels, entry.altM);
+            if (layer) hour.cloudLayer = layer;
+          }
+        }
+      });
+    }
+  } catch (error) {
+    console.warn('Profil des nuages indisponible :', error);
   }
   return weather;
 };

@@ -12,6 +12,8 @@ export interface Storage {
 /** Clés utilisées dans le stockage. Seul le préfixe `data/` est servi au public. */
 export const KEYS = {
   forecast: 'data/forecast.json',
+  map: 'data/map.json',
+  station: (stationId: string): string => `data/stations/${stationId}.json`,
   state: 'state/sources.json',
   latest: (sourceId: string): string => `latest/${sourceId}.json`,
   raw: (sourceId: string, date: string, hour: number): string =>

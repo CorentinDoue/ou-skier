@@ -6,12 +6,21 @@ export default $config({
     removal: input.stage === 'prod' ? 'retain' : 'remove',
     protect: input.stage === 'prod',
     home: 'aws',
-    // Le profil AWS est pris dans l'environnement (AWS_PROFILE).
-    providers: { aws: { region: 'eu-west-3' } },
+    // Région imposée par le projet AWS (nouvelle expérience AWS : Europe → Stockholm).
+    // Le profil ski-planner-sst relaie la session `aws login`, que SST ne sait pas lire.
+    providers: {
+      aws: {
+        profile: process.env.AWS_PROFILE ?? 'ski-planner-sst',
+        region: 'eu-north-1',
+        // SST 4 embarque la 7.20, qui ne connaît pas encore nodejs26.x.
+        version: '7.58.0',
+      },
+    },
   }),
   async run() {
     $transform(sst.aws.Function, (args) => {
-      args.runtime ??= 'nodejs24.x' as 'nodejs22.x';
+      // Les types de SST 4.17 s'arrêtent à nodejs24.x ; le fournisseur 7.58 accepte nodejs26.x.
+      args.runtime ??= 'nodejs26.x' as 'nodejs24.x';
       args.architecture ??= 'arm64';
       args.environment ??= {
         NODE_OPTIONS: '--enable-source-maps --stack-trace-limit=1000',

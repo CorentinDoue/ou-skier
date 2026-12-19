@@ -12,10 +12,13 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import {
+  Conditions,
   ConfidenceTag,
   Loading,
+  bandFor,
   Page,
   ScoreBadge,
+  SlotStrip,
   Tabs,
 } from '../components/ui';
 import { useForecast } from '../data';
@@ -46,9 +49,13 @@ const StationRow = ({
           </p>
         </div>
       </div>
+      <div className="mt-2">
+        <Conditions band={bandFor(entry.day, entry.practice)} />
+      </div>
       <p className="mt-2 text-sm text-slate-700">
         {entry.result.reasons.join(' · ')}
       </p>
+      <SlotStrip slots={entry.day.slots} practice={entry.practice} />
       <p className="mt-1 text-xs text-slate-500">
         Neige {entry.result.snowScore} · Météo {entry.result.weatherScore}
       </p>
@@ -76,7 +83,7 @@ export const DayPage = () => {
 
   const ranked = rankStations(forecast, date, practice, origin);
   return (
-    <Page title={title} back forecast={forecast}>
+    <Page title={title} back departure forecast={forecast} wide>
       <Tabs<Practice>
         options={PRACTICES.map((id) => ({ id, label: PRACTICE_LABEL[id] }))}
         value={practice}
@@ -92,7 +99,7 @@ export const DayPage = () => {
       {ranked[0] && (
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <ConfidenceTag confidence={ranked[0].day.confidence} />
-          <span>Classement corrigé du temps de route</span>
+          <span>Classement par compromis trajet / conditions</span>
         </div>
       )}
       {ranked.length === 0 ? (
@@ -100,7 +107,7 @@ export const DayPage = () => {
           Aucune station intégrée ne propose cette pratique ce jour-là.
         </p>
       ) : (
-        <ol className="space-y-3">
+        <ol className="grid gap-3 lg:grid-cols-2 lg:items-start">
           {ranked.map((entry, index) => (
             <StationRow key={entry.station.id} entry={entry} rank={index + 1} />
           ))}

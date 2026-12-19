@@ -1,28 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { horizonDates, planDay, rankingScore } from './planning';
-import type { Forecast, PracticeScore } from './types';
+import {
+  DEFAULT_DEPARTURES,
+  pickBest,
+  planDay,
+  planningDates,
+  rankStations,
+  toDeparture,
+  type Departure,
+} from './planning';
+import { STATIONS, STATIONS_BY_ID } from './stations';
+import type { Forecast, Origin, PracticeScore } from './types';
 
-describe('horizonDates', () => {
-  it('un samedi, le week-end prochain est celui de la semaine suivante', () => {
-    const horizons = horizonDates('2026-12-19');
-    expect(horizons.tomorrow).toEqual(['2026-12-20']);
-    expect(horizons.week).toHaveLength(7);
-    expect(horizons.nextWeekend).toEqual(['2026-12-26', '2026-12-27']);
-    expect(horizons.weekendAfter).toEqual(['2027-01-02', '2027-01-03']);
+describe('planningDates', () => {
+  it('propose seize jours à partir d’aujourd’hui', () => {
+    const dates = planningDates('2026-12-19');
+    expect(dates).toHaveLength(16);
+    expect(dates[0]).toBe('2026-12-19');
+    expect(dates[15]).toBe('2027-01-03');
   });
+});
 
-  it('en semaine, le week-end prochain est celui qui arrive', () => {
-    expect(horizonDates('2026-12-23').nextWeekend).toEqual([
-      '2026-12-26',
-      '2026-12-27',
-    ]);
-  });
+// Départs de test, aux temps de route du catalogue.
+const fromCatalog = (name: string, origin: Origin): Departure => ({
+  id: origin,
+  name,
+  min: Object.fromEntries(
+    STATIONS.map((station) => [station.id, station.driveMin[origin]]),
+  ),
+});
+const GRENOBLE = fromCatalog('Grenoble', 'grenoble');
+const PRAZ = fromCatalog('Praz-sur-Arly', 'praz');
 
-  it('un dimanche, le week-end prochain commence six jours plus tard', () => {
-    expect(horizonDates('2026-12-20').nextWeekend).toEqual([
-      '2026-12-26',
-      '2026-12-27',
-    ]);
+describe('départ par défaut', () => {
+  it('propose Grenoble, avec un temps de route vers chaque station', () => {
+    expect(DEFAULT_DEPARTURES.map((item) => item.name)).toEqual(['Grenoble']);
+    for (const station of STATIONS) {
+      expect(DEFAULT_DEPARTURES[0]?.min[station.id], station.id).toBeTypeOf(
+        'number',
+      );
+    }
   });
 });
 
@@ -77,21 +93,86 @@ const forecast: Forecast = {
 };
 
 describe('planDay', () => {
-  it('retire des points selon le temps de route', () => {
-    expect(rankingScore(80, 30)).toBe(80);
-    expect(rankingScore(80, 130)).toBe(72);
+  it('classe avec la même règle que la recommandation', () => {
+    const ranked = rankStations(forecast, '2026-12-19', 'piste', GRENOBLE);
+    // Chamrousse (70, plus près) devant Les Saisies (74, une heure de plus).
+    expect(ranked.map((item) => item.station.id)).toEqual([
+      'chamrousse',
+      'les-saisies',
+    ]);
+    expect(ranked[0]?.station.id).toBe(
+      planDay(forecast, '2026-12-19', GRENOBLE, 'piste').best?.station.id,
+    );
   });
 
-  it('depuis Grenoble, la route départage des notes proches', () => {
-    const plan = planDay(forecast, '2026-12-19', 'grenoble');
+  it('depuis Grenoble, on ne fait la route que si elle paie', () => {
+    const plan = planDay(forecast, '2026-12-19', GRENOBLE);
+    // Piste : 74 aux Saisies contre 70 à Chamrousse, une heure plus près.
     expect(plan.byPractice.piste?.station.id).toBe('chamrousse');
+    // Nordique : 85 contre 60, la route se justifie.
     expect(plan.byPractice.nordic?.station.id).toBe('les-saisies');
     expect(plan.best?.practice).toBe('nordic');
     expect(plan.best?.station.id).toBe('les-saisies');
+    // Ici la meilleure note est aussi le meilleur compromis.
+    expect(plan.topConditions?.station.id).toBe('les-saisies');
+    expect(plan.topConditions?.practice).toBe('nordic');
+  });
+
+  it('restreint à une pratique sur demande', () => {
+    const plan = planDay(forecast, '2026-12-19', GRENOBLE, 'piste');
+    expect(plan.best?.station.id).toBe('chamrousse');
+    expect(Object.keys(plan.byPractice)).toEqual(['piste']);
+    // Meilleure note en piste : Les Saisies (74), plus loin que le
+    // compromis retenu (Chamrousse, 70).
+    expect(plan.topConditions?.station.id).toBe('les-saisies');
+    expect(plan.topConditions?.result.score).toBe(74);
   });
 
   it('depuis Praz, Les Saisies passent devant partout', () => {
-    const plan = planDay(forecast, '2026-12-19', 'praz');
+    const plan = planDay(forecast, '2026-12-19', PRAZ);
     expect(plan.byPractice.piste?.station.id).toBe('les-saisies');
+  });
+});
+
+describe('pickBest', () => {
+  const candidate = (score: number, driveMin: number) => ({
+    station: STATIONS_BY_ID['chamrousse']!,
+    practice: 'piste' as const,
+    day: forecast.stations[0]!.days[0]!,
+    result: result(score),
+    driveMin,
+  });
+
+  it('à note à peu près égale, garde la plus proche', () => {
+    expect(pickBest([candidate(80, 120), candidate(77, 45)])?.driveMin).toBe(
+      45,
+    );
+  });
+
+  it('s’éloigne quand la qualité gagnée paie la route', () => {
+    // 60 minutes de plus demandent 5 + 6 = 11 points.
+    expect(pickBest([candidate(60, 45), candidate(70, 105)])?.driveMin).toBe(
+      45,
+    );
+    expect(pickBest([candidate(60, 45), candidate(72, 105)])?.driveMin).toBe(
+      105,
+    );
+  });
+});
+
+describe('table des temps de route', () => {
+  it('donne les minutes par station et ignore les trajets sans itinéraire', () => {
+    const table = {
+      generatedAt: '2026-12-19T00:00:00.000Z',
+      stations: ['chamrousse', 'les-saisies'],
+      origins: [
+        { id: '69123', name: 'Lyon', kind: 'city' as const, min: [95, -1] },
+      ],
+    };
+    const lyon = toDeparture(table, table.origins[0]!);
+    expect(lyon.min).toEqual({ chamrousse: 95 });
+    // Les Saisies, sans itinéraire, ne sont pas proposées.
+    const plan = planDay(forecast, '2026-12-19', lyon);
+    expect(plan.byPractice.nordic?.station.id).toBe('chamrousse');
   });
 });

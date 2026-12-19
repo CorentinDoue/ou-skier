@@ -12,7 +12,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Ski planner',
+        name: 'Où skier',
         short_name: 'Ski',
         description: 'Où skier, quel jour, et pour quelle pratique',
         lang: 'fr',

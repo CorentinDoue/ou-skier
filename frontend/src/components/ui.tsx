@@ -1,38 +1,239 @@
 import {
+  AVALANCHE_LABEL,
   CONFIDENCE_LABEL,
-  ORIGIN_LABEL,
+  PRACTICES,
+  PRACTICE_LABEL,
   STATIONS,
+  toDeparture,
+  type Departure,
+  SURFACE_LABEL,
+  type PracticeScore,
+  type SkyKind,
   type Confidence,
   type Forecast,
-  type Origin,
+  skyOf,
+  type BandDay,
+  type DayForecast,
+  type Practice,
+  type SlotForecast,
 } from '@ski-planner/shared';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
-import { formatAgo } from '../format';
-import { usePrefs } from '../prefs';
+import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useOrigins } from '../data';
+import { formatAgo, formatTemp } from '../format';
+import {
+  AvalancheIcon,
+  PracticeIcon,
+  SkyIcon,
+  SnowDepthIcon,
+  SnowflakeIcon,
+  ThermometerIcon,
+} from './icons';
+import { usePrefs, type PracticeFilter } from '../prefs';
+import { scoreFill } from '../scoreColor';
 
-const scoreColor = (score: number): string => {
-  if (score >= 75) return 'bg-emerald-600 text-white';
-  if (score >= 60) return 'bg-lime-600 text-white';
-  if (score >= 40) return 'bg-amber-500 text-white';
-  return 'bg-slate-300 text-slate-700';
+/** Mot pour le ciel dans l'explication d'une note. */
+const WEATHER_WORD: Record<SkyKind, string> = {
+  sun: 'soleil',
+  partly: 'éclaircies',
+  cloud: 'nuageux',
+  snow: 'chutes de neige',
+  rain: 'pluie',
+  fog: 'jour blanc, dans les nuages',
+  above: 'soleil au-dessus des nuages',
+};
+
+/** Pourquoi cette note : état de la neige et météo, en deux lignes. */
+export const scoreWhy = (
+  result: PracticeScore | undefined,
+  band: BandDay | undefined,
+  hours = 9,
+): string[] | undefined => {
+  if (!result) return undefined;
+  return [
+    `Neige : ${SURFACE_LABEL[result.surface].toLowerCase()} (${result.snowScore}/100)`,
+    `Météo : ${band ? WEATHER_WORD[skyOf(band, hours)] : '–'} (${result.weatherScore}/100)`,
+    ...result.warnings,
+  ];
+};
+
+/**
+ * Bulle affichée au survol. Positionnée par rapport à la fenêtre pour ne pas
+ * être rognée par les cartes ni par les listes défilantes.
+ */
+const Tip = ({ lines, children }: { lines: string[]; children: ReactNode }) => {
+  const [at, setAt] = useState<{ x: number; y: number }>();
+  const show = (target: HTMLElement): void => {
+    const box = target.getBoundingClientRect();
+    setAt({
+      x: Math.min(Math.max(box.left + box.width / 2, 120), innerWidth - 120),
+      y: box.bottom + 6,
+    });
+  };
+  return (
+    <span
+      className="inline-flex"
+      onMouseEnter={(event) => show(event.currentTarget)}
+      onMouseLeave={() => setAt(undefined)}
+      onFocus={(event) => show(event.currentTarget)}
+      onBlur={() => setAt(undefined)}
+    >
+      {children}
+      {at &&
+        createPortal(
+          <span
+            role="tooltip"
+            style={{ left: at.x, top: at.y }}
+            className="pointer-events-none fixed z-[2000] w-max max-w-56 -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs leading-snug text-white shadow-lg"
+          >
+            {lines.map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </span>,
+          document.body,
+        )}
+    </span>
+  );
 };
 
 export const ScoreBadge = ({
   score,
   size = 'md',
+  why,
 }: {
   score: number | undefined;
-  size?: 'md' | 'lg';
-}) => (
+  size?: 'sm' | 'md' | 'lg';
+  /** Explication affichée au survol (voir `scoreWhy`) */
+  why?: string[];
+}) => {
+  const shape = {
+    sm: 'h-5 min-w-7 px-1.5 text-xs',
+    md: 'h-9 w-9 text-sm',
+    lg: 'h-12 w-12 text-lg',
+  }[size];
+  const badge = (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums ${shape} ${
+        score === undefined ? 'bg-slate-100 text-slate-400' : ''
+      }`}
+      style={score === undefined ? undefined : scoreFill(score)}
+    >
+      {score ?? '–'}
+    </span>
+  );
+  return why ? <Tip lines={why}>{badge}</Tip> : badge;
+};
+
+/** Tranche d'altitude qui représente une pratique : le fond, sinon le haut. */
+export const bandFor = (
+  day: Pick<DayForecast, 'bands'>,
+  practice?: Practice,
+): BandDay | undefined =>
+  practice === 'nordic'
+    ? day.bands.nordic
+    : (day.bands.high ?? day.bands.low ?? day.bands.nordic);
+
+/** Couleurs officielles de l'échelle européenne du risque d'avalanche. */
+export const AVALANCHE_COLOR: Record<
+  number,
+  { background: string; color: string }
+> = {
+  1: { background: '#ccff66', color: '#1f2937' },
+  2: { background: '#ffff00', color: '#1f2937' },
+  3: { background: '#ff9900', color: '#1f2937' },
+  4: { background: '#ff0000', color: '#ffffff' },
+  5: { background: '#7a0000', color: '#ffffff' },
+};
+
+/** Risque d'avalanche sur 5, à la couleur de son niveau. */
+export const AvalancheTag = ({ risk }: { risk: number }) => (
   <span
-    className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums ${
-      size === 'lg' ? 'h-12 w-12 text-lg' : 'h-9 w-9 text-sm'
-    } ${score === undefined ? 'bg-slate-100 text-slate-400' : scoreColor(score)}`}
+    className="flex items-center gap-0.5 rounded px-1 font-semibold"
+    style={AVALANCHE_COLOR[risk]}
+    title={`Risque d’avalanche ${risk}/5 (${AVALANCHE_LABEL[risk] ?? ''})`}
   >
-    {score ?? '–'}
+    <AvalancheIcon />
+    {risk}/5
   </span>
 );
+
+/** Ciel, température, hauteur de neige et fraîche, d'un coup d'œil. */
+export const Conditions = ({
+  band,
+  showSky = true,
+}: {
+  band: BandDay | undefined;
+  showSky?: boolean;
+}) => {
+  if (!band) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-slate-700">
+      {showSky && <SkyIcon kind={skyOf(band)} size={22} />}
+      <span
+        className="flex items-center gap-0.5"
+        title="Température en journée"
+      >
+        <ThermometerIcon />
+        {formatTemp(band.tMeanDayC)}
+      </span>
+      {band.depthCm !== null && (
+        <span className="flex items-center gap-1" title="Neige au sol">
+          <SnowDepthIcon />
+          {band.depthCm} cm
+        </span>
+      )}
+      <span
+        className={`flex items-center gap-0.5 ${
+          band.powderCm >= 5 ? 'font-semibold text-sky-700' : 'text-slate-500'
+        }`}
+        title="Neige fraîche encore skiable"
+      >
+        <SnowflakeIcon />
+        {Math.round(band.powderCm)} cm
+      </span>
+      {band.avalancheRisk !== undefined && (
+        <AvalancheTag risk={band.avalancheRisk} />
+      )}
+      <span className="text-slate-400">{band.altM} m</span>
+    </div>
+  );
+};
+
+/** Notes d'une pratique sur les trois créneaux de la journée. */
+export const SlotStrip = ({
+  slots,
+  practice,
+}: {
+  slots: SlotForecast[] | undefined;
+  practice: Practice;
+}) => {
+  if (!slots || slots.length === 0) return null;
+  return (
+    <div className="mt-2 grid grid-cols-3 gap-1.5">
+      {slots.map((slot) => {
+        const result = slot.practices[practice];
+        return (
+          <div
+            key={slot.window[0]}
+            className="flex items-center justify-between gap-1 rounded-lg bg-slate-50 px-2 py-1"
+          >
+            <span className="text-xs text-slate-600">
+              {slot.window[0]} h–{slot.window[1]} h
+            </span>
+            <ScoreBadge
+              score={result?.score}
+              size="sm"
+              why={scoreWhy(result, bandFor(slot, practice), 3)}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 const CONFIDENCE_STYLE: Record<Confidence, string> = {
   high: 'bg-emerald-50 text-emerald-800',
@@ -76,42 +277,176 @@ export const Tabs = <T extends string>({
   </div>
 );
 
-const OriginSwitch = () => {
-  const { origin, setOrigin } = usePrefs();
-  const origins: Origin[] = ['grenoble', 'praz'];
+/** Première ligne des pages : la discipline à afficher, ou toutes. */
+export const PracticeTabs = () => {
+  const { practice, setPractice } = usePrefs();
+  const options: { id: PracticeFilter; label: string }[] = [
+    { id: 'all', label: 'Toutes' },
+    ...PRACTICES.map((id) => ({ id, label: PRACTICE_LABEL[id] })),
+  ];
   return (
-    <div className="flex rounded-full bg-white/10 p-0.5 text-xs font-medium">
-      {origins.map((id) => (
+    <div
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+      role="tablist"
+      aria-label="Discipline"
+    >
+      {options.map((option) => (
         <button
-          key={id}
+          key={option.id}
           type="button"
-          onClick={() => setOrigin(id)}
-          className={`rounded-full px-3 py-1.5 ${
-            origin === id ? 'bg-white text-night' : 'text-white/80'
+          role="tab"
+          aria-selected={option.id === practice}
+          onClick={() => setPractice(option.id)}
+          className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
+            option.id === practice
+              ? 'bg-night text-white'
+              : 'bg-white text-slate-700 ring-1 ring-slate-200'
           }`}
         >
-          {id === 'grenoble' ? 'Grenoble' : 'Praz'}
+          <PracticeIcon practice={option.id} />
+          {option.label}
         </button>
       ))}
     </div>
   );
 };
 
+/** Compare des noms sans tenir compte des accents, tirets ni majuscules. */
+const normalize = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/** Nombre de résultats affichés dans la recherche d'un départ. */
+const MAX_RESULTS = 8;
+
+/**
+ * Choix du point de départ : derniers départs utilisés, ou recherche parmi
+ * les villes et stations de la table des temps de route.
+ */
+const DeparturePicker = ({ onClose }: { onClose: () => void }) => {
+  const { origin, setOrigin, recent } = usePrefs();
+  const { data: table, isPending, isError } = useOrigins(true);
+  const [query, setQuery] = useState('');
+  const wanted = normalize(query);
+  const results =
+    table && wanted
+      ? table.origins
+          .filter((item) => normalize(item.name).includes(wanted))
+          .sort(
+            (a, b) =>
+              Number(normalize(b.name).startsWith(wanted)) -
+              Number(normalize(a.name).startsWith(wanted)),
+          )
+          .slice(0, MAX_RESULTS)
+      : [];
+  const choose = (next: Departure): void => {
+    setOrigin(next);
+    onClose();
+  };
+  return (
+    <div className="mt-3 space-y-2 rounded-xl bg-white p-3 text-slate-900">
+      <input
+        autoFocus
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Ville ou station de départ"
+        aria-label="Chercher un point de départ"
+        className="w-full rounded-lg bg-slate-100 px-3 py-2 text-sm outline-none ring-night focus:ring-2"
+      />
+      {wanted ? (
+        <ul className="divide-y divide-slate-100">
+          {results.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => table && choose(toDeparture(table, item))}
+                className="flex w-full items-baseline justify-between gap-2 py-2 text-left text-sm active:bg-slate-50"
+              >
+                <span className="font-medium">{item.name}</span>
+                <span className="text-xs text-slate-500">
+                  {item.kind === 'station' ? 'station' : (item.dept ?? '')}
+                </span>
+              </button>
+            </li>
+          ))}
+          {results.length === 0 && (
+            <li className="py-2 text-sm text-slate-500">
+              {isPending
+                ? 'Chargement des départs…'
+                : isError
+                  ? 'Liste des départs indisponible.'
+                  : 'Aucun départ à ce nom : essayez la ville la plus proche.'}
+            </li>
+          )}
+        </ul>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {recent.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => choose(item)}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium ${
+                item.id === origin.id
+                  ? 'bg-night text-white'
+                  : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const NAV = [
+  { to: '/', label: 'Planning et carte' },
+  { to: '/stations', label: 'Stations' },
+] as const;
+
 export const Page = ({
   title,
+  when,
+  departure = false,
   back,
   forecast,
+  flush = false,
+  wide = false,
   children,
 }: {
   title: string;
+  /**
+   * Moment choisi (« ce matin », « le mardi 22 décembre »). Le titre devient
+   * alors une phrase : « Où skier depuis … ce matin ? », le départ s'y choisit.
+   */
+  when?: string;
+  /** Propose de changer le départ : pour les pages dont le contenu en dépend */
+  departure?: boolean;
   back?: boolean;
   forecast?: Forecast;
+  /** Occupe toute la largeur disponible sur grand écran */
+  wide?: boolean;
+  /** Contenu bord à bord, sans marges (carte) */
+  flush?: boolean;
   children: ReactNode;
 }) => {
   const { origin } = usePrefs();
+  const [picking, setPicking] = useState(false);
   const weather = forecast?.sources['open-meteo'];
+  const bulletin = forecast?.sources.skipass;
+  const posts = forecast?.sources['meteo-france-obs'];
+  const bera = forecast?.sources.bera;
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
+    <div
+      className={`mx-auto flex min-h-dvh flex-col ${wide ? 'max-w-2xl lg:max-w-7xl 2xl:max-w-[96rem]' : 'max-w-2xl'}`}
+    >
       <header className="sticky top-0 z-10 bg-night px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -124,26 +459,80 @@ export const Page = ({
                 ←
               </Link>
             )}
-            <h1 className="truncate text-lg font-semibold">{title}</h1>
+            {when ? (
+              <h1 className="text-lg font-semibold leading-snug">
+                Où skier depuis{' '}
+                <button
+                  type="button"
+                  onClick={() => setPicking(!picking)}
+                  aria-expanded={picking}
+                  aria-label={`Changer le départ, actuellement ${origin.name}`}
+                  className="rounded-md bg-white/10 px-1.5 font-semibold underline decoration-white/40 decoration-dotted underline-offset-4"
+                >
+                  {origin.name}
+                  <span aria-hidden className="ml-1 text-sm text-white/60">
+                    {picking ? '▴' : '▾'}
+                  </span>
+                </button>{' '}
+                {when}&nbsp;?
+              </h1>
+            ) : (
+              <h1 className="truncate text-lg font-semibold">{title}</h1>
+            )}
           </div>
-          <OriginSwitch />
+          {departure && !when && (
+            <button
+              type="button"
+              onClick={() => setPicking(!picking)}
+              aria-expanded={picking}
+              className="flex min-w-0 max-w-[55%] items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium"
+            >
+              <span className="shrink-0 text-white/60">Départ :</span>
+              <span className="truncate">{origin.name}</span>
+              <span aria-hidden className="text-white/60">
+                {picking ? '▴' : '▾'}
+              </span>
+            </button>
+          )}
         </div>
-        <p className="mt-1 text-xs text-white/60">
-          Au départ de {ORIGIN_LABEL[origin]}
-        </p>
+        {picking && <DeparturePicker onClose={() => setPicking(false)} />}
+        <nav className="-mb-3 mt-2 flex gap-5 text-sm font-medium">
+          {NAV.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              activeOptions={{ exact: item.to === '/', includeSearch: false }}
+              className="border-b-2 border-transparent pb-2 text-white/60"
+              activeProps={{
+                className: 'border-b-2 border-white pb-2 text-white',
+              }}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
       </header>
-      <main className="flex-1 space-y-4 px-4 py-4">{children}</main>
-      {forecast && (
-        <footer className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-xs text-slate-500">
+      <main className={`flex-1 ${flush ? '' : 'space-y-4 px-4 py-4'}`}>
+        {children}
+      </main>
+      {forecast && !flush && (
+        <footer className="px-4 pb-4 text-xs text-slate-500">
           {weather && (
-            <p>Météo Open-Meteo lue {formatAgo(weather.fetchedAt)}.</p>
+            <p>
+              Météo Open-Meteo (moyenne de trois modèles) lue{' '}
+              {formatAgo(weather.fetchedAt)}.
+              {bulletin &&
+                ` Bulletins Skipass lus ${formatAgo(bulletin.fetchedAt)}.`}
+              {posts &&
+                ` Relevés Météo-France lus ${formatAgo(posts.fetchedAt)}.`}
+              {bera &&
+                ` Bulletins d’avalanche lus ${formatAgo(bera.fetchedAt)}.`}
+            </p>
           )}
           <p>
             {forecast.stations.length} station
             {forecast.stations.length > 1 ? 's' : ''} intégrée
             {forecast.stations.length > 1 ? 's' : ''} sur {STATIONS.length}.
-            Bulletins des stations et risque d’avalanche pas encore pris en
-            compte.
           </p>
         </footer>
       )}
