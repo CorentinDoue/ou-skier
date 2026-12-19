@@ -11,11 +11,13 @@ export const WEATHER = {
   /**
    * Poids de la lumière, du vent et de la température. En nordique on skie
    * souvent en forêt, où le relief reste lisible par temps bouché : la
-   * lumière y pèse moins qu'en alpin, mais un jour blanc compte quand même.
+   * lumière y pèse moins qu'en alpin, mais un jour blanc doit rester loin
+   * d'une belle journée (vers 65/100 sur une neige parfaite). Les poids
+   * sont des exposants : ils n'ont pas à faire 1.
    */
   weights: {
     alpine: { light: 0.55, wind: 0.3, temp: 0.15 },
-    nordic: { light: 0.3, wind: 0.25, temp: 0.45 },
+    nordic: { light: 0.4, wind: 0.25, temp: 0.45 },
   },
   wind: {
     alpine: [

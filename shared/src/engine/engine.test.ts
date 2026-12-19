@@ -159,7 +159,7 @@ describe('dayWeather', () => {
     const alpine = dayWeather('alpine', hours).score;
     const nordic = dayWeather('nordic', hours).score;
     expect(alpine).toBeLessThan(35);
-    expect(nordic).toBeGreaterThan(alpine + 15);
+    expect(nordic).toBeGreaterThan(alpine + 10);
     // Mais il pèse aussi sur le nordique : relief et traces se lisent mal.
     expect(nordic).toBeLessThan(60);
   });
@@ -191,6 +191,8 @@ describe('barème de la lumière', () => {
       sky(HIGH_OVERCAST),
       sky(LOW_OVERCAST),
       sky(IN_CLOUD),
+      // Ciel bas avec une heure de soleil à midi.
+      (hour) => (hour === 12 ? SUNNY_COLD(hour) : sky(LOW_OVERCAST)(hour)),
     ]),
     '2026-12-02',
     { cm: 100, date: '2026-12-01' },
@@ -225,12 +227,21 @@ describe('barème de la lumière', () => {
     expect(score(5, 'piste')).toBeLessThan(55);
   });
 
-  it('en nordique, un ciel couvert reste bon mais un jour blanc compte', () => {
-    expect(score(3, 'nordic')).toBeGreaterThanOrEqual(80);
-    expect(score(3, 'nordic')).toBeLessThan(92);
+  // Couleurs des notes : vert à partir de 75, vert clair de 60 à 74.
+  it('en nordique, un ciel couvert haut reste vert', () => {
+    expect(score(3, 'nordic')).toBeGreaterThanOrEqual(75);
+    expect(score(3, 'nordic')).toBeLessThan(88);
+  });
+
+  it('en nordique, un jour blanc est vert clair, loin d’une belle journée', () => {
+    // Une heure de soleil dans un ciel bas compte pour un quart d'une sortie
+    // de quatre heures : la note remonte un peu, sans rejoindre un ciel haut.
+    expect(score(6, 'nordic')).toBeLessThan(score(3, 'nordic'));
+    expect(score(6, 'nordic')).toBeLessThanOrEqual(score(2, 'nordic') - 20);
     for (const day of [4, 5]) {
-      expect(score(day, 'nordic')).toBeGreaterThanOrEqual(65);
-      expect(score(day, 'nordic')).toBeLessThan(80);
+      expect(score(day, 'nordic')).toBeGreaterThanOrEqual(60);
+      expect(score(day, 'nordic')).toBeLessThan(72);
+      expect(score(day, 'nordic')).toBeLessThanOrEqual(score(2, 'nordic') - 25);
       // Le nordique reste la meilleure option par jour blanc.
       expect(score(day, 'nordic')).toBeGreaterThan(score(day, 'piste') + 10);
     }
