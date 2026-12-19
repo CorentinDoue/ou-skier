@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSnowMap } from '../data';
 import { shownPractices, type PracticeFilter } from '../prefs';
 import { formatDay } from '../format';
+import { scoreFill } from '../scoreColor';
 import { Tabs, bandFor, scoreWhy } from './ui';
 
 type LayerId = 'depth' | 'fresh' | 'sky';
@@ -59,13 +60,6 @@ const scaleColor = (
   value: number,
 ): string | undefined =>
   [...scale].reverse().find((step) => value >= step.from)?.color;
-
-const scoreColor = (score: number): string => {
-  if (score >= 75) return '#059669';
-  if (score >= 60) return '#65a30d';
-  if (score >= 40) return '#f59e0b';
-  return '#94a3b8';
-};
 
 const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'short',
@@ -293,7 +287,7 @@ const MapView = ({
           className: '',
           iconSize: [34, 34],
           iconAnchor: [17, 17],
-          html: `<div style="width:34px;height:34px;border-radius:17px;background:${scoreColor(best)};color:#fff;font:600 13px system-ui;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)">${best}</div>`,
+          html: `<div style="width:34px;height:34px;border-radius:17px;background:${scoreFill(best).background};color:${scoreFill(best).color};font:600 13px system-ui;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)">${best}</div>`,
         }),
         alt: station.name,
       })

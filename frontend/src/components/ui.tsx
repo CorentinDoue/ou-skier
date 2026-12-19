@@ -31,13 +31,7 @@ import {
   ThermometerIcon,
 } from './icons';
 import { usePrefs, type PracticeFilter } from '../prefs';
-
-export const scoreColor = (score: number): string => {
-  if (score >= 75) return 'bg-emerald-600 text-white';
-  if (score >= 60) return 'bg-lime-600 text-white';
-  if (score >= 40) return 'bg-amber-500 text-white';
-  return 'bg-slate-300 text-slate-700';
-};
+import { scoreFill } from '../scoreColor';
 
 /** Mot pour le ciel dans l'explication d'une note. */
 const WEATHER_WORD: Record<SkyKind, string> = {
@@ -123,8 +117,9 @@ export const ScoreBadge = ({
   const badge = (
     <span
       className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums ${shape} ${
-        score === undefined ? 'bg-slate-100 text-slate-400' : scoreColor(score)
+        score === undefined ? 'bg-slate-100 text-slate-400' : ''
       }`}
+      style={score === undefined ? undefined : scoreFill(score)}
     >
       {score ?? '–'}
     </span>
