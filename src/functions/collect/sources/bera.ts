@@ -192,7 +192,10 @@ export const fetchBera = async (
       const bulletin = parseBera(await response.text());
       // Garde-fou : le numéro de massif doit bien désigner le massif attendu.
       const same = (value: string): string =>
-        value.toLowerCase().replace(/[^a-z]/g, '');
+        value
+          .normalize('NFD')
+          .toLowerCase()
+          .replace(/[^a-z]/g, '');
       if (same(bulletin.massif) !== same(name)) {
         throw new Error(`massif inattendu « ${bulletin.massif} »`);
       }
