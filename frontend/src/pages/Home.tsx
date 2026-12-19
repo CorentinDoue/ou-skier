@@ -44,6 +44,42 @@ const WEEKDAY = new Intl.DateTimeFormat('fr-FR', {
 const why = (entry: RankedStation | undefined) =>
   entry && scoreWhy(entry.result, bandFor(entry.day, entry.practice));
 
+const LONG_DAY = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+
+const nextDate = (date: string): string => {
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+};
+
+/** Le moment choisi, tel qu'il se lit dans le titre : « ce matin », « le … ». */
+const whenLabel = (
+  date: string,
+  slot: number | undefined,
+  today: string,
+): string => {
+  if (date === today) {
+    return slot === undefined
+      ? 'aujourd’hui'
+      : (['ce matin', 'ce midi', 'cet après-midi'][slot] ?? 'aujourd’hui');
+  }
+  if (date === nextDate(today)) {
+    return slot === undefined
+      ? 'demain'
+      : (['demain matin', 'demain midi', 'demain après-midi'][slot] ??
+          'demain');
+  }
+  const day = `le ${LONG_DAY.format(new Date(`${date}T00:00:00Z`))}`;
+  return slot === undefined
+    ? day
+    : `${day} ${['au matin', 'à midi', 'l’après-midi'][slot] ?? ''}`.trim();
+};
+
 const formatWindow = ([from, to]: HourWindow): string => `${from} h–${to} h`;
 
 /** Libellés courts des créneaux, dans les cases de la frise. */
@@ -419,7 +455,12 @@ export const HomePage = () => {
     });
 
   return (
-    <Page title="Où skier" forecast={forecast} wide>
+    <Page
+      title="Où skier"
+      when={whenLabel(moment.date, slot, forecast.today)}
+      forecast={forecast}
+      wide
+    >
       <PracticeTabs />
       <MomentStrip days={days} date={moment.date} slot={slot} onChange={go} />
       {/* Sur grand écran : recommandation à gauche, carte fixe à droite. */}

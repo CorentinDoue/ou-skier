@@ -415,6 +415,7 @@ const NAV = [
 
 export const Page = ({
   title,
+  when,
   back,
   forecast,
   flush = false,
@@ -422,6 +423,11 @@ export const Page = ({
   children,
 }: {
   title: string;
+  /**
+   * Moment choisi (« ce matin », « le mardi 22 décembre »). Le titre devient
+   * alors une phrase : « Où skier depuis … ce matin ? », le départ s'y choisit.
+   */
+  when?: string;
   back?: boolean;
   forecast?: Forecast;
   /** Occupe toute la largeur disponible sur grand écran */
@@ -452,20 +458,41 @@ export const Page = ({
                 ←
               </Link>
             )}
-            <h1 className="truncate text-lg font-semibold">{title}</h1>
+            {when ? (
+              <h1 className="text-lg font-semibold leading-snug">
+                Où skier depuis{' '}
+                <button
+                  type="button"
+                  onClick={() => setPicking(!picking)}
+                  aria-expanded={picking}
+                  aria-label={`Changer le départ, actuellement ${origin.name}`}
+                  className="rounded-md bg-white/10 px-1.5 font-semibold underline decoration-white/40 decoration-dotted underline-offset-4"
+                >
+                  {origin.name}
+                  <span aria-hidden className="ml-1 text-sm text-white/60">
+                    {picking ? '▴' : '▾'}
+                  </span>
+                </button>{' '}
+                {when}&nbsp;?
+              </h1>
+            ) : (
+              <h1 className="truncate text-lg font-semibold">{title}</h1>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={() => setPicking(!picking)}
-            aria-expanded={picking}
-            className="flex min-w-0 max-w-[55%] items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium"
-          >
-            <span className="shrink-0 text-white/60">Départ :</span>
-            <span className="truncate">{origin.name}</span>
-            <span aria-hidden className="text-white/60">
-              {picking ? '▴' : '▾'}
-            </span>
-          </button>
+          {!when && (
+            <button
+              type="button"
+              onClick={() => setPicking(!picking)}
+              aria-expanded={picking}
+              className="flex min-w-0 max-w-[55%] items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium"
+            >
+              <span className="shrink-0 text-white/60">Départ :</span>
+              <span className="truncate">{origin.name}</span>
+              <span aria-hidden className="text-white/60">
+                {picking ? '▴' : '▾'}
+              </span>
+            </button>
+          )}
         </div>
         {picking && <DeparturePicker onClose={() => setPicking(false)} />}
         <nav className="-mb-3 mt-2 flex gap-5 text-sm font-medium">
