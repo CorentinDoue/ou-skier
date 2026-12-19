@@ -188,7 +188,13 @@ const MapView = ({
     const detail = slotOf(day, slot);
 
     // Neige fraîche et météo ne sont cartographiées que sur quelques jours.
-    const cells = layer === 'depth' || day ? gridPoints(grid) : [];
+    const all = gridPoints(grid);
+    // Un fichier publié avec une autre grille que celle du site (avant la
+    // prochaine lecture de la carte) : mieux vaut ne rien colorier que décaler.
+    const cells =
+      all.length === map.depthCm.length && (layer === 'depth' || day)
+        ? all
+        : [];
     cells.forEach(({ lat, lon }, index) => {
       let color: string | undefined;
       let text = '';
