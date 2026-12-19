@@ -10,7 +10,7 @@ export const setupCollect = ({
 
   const collectFunction = new sst.aws.Function('Collect', {
     handler: 'src/functions/collect/handler.main',
-    timeout: '5 minutes',
+    timeout: '10 minutes',
     memory: '512 MB',
     link: [dataBucket, meteoFranceApiKey],
   });

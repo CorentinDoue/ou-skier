@@ -11,18 +11,18 @@ import { SKI_DAY, SLOTS, SLOT_DAYS } from './daily';
 import { skyFromCode, skyFromTotals } from './sky';
 
 /**
- * Emprise de la carte : des Préalpes de Grenoble au Mont-Blanc et au
- * Briançonnais, en mailles d'environ 3 km. Le quart nord-ouest (avant-pays
- * savoyard, Bauges) n'a aucune station du catalogue : il n'est pas calculé.
+ * Emprise de la carte : du Dévoluy et de l'Embrunais au Chablais, du Bugey à
+ * la frontière italienne, en mailles d'environ 3 km. Toutes les stations du
+ * catalogue y tiennent. Environ 2 600 points : c'est ce que permet le quota
+ * gratuit d'Open-Meteo avec deux lectures par jour.
  */
 export const MAP_GRID: MapGrid = {
-  lat0: 44.8,
+  lat0: 44.5,
   lon0: 5.45,
   dLat: 0.03,
   dLon: 0.04,
-  rows: 41,
-  cols: 41,
-  skipNorthWest: { lat: 45.45, lon: 6.25 },
+  rows: 61,
+  cols: 42,
 };
 
 /** Centres des mailles calculées, dans l'ordre des tableaux de la carte. */

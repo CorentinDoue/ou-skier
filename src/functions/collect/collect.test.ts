@@ -278,8 +278,8 @@ describe('runCollect', () => {
     });
     expect(third.refreshed).toEqual(['open-meteo', 'open-meteo-map']);
     expect(third.skipped).toEqual(['skipass', 'skiradar', 'meteo-france-obs']);
-    // La grille de la carte tient en quatorze requêtes de cent points.
-    expect(calls).toEqual({ meteo: 2, skipass: 1, map: 28 });
+    // La grille de la carte tient en vingt-six requêtes de cent points.
+    expect(calls).toEqual({ meteo: 2, skipass: 1, map: 52 });
   });
 
   it('relit tout de suite quand une station est ajoutée', async () => {
