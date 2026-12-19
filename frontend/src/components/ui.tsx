@@ -137,7 +137,10 @@ export const bandFor = (
     : (day.bands.high ?? day.bands.low ?? day.bands.nordic);
 
 /** Couleurs officielles de l'échelle européenne du risque d'avalanche. */
-const AVALANCHE_COLOR: Record<number, { background: string; color: string }> = {
+export const AVALANCHE_COLOR: Record<
+  number,
+  { background: string; color: string }
+> = {
   1: { background: '#ccff66', color: '#1f2937' },
   2: { background: '#ffff00', color: '#1f2937' },
   3: { background: '#ff9900', color: '#1f2937' },

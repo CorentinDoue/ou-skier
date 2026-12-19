@@ -4,7 +4,6 @@ import {
   PRACTICE_LABEL,
   PRACTICE_SHORT,
   STATIONS_BY_ID,
-  SLOPE_LEVELS,
   SURFACE_LABEL,
   parisParts,
   skyOf,
@@ -12,13 +11,9 @@ import {
   type BandId,
   type DayForecast,
   type DetailSeries,
-  type MassifBulletin,
   type PostDetail,
-  type SlopeLevel,
   type Station,
   type StationDetail,
-  type StationFacts,
-  type StationObservation,
 } from '@ski-planner/shared';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
@@ -38,6 +33,7 @@ import { useForecast, useStationDetail } from '../data';
 import { usePrefs } from '../prefs';
 import { formatDay, formatDrive, formatTemp } from '../format';
 import type { StationView } from '../router';
+import { NowView } from './StationNow';
 
 const BAND_LABEL: Record<BandId, string> = {
   high: 'Haut',
@@ -141,55 +137,6 @@ const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', {
 });
 const shortDay = (date: string): string =>
   SHORT_DAY.format(new Date(`${date}T00:00:00Z`));
-
-/** Ce qu'on sait à l'instant : relevés des postes, puis modèle par altitude. */
-const NowCard = ({ detail }: { detail: StationDetail }) => (
-  <Card title="Maintenant">
-    <ul className="space-y-1.5 text-xs text-slate-700">
-      {detail.posts.map((post) => {
-        const { latest } = post;
-        if (!latest) return null;
-        const parts = [
-          latest.tempC !== undefined && formatTemp(latest.tempC),
-          latest.windKmh !== undefined &&
-            `vent ${latest.windKmh} km/h${latest.gustKmh === undefined ? '' : ` (rafales ${latest.gustKmh})`}`,
-          latest.snowDepthCm !== undefined &&
-            `${latest.snowDepthCm} cm de neige au sol`,
-        ].filter(Boolean);
-        return (
-          <li key={post.name}>
-            <span className="font-medium text-slate-900">
-              Relevé {post.name} · {post.altM} m
-            </span>{' '}
-            ({hourLabel(latest.time).toLowerCase()}) : {parts.join(' · ')}
-          </li>
-        );
-      })}
-      {BAND_ORDER.map((id) => {
-        const series = detail.series[id];
-        if (!series) return null;
-        const index = nowIndexOf(series);
-        const temp = series.tempC[index];
-        if (temp === undefined) return null;
-        const layer = series.cloudLayer[index];
-        const depth = series.depthCm[index];
-        return (
-          <li key={id}>
-            <span className="font-medium text-slate-900">
-              Modèle {BAND_LABEL[id].toLowerCase()} · {series.altM} m
-            </span>{' '}
-            : {formatTemp(temp)} · rafales {series.gustKmh[index]} km/h · soleil{' '}
-            {series.sunPct[index]} %
-            {layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''}
-            {depth !== null && depth !== undefined
-              ? ` · ≈ ${depth} cm au sol, dont ${series.powderCm[index]} cm de fraîche`
-              : ''}
-          </li>
-        );
-      })}
-    </ul>
-  </Card>
-);
 
 /** Par pas de trois heures, pour des barres lisibles sur un petit écran. */
 const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
@@ -410,306 +357,6 @@ const HistoryCard = ({ detail }: { detail: StationDetail }) => (
   </Card>
 );
 
-const RISK_LABEL = ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'];
-
-/** Bulletin du prévisionniste nivologue de Météo-France pour le massif. */
-const MassifCard = ({
-  bulletin,
-  today,
-}: {
-  bulletin: MassifBulletin;
-  today: string;
-}) => {
-  const { risk } = bulletin;
-  const upcoming = bulletin.weather.filter(
-    (step) => step.time.slice(0, 10) >= today,
-  );
-  return (
-    <Card title={`Massif ${bulletin.massif} · bulletin Météo-France`}>
-      <p className="text-xs text-slate-500">
-        Rédigé par un prévisionniste le{' '}
-        {formatDay(bulletin.issuedAt.slice(0, 10)).toLowerCase()}, pour le{' '}
-        {formatDay(bulletin.validDate).toLowerCase()}.
-      </p>
-      <p className="mt-2">
-        <span className="font-medium">
-          Risque d’avalanche {risk.max}/5 ({RISK_LABEL[risk.max]})
-        </span>
-        {risk.high !== undefined &&
-          ` : ${risk.low} sous ${risk.splitAltM} m, ${risk.high} au-dessus`}
-        {bulletin.nextDay && ` · lendemain ${bulletin.nextDay.max}/5`}
-      </p>
-      {bulletin.quality && (
-        <p className="mt-2 text-slate-700">
-          <span className="font-medium">Qualité de la neige.</span>{' '}
-          {bulletin.quality}
-        </p>
-      )}
-      {bulletin.summary && (
-        <p className="mt-2 whitespace-pre-line text-xs text-slate-600">
-          {bulletin.summary}
-        </p>
-      )}
-      <ul className="mt-2 space-y-1 text-xs text-slate-700">
-        {bulletin.snowLine && (
-          <li>
-            Enneigement skiable dès {bulletin.snowLine.northM ?? '?'} m au nord,{' '}
-            {bulletin.snowLine.southM ?? '?'} m au sud.
-          </li>
-        )}
-        {bulletin.depths.length > 0 && (
-          <li>
-            Neige au sol (nord / sud) :{' '}
-            {bulletin.depths
-              .map(
-                (level) =>
-                  `${level.altM} m : ${level.northCm} / ${level.southCm} cm`,
-              )
-              .join(' · ')}
-          </li>
-        )}
-        {bulletin.fresh.length > 0 && (
-          <li>
-            Neige fraîche à {bulletin.freshAltM ?? 1800} m :{' '}
-            {bulletin.fresh
-              .slice(-4)
-              .map(
-                (day) =>
-                  `${shortDay(day.date)} ${day.minCm === day.maxCm ? day.maxCm : `${day.minCm}–${day.maxCm}`} cm`,
-              )
-              .join(' · ')}
-          </li>
-        )}
-        {upcoming.map((step) => (
-          <li key={step.time}>
-            {hourLabel(step.time)} : iso 0° {step.iso0M ?? '?'} m
-            {step.rainSnowLimitM !== undefined &&
-              ` · pluie-neige ${step.rainSnowLimitM} m`}
-            {step.seaOfCloudsM !== undefined &&
-              ` · mer de nuages ${step.seaOfCloudsM} m`}
-            {step.windKmh !== undefined &&
-              ` · vent ${step.windKmh} km/h à ${step.windAltM} m`}
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-};
-
-const LEVEL_LABEL: Record<SlopeLevel, string> = {
-  green: 'vertes',
-  blue: 'bleues',
-  red: 'rouges',
-  black: 'noires',
-};
-
-const STATUS_LABEL: Record<
-  NonNullable<StationObservation['status']>,
-  string
-> = {
-  open: 'Ouvert',
-  partial: 'Partiellement ouvert',
-  closed: 'Fermé',
-};
-const STATUS_STYLE: Record<
-  NonNullable<StationObservation['status']>,
-  string
-> = {
-  open: 'bg-emerald-50 text-emerald-800',
-  partial: 'bg-amber-50 text-amber-800',
-  closed: 'bg-slate-100 text-slate-700',
-};
-
-const EUROS = new Intl.NumberFormat('fr-FR', {
-  style: 'currency',
-  currency: 'EUR',
-  maximumFractionDigits: 2,
-  minimumFractionDigits: 0,
-});
-
-const formatKm = (km: number): string =>
-  `${km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
-
-const FactLink = ({
-  href,
-  children,
-}: {
-  href: string;
-  children: ReactNode;
-}) => (
-  <a href={href} target="_blank" rel="noreferrer" className="underline">
-    {children}
-  </a>
-);
-
-/** Fiche de la station : domaine, fond, forfaits, plan et repères. */
-const FactsCard = ({ facts }: { facts: StationFacts }) => {
-  const { nordic, pass, linked, skiableDays, skiSchool } = facts;
-  const domain = [
-    facts.slopesKm !== undefined && `${formatKm(facts.slopesKm)} de pistes`,
-    facts.lifts !== undefined && `${facts.lifts} remontées`,
-    linked && `${linked.name} : ${formatKm(linked.km)}`,
-  ].filter(Boolean);
-  return (
-    <Card title="La station">
-      <ul className="space-y-1.5 text-sm text-slate-700">
-        {domain.length > 0 && (
-          <li>
-            <span className="font-medium text-slate-900">Alpin</span> :{' '}
-            {domain.join(' · ')}
-          </li>
-        )}
-        {nordic && (
-          <li>
-            <span className="font-medium text-slate-900">Fond</span> :{' '}
-            {[
-              nordic.km !== undefined && formatKm(nordic.km),
-              nordic.trails !== undefined && `${nordic.trails} itinéraires`,
-              nordic.longest &&
-                `les plus longs : ${nordic.longest
-                  .map((trail) => `${trail.name} (${formatKm(trail.km)})`)
-                  .join(', ')}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </li>
-        )}
-        {pass?.dayAdult !== undefined && (
-          <li>
-            <span className="font-medium text-slate-900">
-              Forfait{pass.name ? ` ${pass.name}` : ''}
-              {pass.season ? ` ${pass.season}` : ''}
-            </span>{' '}
-            : journée {EUROS.format(pass.dayAdult)}
-            {pass.dayChild !== undefined &&
-              ` (enfant ${EUROS.format(pass.dayChild)})`}
-            {pass.sixDaysAdult !== undefined &&
-              ` · 6 jours ${EUROS.format(pass.sixDaysAdult)}`}
-            {pass.url && (
-              <>
-                {' '}
-                · <FactLink href={pass.url}>tarifs</FactLink>
-              </>
-            )}
-          </li>
-        )}
-        {skiableDays && (
-          <li>
-            En moyenne{' '}
-            <span className="font-medium text-slate-900">
-              {skiableDays.mean} jours skiables
-            </span>{' '}
-            par hiver
-            {skiableDays.post || skiableDays.period
-              ? ` (${[skiableDays.post && `poste ${skiableDays.post}`, skiableDays.period].filter(Boolean).join(', ')})`
-              : ''}
-          </li>
-        )}
-        {(facts.trailMapUrl || skiSchool) && (
-          <li className="flex flex-wrap gap-x-3">
-            {facts.trailMapUrl && (
-              <FactLink href={facts.trailMapUrl}>Plan des pistes</FactLink>
-            )}
-            {skiSchool &&
-              (skiSchool.url ? (
-                <FactLink href={skiSchool.url}>{skiSchool.name}</FactLink>
-              ) : (
-                <span>{skiSchool.name}</span>
-              ))}
-          </li>
-        )}
-      </ul>
-      <p className="mt-2 text-xs text-slate-500">
-        Source : {facts.source}
-        {facts.sourceUrl && (
-          <>
-            {' '}
-            (<FactLink href={facts.sourceUrl}>fiche skiradar.fr</FactLink>)
-          </>
-        )}
-      </p>
-    </Card>
-  );
-};
-
-const ObservationCard = ({
-  observation,
-}: {
-  observation: StationObservation;
-}) => {
-  const {
-    avalancheRisk: risk,
-    nordicSlopes: nordic,
-    slopes,
-    lifts,
-  } = observation;
-  const levels = observation.slopesByLevel;
-  const lines = [
-    observation.closed && 'domaine alpin fermé',
-    observation.depthTopCm !== undefined &&
-      `${observation.depthTopCm} cm à ${observation.altTopM} m`,
-    observation.depthBottomCm !== undefined &&
-      `${observation.depthBottomCm} cm à ${observation.altBottomM} m`,
-    observation.snowLabel && `neige ${observation.snowLabel.toLowerCase()}`,
-    slopes
-      ? `${slopes.open} pistes ouvertes sur ${slopes.total}`
-      : observation.openPct !== undefined &&
-        !observation.closed &&
-        `domaine ouvert à ${observation.openPct} %`,
-    lifts && `${lifts.open} remontées sur ${lifts.total}`,
-    observation.grooming &&
-      `${observation.grooming.groomed} pistes damées sur ${observation.grooming.declared} déclarées`,
-    nordic && `fond : ${nordic.open}/${nordic.total} pistes ouvertes`,
-    observation.lastSnowfall &&
-      `dernière chute le ${formatDay(observation.lastSnowfall).toLowerCase()}`,
-    risk &&
-      `avalanche ${risk.min === risk.max ? risk.max : `${risk.min}-${risk.max}`}/5`,
-  ].filter(Boolean);
-  return (
-    <section className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
-      <p className="flex flex-wrap items-center gap-2 font-medium">
-        Bulletin de la station · {formatDay(observation.date).toLowerCase()}
-        {observation.status && (
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[observation.status]}`}
-          >
-            {STATUS_LABEL[observation.status]}
-          </span>
-        )}
-      </p>
-      <p className="mt-1 text-slate-600">{lines.join(' · ')}</p>
-      {levels && (
-        <p className="mt-1 text-xs text-slate-600">
-          {SLOPE_LEVELS.flatMap((level) => {
-            const value = levels[level];
-            return value
-              ? [`${value.open}/${value.total} ${LEVEL_LABEL[level]}`]
-              : [];
-          }).join(' · ')}
-        </p>
-      )}
-      <p className="mt-2 text-xs text-slate-500">
-        Source : {observation.source}
-        {observation.sourceUrl && (
-          <>
-            {' '}
-            (
-            <a
-              href={observation.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              fiche skiradar.fr
-            </a>
-            )
-          </>
-        )}
-      </p>
-    </section>
-  );
-};
-
 const DayBlock = ({ day }: { day: DayForecast }) => (
   <details className="group rounded-2xl bg-white ring-1 ring-slate-200">
     <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3">
@@ -862,30 +509,11 @@ export const StationPage = () => {
       />
 
       {view === 'maintenant' && (
-        <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-          <div className="space-y-3">
-            {stationForecast?.observation && (
-              <ObservationCard observation={stationForecast.observation} />
-            )}
-            {stationForecast?.depthSource === 'posts' && (
-              <p className="px-1 text-xs text-amber-800">
-                Le bulletin de la station ne donne pas de hauteur de neige :
-                elle est estimée d’après les postes de mesure voisins.
-              </p>
-            )}
-            {stationForecast?.depthSource === 'massif' && (
-              <p className="px-1 text-xs text-amber-800">
-                Le bulletin de la station ne donne pas de hauteur de neige :
-                elle vient du bulletin Météo-France du massif.
-              </p>
-            )}
-            {detail?.facts && <FactsCard facts={detail.facts} />}
-            {detail && <NowCard detail={detail} />}
-          </div>
-          {detail?.massif && (
-            <MassifCard bulletin={detail.massif} today={forecast.today} />
-          )}
-        </div>
+        <NowView
+          stationForecast={stationForecast}
+          detail={detail}
+          today={forecast.today}
+        />
       )}
 
       {view === 'passe' &&
