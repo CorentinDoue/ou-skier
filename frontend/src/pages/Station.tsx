@@ -19,7 +19,7 @@ import {
   type StationDetail,
   type StationObservation,
 } from '@ski-planner/shared';
-import { useParams } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { SERIES, TimeChart } from '../components/charts';
 import { SkyIcon } from '../components/icons';
@@ -36,6 +36,7 @@ import {
 import { useForecast, useStationDetail } from '../data';
 import { usePrefs } from '../prefs';
 import { formatDay, formatDrive, formatTemp } from '../format';
+import type { StationView } from '../router';
 
 const BAND_LABEL: Record<BandId, string> = {
   high: 'Haut',
@@ -626,8 +627,60 @@ const DayBlock = ({ day }: { day: DayForecast }) => (
   </details>
 );
 
+const VIEWS: { id: StationView; label: string }[] = [
+  { id: 'maintenant', label: 'Maintenant' },
+  { id: 'passe', label: 'Derniers jours' },
+  { id: 'evolution', label: 'Évolution' },
+  { id: 'avenir', label: 'Jours à venir' },
+];
+
+const Empty = ({ children }: { children: ReactNode }) => (
+  <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
+    {children}
+  </p>
+);
+
+/** Meilleur jour à venir pour chaque pratique de la station. */
+const BestDays = ({ days }: { days: DayForecast[] }) => {
+  const best = PRACTICES.flatMap((practice) => {
+    const [top] = days
+      .flatMap((day) => {
+        const result = day.practices[practice];
+        return result ? [{ day, result }] : [];
+      })
+      .sort(
+        (a, b) =>
+          b.result.score - a.result.score ||
+          a.day.date.localeCompare(b.day.date),
+      );
+    return top ? [{ practice, ...top }] : [];
+  });
+  if (best.length === 0) return null;
+  return (
+    <Card title="Meilleurs jours">
+      <ul className="space-y-2">
+        {best.map(({ practice, day, result }) => (
+          <li key={practice} className="flex items-center gap-3">
+            <ScoreBadge score={result.score} />
+            <div className="min-w-0 text-sm">
+              <p className="font-medium">
+                {PRACTICE_LABEL[practice]} · {formatDay(day.date).toLowerCase()}
+              </p>
+              <p className="truncate text-xs text-slate-500">
+                {result.reasons.join(' · ')}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+};
+
 export const StationPage = () => {
   const { id } = useParams({ from: '/station/$id' });
+  const { v: view = 'maintenant' } = useSearch({ from: '/station/$id' });
+  const navigate = useNavigate();
   const { data: forecast, isPending } = useForecast();
   const { data: detail } = useStationDetail(id);
   const { origin } = usePrefs();
@@ -640,6 +693,7 @@ export const StationPage = () => {
     (item) => item.stationId === id,
   );
   const days = stationForecast?.days;
+  const notIntegrated = !days || days.length === 0;
   return (
     <Page title={title} back forecast={forecast}>
       {station && (
@@ -657,39 +711,68 @@ export const StationPage = () => {
           <Links station={station} />
         </Card>
       )}
-      {stationForecast?.observation && (
-        <ObservationCard observation={stationForecast.observation} />
-      )}
-      {stationForecast?.depthSource === 'posts' && (
-        <p className="px-1 text-xs text-amber-800">
-          Le bulletin de la station ne donne pas de hauteur de neige : elle est
-          estimée d’après les postes de mesure voisins.
-        </p>
-      )}
-      {stationForecast?.depthSource === 'massif' && (
-        <p className="px-1 text-xs text-amber-800">
-          Le bulletin de la station ne donne pas de hauteur de neige : elle
-          vient du bulletin Météo-France du massif.
-        </p>
-      )}
-      {detail?.massif && (
-        <MassifCard bulletin={detail.massif} today={forecast.today} />
-      )}
-      {detail && <NowCard detail={detail} />}
-      {detail && <SeriesCharts detail={detail} />}
-      {detail && detail.history.length > 0 && <HistoryCard detail={detail} />}
-      {!days || days.length === 0 ? (
-        <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
-          Cette station n’est pas encore intégrée.
-        </p>
-      ) : (
+      <Tabs<StationView>
+        options={VIEWS}
+        value={view}
+        onChange={(next) =>
+          void navigate({
+            to: '/station/$id',
+            params: { id },
+            search: next === 'maintenant' ? {} : { v: next },
+            replace: true,
+          })
+        }
+      />
+
+      {view === 'maintenant' && (
         <>
-          <h2 className="px-1 pt-1 font-semibold">Jours à venir</h2>
-          {days.map((day) => (
-            <DayBlock key={day.date} day={day} />
-          ))}
+          {stationForecast?.observation && (
+            <ObservationCard observation={stationForecast.observation} />
+          )}
+          {stationForecast?.depthSource === 'posts' && (
+            <p className="px-1 text-xs text-amber-800">
+              Le bulletin de la station ne donne pas de hauteur de neige : elle
+              est estimée d’après les postes de mesure voisins.
+            </p>
+          )}
+          {stationForecast?.depthSource === 'massif' && (
+            <p className="px-1 text-xs text-amber-800">
+              Le bulletin de la station ne donne pas de hauteur de neige : elle
+              vient du bulletin Météo-France du massif.
+            </p>
+          )}
+          {detail?.massif && (
+            <MassifCard bulletin={detail.massif} today={forecast.today} />
+          )}
+          {detail && <NowCard detail={detail} />}
         </>
       )}
+
+      {view === 'passe' &&
+        (detail && detail.history.length > 0 ? (
+          <HistoryCard detail={detail} />
+        ) : (
+          <Empty>Pas encore d’historique pour cette station.</Empty>
+        ))}
+
+      {view === 'evolution' &&
+        (detail ? (
+          <SeriesCharts detail={detail} />
+        ) : (
+          <Empty>Pas encore de séries horaires pour cette station.</Empty>
+        ))}
+
+      {view === 'avenir' &&
+        (notIntegrated ? (
+          <Empty>Cette station n’est pas encore intégrée.</Empty>
+        ) : (
+          <>
+            <BestDays days={days} />
+            {days.map((day) => (
+              <DayBlock key={day.date} day={day} />
+            ))}
+          </>
+        ))}
     </Page>
   );
 };

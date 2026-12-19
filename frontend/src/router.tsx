@@ -37,9 +37,23 @@ const dayRoute = createRoute({
   component: DayPage,
 });
 
+/** Onglets de la fiche d'une station. */
+export const STATION_VIEWS = [
+  'maintenant',
+  'passe',
+  'evolution',
+  'avenir',
+] as const;
+export type StationView = (typeof STATION_VIEWS)[number];
+
 const stationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/station/$id',
+  // Onglet affiché ; « maintenant » par défaut.
+  validateSearch: (search): { v?: StationView } =>
+    STATION_VIEWS.includes(search.v as StationView)
+      ? { v: search.v as StationView }
+      : {},
   component: StationPage,
 });
 
