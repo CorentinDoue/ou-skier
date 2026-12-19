@@ -695,7 +695,7 @@ export const StationPage = () => {
   const days = stationForecast?.days;
   const notIntegrated = !days || days.length === 0;
   return (
-    <Page title={title} back forecast={forecast}>
+    <Page title={title} back forecast={forecast} wide>
       {station && (
         <Card>
           <p className="font-medium">
@@ -725,27 +725,29 @@ export const StationPage = () => {
       />
 
       {view === 'maintenant' && (
-        <>
-          {stationForecast?.observation && (
-            <ObservationCard observation={stationForecast.observation} />
-          )}
-          {stationForecast?.depthSource === 'posts' && (
-            <p className="px-1 text-xs text-amber-800">
-              Le bulletin de la station ne donne pas de hauteur de neige : elle
-              est estimée d’après les postes de mesure voisins.
-            </p>
-          )}
-          {stationForecast?.depthSource === 'massif' && (
-            <p className="px-1 text-xs text-amber-800">
-              Le bulletin de la station ne donne pas de hauteur de neige : elle
-              vient du bulletin Météo-France du massif.
-            </p>
-          )}
+        <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+          <div className="space-y-3">
+            {stationForecast?.observation && (
+              <ObservationCard observation={stationForecast.observation} />
+            )}
+            {stationForecast?.depthSource === 'posts' && (
+              <p className="px-1 text-xs text-amber-800">
+                Le bulletin de la station ne donne pas de hauteur de neige :
+                elle est estimée d’après les postes de mesure voisins.
+              </p>
+            )}
+            {stationForecast?.depthSource === 'massif' && (
+              <p className="px-1 text-xs text-amber-800">
+                Le bulletin de la station ne donne pas de hauteur de neige :
+                elle vient du bulletin Météo-France du massif.
+              </p>
+            )}
+            {detail && <NowCard detail={detail} />}
+          </div>
           {detail?.massif && (
             <MassifCard bulletin={detail.massif} today={forecast.today} />
           )}
-          {detail && <NowCard detail={detail} />}
-        </>
+        </div>
       )}
 
       {view === 'passe' &&
@@ -768,9 +770,11 @@ export const StationPage = () => {
         ) : (
           <>
             <BestDays days={days} />
-            {days.map((day) => (
-              <DayBlock key={day.date} day={day} />
-            ))}
+            <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+              {days.map((day) => (
+                <DayBlock key={day.date} day={day} />
+              ))}
+            </div>
           </>
         ))}
     </Page>

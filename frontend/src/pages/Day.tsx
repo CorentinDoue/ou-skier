@@ -83,7 +83,7 @@ export const DayPage = () => {
 
   const ranked = rankStations(forecast, date, practice, origin);
   return (
-    <Page title={title} back departure forecast={forecast}>
+    <Page title={title} back departure forecast={forecast} wide>
       <Tabs<Practice>
         options={PRACTICES.map((id) => ({ id, label: PRACTICE_LABEL[id] }))}
         value={practice}
@@ -107,7 +107,7 @@ export const DayPage = () => {
           Aucune station intégrée ne propose cette pratique ce jour-là.
         </p>
       ) : (
-        <ol className="space-y-3">
+        <ol className="grid gap-3 lg:grid-cols-2 lg:items-start">
           {ranked.map((entry, index) => (
             <StationRow key={entry.station.id} entry={entry} rank={index + 1} />
           ))}

@@ -442,7 +442,7 @@ export const Page = ({
   const bera = forecast?.sources.bera;
   return (
     <div
-      className={`mx-auto flex min-h-dvh flex-col ${wide ? 'max-w-2xl lg:max-w-7xl' : 'max-w-2xl'}`}
+      className={`mx-auto flex min-h-dvh flex-col ${wide ? 'max-w-2xl lg:max-w-7xl 2xl:max-w-[96rem]' : 'max-w-2xl'}`}
     >
       <header className="sticky top-0 z-10 bg-night px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
         <div className="flex items-center justify-between gap-3">
