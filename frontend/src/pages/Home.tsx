@@ -282,9 +282,10 @@ export const HomePage = () => {
   if (!forecast) return <Loading isPending={isPending} title="Où skier" />;
 
   const only = filter === 'all' ? undefined : filter;
-  const plans = planningDates(forecast.today).map((date) =>
-    planDay(forecast, date, origin, only),
-  );
+  // Les derniers jours n'ont pas toujours de prévision : on ne les montre pas.
+  const plans = planningDates(forecast.today)
+    .map((date) => planDay(forecast, date, origin, only))
+    .filter((item, index) => index === 0 || item.best !== undefined);
   const plan = plans.find((item) => item.date === wanted) ?? plans[0];
   if (!plan) return <Loading isPending={false} title="Où skier" />;
 

@@ -4,11 +4,11 @@ import { STATIONS_BY_ID } from './stations';
 import type { Forecast, PracticeScore } from './types';
 
 describe('planningDates', () => {
-  it('propose dix jours à partir d’aujourd’hui', () => {
+  it('propose seize jours à partir d’aujourd’hui', () => {
     const dates = planningDates('2026-12-19');
-    expect(dates).toHaveLength(10);
+    expect(dates).toHaveLength(16);
     expect(dates[0]).toBe('2026-12-19');
-    expect(dates[9]).toBe('2026-12-28');
+    expect(dates[15]).toBe('2027-01-03');
   });
 });
 

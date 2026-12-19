@@ -10,7 +10,7 @@ import {
 } from './types';
 
 /** Nombre de jours proposés au choix, aujourd'hui compris. */
-export const PLANNING_DAYS = 10;
+export const PLANNING_DAYS = 16;
 
 /** Jours proposés au choix : aujourd'hui, demain, puis chaque jour suivant. */
 export const planningDates = (today: string): string[] =>
