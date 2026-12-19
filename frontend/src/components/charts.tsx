@@ -32,6 +32,22 @@ export interface ChartZone {
   swatch?: string;
 }
 
+/** Suites de valeurs consécutives non nulles d'une série, avec leur indice. */
+export const segmentsOf = (
+  values: (number | null)[],
+): { index: number; value: number }[][] => {
+  const segments: { index: number; value: number }[][] = [];
+  let current: { index: number; value: number }[] = [];
+  values.forEach((value, index) => {
+    if (value === null) {
+      if (current.length > 0) segments.push(current);
+      current = [];
+    } else current.push({ index, value });
+  });
+  if (current.length > 0) segments.push(current);
+  return segments;
+};
+
 /** Couleur du palier où tombe une valeur. */
 export const stepColor = (steps: ColorSteps, value: number): string =>
   [...steps].sort((a, b) => b.from - a.from).find((step) => value >= step.from)
@@ -124,6 +140,7 @@ export const TimeChart = ({
   emptyLabel,
   pixelWidth,
   axisWidth = 72,
+  stepsPerDay = 24,
   children,
 }: {
   title: string;
@@ -143,6 +160,8 @@ export const TimeChart = ({
    * lisible) pour défiler horizontalement, graduations collées à gauche.
    */
   pixelWidth?: number;
+  /** Pas par jour (24 pour des heures) : place le libellé au milieu du jour */
+  stepsPerDay?: number;
   /** Marge gauche en mode pixels, alignée sur les libellés du bandeau météo */
   axisWidth?: number;
   /** Texte affiché dans le graphique quand toutes les valeurs sont nulles */
@@ -354,7 +373,7 @@ export const TimeChart = ({
               strokeWidth="0.6"
             />
             <text
-              x={x(day.index + 12)}
+              x={x(day.index + stepsPerDay / 2)}
               y={H - 4}
               textAnchor="middle"
               fontSize={fontSize}
@@ -381,20 +400,36 @@ export const TimeChart = ({
               )}
             </g>
           ) : (
-            <polyline
+            <g
               key={item.label}
-              fill="none"
+              fill={item.color}
               stroke={
                 item.steps ? `url(#${gradientId}-${seriesIndex})` : item.color
               }
-              strokeWidth="1.6"
-              strokeLinejoin="round"
-              points={item.values
-                .flatMap((value, index) =>
-                  value === null ? [] : [`${x(index)},${y(value)}`],
-                )
-                .join(' ')}
-            />
+            >
+              {/* Une ligne par suite de valeurs : rien n'est tracé où il en manque */}
+              {segmentsOf(item.values).map((segment) =>
+                segment.length === 1 ? (
+                  <circle
+                    key={segment[0]!.index}
+                    cx={x(segment[0]!.index)}
+                    cy={y(segment[0]!.value)}
+                    r="1.8"
+                    stroke="none"
+                  />
+                ) : (
+                  <polyline
+                    key={segment[0]!.index}
+                    fill="none"
+                    strokeWidth="1.6"
+                    strokeLinejoin="round"
+                    points={segment
+                      .map(({ index, value }) => `${x(index)},${y(value)}`)
+                      .join(' ')}
+                  />
+                ),
+              )}
+            </g>
           ),
         )}
         {nowIndex >= 0 && nowIndex < hours && (

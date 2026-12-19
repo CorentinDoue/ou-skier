@@ -745,11 +745,7 @@ export const StationPage = () => {
       />
 
       {view === 'maintenant' && (
-        <NowView
-          stationForecast={stationForecast}
-          detail={detail}
-          today={forecast.today}
-        />
+        <NowView stationForecast={stationForecast} detail={detail} />
       )}
 
       {view === 'evolution' &&

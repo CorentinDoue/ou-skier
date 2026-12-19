@@ -14,7 +14,13 @@ import {
   type StationForecast,
   type StationObservation,
 } from '@ski-planner/shared';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import {
+  STICKY_LEFT,
+  TimeChart,
+  type ChartZone,
+  type ColorSteps,
+} from '../components/charts';
 import {
   SkyIcon,
   SnowDepthIcon,
@@ -706,17 +712,129 @@ const FreshBars = ({
   );
 };
 
+const SIX_HOURS_MS = 6 * 3_600_000;
+
+/**
+ * Iso 0 °C, limite pluie-neige et vent du bulletin, toutes les six heures,
+ * en graphiques : la semaine écoulée puis la prévision, l'étage skiable de
+ * la station en fond.
+ */
+const MassifWeatherCharts = ({
+  weather,
+  domain,
+}: {
+  weather: MassifBulletin['weather'];
+  domain?: { low: number; high: number };
+}) => {
+  const [hover, setHover] = useState<number | null>(null);
+  const steps = weather.length;
+  const start = Date.parse(`${weather[0]!.time}:00Z`);
+  const { date, hour } = parisParts(new Date());
+  const now = Date.parse(`${date}T${String(hour).padStart(2, '0')}:00:00Z`);
+  const nowIndex = (now - start) / SIX_HOURS_MS;
+  const dayStarts = weather.flatMap((step, index) =>
+    step.time.slice(11, 13) === '00'
+      ? [{ index, label: shortDay(step.time.slice(0, 10)) }]
+      : [],
+  );
+  const shared = {
+    hours: steps,
+    dayStarts,
+    stepsPerDay: 4,
+    nowIndex,
+    observedHours: Math.max(0, Math.min(steps - 1, Math.floor(nowIndex))),
+    hover,
+    onHover: setHover,
+  };
+  const windAlt = weather.find((step) => step.windAltM)?.windAltM;
+  const hovered = hover === null ? undefined : weather[hover];
+  return (
+    <div className="space-y-3">
+      <p className="min-h-4 text-xs text-slate-500">
+        {hovered
+          ? `${shortDay(hovered.time.slice(0, 10))} ${hourOf(hovered.time)}`
+          : 'Toutes les six heures. Fond gris : passé. Trait pointillé : maintenant.'}
+      </p>
+      <TimeChart
+        {...shared}
+        title="Altitudes"
+        unit="m"
+        zones={
+          domain
+            ? [
+                {
+                  from: domain.low,
+                  to: domain.high,
+                  color: '#ecfdf5',
+                  swatch: '#34d399',
+                  label: `domaine de la station (${domain.low}–${domain.high} m)`,
+                },
+              ]
+            : undefined
+        }
+        series={[
+          {
+            label: 'Iso 0 °C',
+            color: '#dc2626',
+            values: weather.map((step) => step.iso0M ?? null),
+            kind: 'line',
+          },
+          {
+            label: 'Pluie-neige',
+            color: '#2563eb',
+            values: weather.map((step) => step.rainSnowLimitM ?? null),
+            kind: 'line',
+          },
+        ]}
+      >
+        <p className={`mt-1 text-[11px] text-slate-600 ${STICKY_LEFT}`}>
+          Sous la limite pluie-neige, les précipitations tombent en neige ; elle
+          n’est donnée que lorsqu’il en tombe.
+        </p>
+      </TimeChart>
+      <TimeChart
+        {...shared}
+        title={`Vent${windAlt ? ` à ${windAlt} m` : ''}`}
+        unit="km/h"
+        includeZero
+        zones={WIND_ZONES}
+        series={[
+          {
+            label: 'Vent',
+            color: '#ea580c',
+            values: weather.map((step) => step.windKmh ?? null),
+            kind: 'line',
+            steps: WIND_STEPS,
+          },
+        ]}
+      />
+    </div>
+  );
+};
+
+/** Vent moyen en altitude : calme, soutenu, fort, tempête. */
+const WIND_STEPS: ColorSteps = [
+  { from: -Infinity, color: '#16a34a' },
+  { from: 30, color: '#d97706' },
+  { from: 50, color: '#ea580c' },
+  { from: 70, color: '#dc2626' },
+];
+const WIND_ZONES: ChartZone[] = [
+  { to: 30, color: '#f0fdf4', swatch: '#16a34a', label: 'faible' },
+  { from: 30, to: 50, color: '#fffbeb', swatch: '#d97706', label: 'modéré' },
+  { from: 50, to: 70, color: '#fff7ed', swatch: '#ea580c', label: 'fort' },
+  { from: 70, color: '#fef2f2', swatch: '#dc2626', label: 'très fort' },
+];
+
 const MassifCard = ({
   bulletin,
-  today,
+  domain,
 }: {
   bulletin: MassifBulletin;
-  today: string;
+  /** Étage skiable de la station, repère des graphiques d'altitude */
+  domain?: { low: number; high: number };
 }) => {
   const { risk } = bulletin;
-  const upcoming = bulletin.weather
-    .filter((step) => step.time.slice(0, 10) >= today)
-    .slice(0, 6);
   return (
     <Card title={`Avalanche · massif ${bulletin.massif}`}>
       <p className="-mt-2 text-xs text-slate-500">
@@ -750,18 +868,23 @@ const MassifCard = ({
         </p>
       )}
       {bulletin.snowLine && (
-        <div className="grid grid-cols-2 gap-2">
-          <Tile
-            tone="sky"
-            value={`${bulletin.snowLine.northM ?? '?'} m`}
-            label="skiable dès, au nord"
-          />
-          <Tile
-            tone="amber"
-            value={`${bulletin.snowLine.southM ?? '?'} m`}
-            label="skiable dès, au sud"
-          />
-        </div>
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-slate-700">
+          <SnowDepthIcon />
+          Neige skiable à partir de
+          {bulletin.snowLine.northM !== undefined && (
+            <span className="rounded-md bg-sky-50 px-1.5 font-semibold text-sky-900">
+              {bulletin.snowLine.northM} m versant nord
+            </span>
+          )}
+          {bulletin.snowLine.northM !== undefined &&
+            bulletin.snowLine.southM !== undefined &&
+            'et'}
+          {bulletin.snowLine.southM !== undefined && (
+            <span className="rounded-md bg-amber-50 px-1.5 font-semibold text-amber-900">
+              {bulletin.snowLine.southM} m versant sud
+            </span>
+          )}
+        </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         {bulletin.depths.length > 0 && <DepthBars depths={bulletin.depths} />}
@@ -769,39 +892,8 @@ const MassifCard = ({
           <FreshBars fresh={bulletin.fresh} altM={bulletin.freshAltM ?? 1800} />
         )}
       </div>
-      {upcoming.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs tabular-nums">
-            <thead className="text-left text-slate-500">
-              <tr>
-                <th className="py-1 pr-2 font-normal">Quand</th>
-                <th className="py-1 pr-2 font-normal">Iso 0°</th>
-                <th className="py-1 pr-2 font-normal">Pluie-neige</th>
-                <th className="py-1 font-normal">Vent</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {upcoming.map((step) => (
-                <tr key={step.time}>
-                  <td className="py-1 pr-2">
-                    {shortDay(step.time.slice(0, 10))} {hourOf(step.time)}
-                  </td>
-                  <td className="py-1 pr-2">{step.iso0M ?? '–'} m</td>
-                  <td className="py-1 pr-2">
-                    {step.rainSnowLimitM === undefined
-                      ? '–'
-                      : `${step.rainSnowLimitM} m`}
-                  </td>
-                  <td className="py-1">
-                    {step.windKmh === undefined
-                      ? '–'
-                      : `${step.windKmh} km/h à ${step.windAltM} m`}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {bulletin.weather.length > 1 && (
+        <MassifWeatherCharts weather={bulletin.weather} domain={domain} />
       )}
       {bulletin.summary && (
         <details className="text-xs text-slate-600">
@@ -819,11 +911,9 @@ const MassifCard = ({
 export const NowView = ({
   stationForecast,
   detail,
-  today,
 }: {
   stationForecast: StationForecast | undefined;
   detail: StationDetail | undefined;
-  today: string;
 }) => (
   <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
     <div className="space-y-3">
@@ -854,7 +944,14 @@ export const NowView = ({
     </div>
     <div className="space-y-3">
       {detail && <NowCard detail={detail} />}
-      {detail?.massif && <MassifCard bulletin={detail.massif} today={today} />}
+      {detail?.massif && (
+        <MassifCard
+          bulletin={detail.massif}
+          domain={
+            stationForecast && STATIONS_BY_ID[stationForecast.stationId]?.alt
+          }
+        />
+      )}
     </div>
   </div>
 );
