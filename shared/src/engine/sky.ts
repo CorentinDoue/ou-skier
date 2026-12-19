@@ -17,12 +17,11 @@ export const skyOf = (band: BandDay, hours = 9): SkyKind => {
 
 /**
  * Ciel d'après le code météo OMM d'une journée et sa part d'ensoleillement
- * (couche météo de la carte).
+ * (couche météo de la carte). Le brouillard compte comme un ciel couvert.
  */
 export const skyFromCode = (code: number, sunFrac: number): SkyKind => {
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
   if (code >= 51) return 'rain';
-  if (code === 45 || code === 48) return 'fog';
   if (sunFrac >= 0.7) return 'sun';
   if (sunFrac >= 0.25) return 'partly';
   return 'cloud';

@@ -43,10 +43,10 @@ const FRESH_SCALE: { from: number; color: string; label: string }[] = [
 const SKY_COLOR: Record<SkyKind, string> = {
   sun: '#f2a600',
   partly: '#f7d27a',
-  cloud: '#aab4c0',
-  snow: '#257de0',
+  cloud: '#8793a3',
+  snow: '#ffffff',
   rain: '#6a4ce2',
-  fog: '#d5dae0',
+  fog: '#8793a3',
   above: '#f7d27a',
 };
 
@@ -72,7 +72,7 @@ const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', {
 const Legend = ({ layer }: { layer: LayerId }) => {
   const items =
     layer === 'sky'
-      ? (['sun', 'partly', 'cloud', 'snow', 'rain', 'fog'] as SkyKind[]).map(
+      ? (['sun', 'partly', 'cloud', 'snow', 'rain'] as SkyKind[]).map(
           (kind) => ({ color: SKY_COLOR[kind], label: SKY_LABEL[kind] }),
         )
       : (layer === 'depth' ? DEPTH_SCALE : FRESH_SCALE).map((step) => ({
@@ -84,7 +84,7 @@ const Legend = ({ layer }: { layer: LayerId }) => {
       {items.map((item) => (
         <span key={item.label} className="flex items-center gap-1">
           <span
-            className="inline-block h-3 w-3 rounded-sm"
+            className="inline-block h-3 w-3 rounded-sm ring-1 ring-slate-300"
             style={{ background: item.color }}
           />
           {item.label}
@@ -177,7 +177,12 @@ const MapView = ({
           [lat - grid.dLat / 2, lon - grid.dLon / 2],
           [lat + grid.dLat / 2, lon + grid.dLon / 2],
         ],
-        { stroke: false, fillColor: color, fillOpacity: 0.6 },
+        {
+          stroke: false,
+          fillColor: color,
+          // La neige est blanche : plus opaque pour rester lisible sur le fond.
+          fillOpacity: color === '#ffffff' ? 0.85 : 0.6,
+        },
       )
         .bindTooltip(`${text} · ${map.elevM[index]} m`)
         .addTo(group);

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 const SUN = '#f2a600';
 const CLOUD = '#94a3b8';
-const SNOW = '#257de0';
+const SNOW = '#64748b';
 const RAIN = '#6a4ce2';
 
 const CLOUD_PATH =
