@@ -32,6 +32,9 @@ En bref :
   (`src/functions/collect/sources/registry.ts`) : Open-Meteo quatre fois par
   jour, les bulletins Skipass et SkiRadar deux fois le matin, les relevés
   horaires réels de Météo-France (open data) une fois le matin.
+  Le détail — quelle source est lue à quelle heure, quels fichiers sont
+  republiés, ce qui reste manuel — est dans
+  [docs/mises-a-jour.md](docs/mises-a-jour.md).
 - Le bulletin d'une station réunit SkiRadar (pistes et remontées ouvertes,
   damage, hauteurs — données réutilisées avec la mention « skiradar.fr ») et
   Skipass (risque d'avalanche, pistes de fond). Un domaine déclaré fermé
