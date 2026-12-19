@@ -37,8 +37,6 @@ export interface StripDay {
   surface?: Surface;
   snowCm: number;
   rainMm: number;
-  /** Limite pluie-neige du jour (m), s'il précipite */
-  rainSnow?: { altM: number; source: 'bulletin' | 'model' };
 }
 
 /** Lignes du bandeau : libellé et hauteur, identiques pour chaque jour. */
@@ -47,7 +45,7 @@ const ROWS = {
   sky: 'h-8',
   snow: 'h-5',
   rain: 'h-5',
-  limit: 'h-5',
+
   surface: 'h-6',
   hourly: 'h-5',
 } as const;
@@ -70,12 +68,6 @@ const Label = ({
   </div>
 );
 
-/**
- * Écart usuel entre l'isotherme 0 °C et la limite pluie-neige : la neige
- * tombe encore quelques centaines de mètres sous l'isotherme en fondant.
- */
-export const RAIN_SNOW_BELOW_ISO0_M = 300;
-
 const Dash = () => <span className="text-slate-300">–</span>;
 
 /**
@@ -85,7 +77,6 @@ const Dash = () => <span className="text-slate-300">–</span>;
  */
 export const WeatherStrip = ({
   hours,
-  altM,
   hourSkies,
   days,
   nowIndex,
@@ -94,8 +85,7 @@ export const WeatherStrip = ({
   onHover,
 }: {
   hours: number;
-  /** Altitude de la série : la pluie tombe là si la limite est au-dessus */
-  altM: number;
+
   hourSkies: SkyKind[];
   days: StripDay[];
   nowIndex: number;
@@ -148,9 +138,6 @@ export const WeatherStrip = ({
             Neige tombée
           </Label>
           <Label row="rain">Pluie</Label>
-          <Label row="limit" short="Pluie/neige">
-            Limite pluie-neige
-          </Label>
           <Label row="surface" short="Qualité">
             Qualité de la neige
           </Label>
@@ -207,23 +194,6 @@ export const WeatherStrip = ({
                 <Dash />
               ),
             )}
-            {row('limit', (day) => {
-              const limit = day.rainSnow;
-              if (!limit) return <Dash />;
-              const approx = limit.source === 'model' ? '≈ ' : '';
-              return (
-                <span
-                  className={`truncate text-[11px] font-semibold tabular-nums ${limit.altM > altM ? 'text-red-600' : 'text-blue-700'} ${approx ? 'italic opacity-75' : ''}`}
-                  title={
-                    limit.source === 'bulletin'
-                      ? `Limite pluie-neige ${limit.altM} m (bulletin Météo-France)`
-                      : `Limite pluie-neige ≈ ${limit.altM} m (estimée : isotherme 0 °C du modèle moins ${RAIN_SNOW_BELOW_ISO0_M} m)`
-                  }
-                >
-                  {`${approx}${limit.altM} m`}
-                </span>
-              );
-            })}
             {row('surface', (day) =>
               day.surface ? (
                 <span
@@ -273,12 +243,6 @@ export const WeatherStrip = ({
           .filter((sky) => used.has(sky))
           .map((sky) => ({ color: SKY_COLOR[sky], label: SKY_LABEL[sky] }))}
       />
-      <p className={`mt-1 text-[11px] text-slate-600 ${STICKY_LEFT}`}>
-        Limite pluie-neige du bulletin Météo-France, sinon estimée (
-        <span className="italic">≈, en italique</span>) ;{' '}
-        <span className="font-semibold text-red-600">en rouge</span> quand elle
-        passe au-dessus de {altM} m : il pleut à cette altitude.
-      </p>
     </figure>
   );
 };

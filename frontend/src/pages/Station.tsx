@@ -37,11 +37,7 @@ import {
   type ColorSteps,
 } from '../components/charts';
 import { SkyIcon } from '../components/icons';
-import {
-  RAIN_SNOW_BELOW_ISO0_M,
-  WeatherStrip,
-  type StripDay,
-} from '../components/WeatherStrip';
+import { WeatherStrip, type StripDay } from '../components/WeatherStrip';
 import { hourSky } from '../hourSky';
 import {
   Conditions,
@@ -346,24 +342,6 @@ const SeriesCharts = ({
     ];
     const snowCm = sum(series.snowCm, index, index + 24);
     const rainMm = sum(series.rainMm, index, index + 24);
-    const date = timeAt(series.start, index).slice(0, 10);
-    // Bulletin du prévisionniste d'abord (la plus haute limite du jour), sinon
-    // estimation par l'isotherme 0 °C du modèle ; seulement s'il précipite.
-    const official = (detail.massif?.weather ?? [])
-      .filter((step) => step.time.slice(0, 10) === date)
-      .flatMap((step) => step.rainSnowLimitM ?? []);
-    const freezing = day?.freezingLevelM;
-    const rainSnow: StripDay['rainSnow'] =
-      snowCm + rainMm < 1
-        ? undefined
-        : official.length > 0
-          ? { altM: Math.max(...official), source: 'bulletin' }
-          : freezing !== null && freezing !== undefined
-            ? {
-                altM: Math.max(0, freezing - RAIN_SNOW_BELOW_ISO0_M),
-                source: 'model',
-              }
-            : undefined;
     return {
       index,
       label,
@@ -371,7 +349,6 @@ const SeriesCharts = ({
       surface: day?.surface,
       snowCm,
       rainMm,
-      rainSnow,
     };
   });
 
@@ -481,7 +458,6 @@ const SeriesCharts = ({
           <div className="lg:col-span-2">
             <WeatherStrip
               {...shared}
-              altM={series.altM}
               hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
               days={stripDays}
             />
