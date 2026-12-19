@@ -12,14 +12,14 @@ Les créneaux sont déclarés dans `src/functions/collect/sources/registry.ts`
 (`refreshAtHours`). Une source est lue à la première exécution qui suit son
 créneau, soit dix minutes après l'heure indiquée.
 
-| Source                            | Ce qu'elle apporte                                                                   | Lue à                 | Pourquoi ce rythme                                           |
-| --------------------------------- | ------------------------------------------------------------------------------------ | --------------------- | ------------------------------------------------------------ |
-| Open-Meteo, stations              | Prévisions horaires de trois modèles, dix jours passés et seize à venir, par station | 5 h, 11 h, 17 h, 21 h | Les modèles sont recalculés quelques fois par jour           |
-| Open-Meteo, carte                 | Chutes de neige et ciel sur les 2 967 mailles de la carte, sept jours                | 6 h, 17 h             | Vue d'ensemble ; lecture la plus coûteuse en quota           |
-| Postes Météo-France (open data)   | Relevés horaires réels : température, précipitations, hauteur de neige               | 8 h                   | Fichiers régénérés une fois par jour, tôt le matin           |
-| Skipass                           | Bulletin d'enneigement des stations, risque d'avalanche annoncé                      | 8 h, 11 h             | Publié une fois par jour dans la matinée                     |
-| SkiRadar                          | Pistes et remontées ouvertes, damage, hauteurs                                       | 9 h, 11 h             | Les bulletins tombent entre 8 h et 10 h                      |
-| Bulletin d'avalanche Météo-France | Risque par massif et par altitude                                                    | 17 h                  | Rédigé une fois par jour, publié vers 16 h pour le lendemain |
+| Source                            | Ce qu'elle apporte                                                                             | Lue à                 | Pourquoi ce rythme                                           |
+| --------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------ |
+| Open-Meteo, stations              | Prévisions horaires de trois modèles, dix jours passés et seize à venir, par station           | 5 h, 11 h, 17 h, 21 h | Les modèles sont recalculés quelques fois par jour           |
+| Open-Meteo, carte                 | Chutes de neige et ciel sur les 2 967 mailles de la carte, sept jours                          | 6 h, 17 h             | Vue d'ensemble ; lecture la plus coûteuse en quota           |
+| Postes Météo-France (open data)   | Relevés horaires réels : température, précipitations, hauteur de neige                         | 8 h                   | Fichiers régénérés une fois par jour, tôt le matin           |
+| Skipass                           | Bulletin d'enneigement des stations, risque d'avalanche annoncé                                | 8 h, 11 h             | Publié une fois par jour dans la matinée                     |
+| SkiRadar                          | Pistes et remontées ouvertes, damage, hauteurs ; fiche de la station (domaine, fond, forfaits) | 9 h, 11 h             | Les bulletins tombent entre 8 h et 10 h                      |
+| Bulletin d'avalanche Météo-France | Risque par massif et par altitude                                                              | 17 h                  | Rédigé une fois par jour, publié vers 16 h pour le lendemain |
 
 Règles communes (`src/functions/collect/schedule.ts` et `run.ts`) :
 

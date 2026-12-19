@@ -235,6 +235,8 @@ export interface StationObservation {
   nordicSlopes?: { open: number; total: number };
   /** Domaine alpin déclaré fermé par la station */
   closed?: boolean;
+  /** État du domaine déclaré par la station : ouvert, en partie, fermé */
+  status?: 'open' | 'partial' | 'closed';
   /** Pistes alpines et remontées ouvertes */
   slopes?: { open: number; total: number };
   lifts?: { open: number; total: number };
@@ -245,6 +247,38 @@ export interface StationObservation {
   lastSnowfall?: string;
   /** Fiche d'origine à citer quand la source l'exige */
   sourceUrl?: string;
+}
+
+/**
+ * Fiche descriptive d'une station (skiradar.fr) : taille du domaine, fond,
+ * forfaits, plan des pistes. Change rarement, contrairement au bulletin.
+ */
+export interface StationFacts {
+  source: string;
+  /** Fiche d'origine, à citer */
+  sourceUrl?: string;
+  /** Km de pistes alpines de la station seule */
+  slopesKm?: number;
+  /** Domaine relié et ses km de pistes */
+  linked?: { name: string; km: number };
+  lifts?: number;
+  nordic?: {
+    km?: number;
+    trails?: number;
+    longest?: { name: string; km: number }[];
+  };
+  pass?: {
+    season?: string;
+    name?: string;
+    dayAdult?: number;
+    dayChild?: number;
+    sixDaysAdult?: number;
+    url?: string;
+  };
+  trailMapUrl?: string;
+  /** Jours skiables par hiver en moyenne, au poste de mesure le plus proche */
+  skiableDays?: { mean: number; period?: string; post?: string };
+  skiSchool?: { name: string; url?: string };
 }
 
 export interface PracticeScore {
@@ -388,6 +422,8 @@ export interface StationDetail {
   /** Jours écoulés, rejoués avec les relevés réels */
   history: { date: string; bands: Partial<Record<BandId, BandDay>> }[];
   posts: PostDetail[];
+  /** Fiche descriptive de la station, si elle est connue */
+  facts?: StationFacts;
 }
 
 /** Grille régulière de la carte : centres des mailles, du sud-ouest au nord-est. */

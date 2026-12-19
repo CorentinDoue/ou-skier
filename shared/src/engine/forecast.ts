@@ -14,6 +14,7 @@ import {
   type SlotForecast,
   type SnowPoint,
   type StationDetail,
+  type StationFacts,
   type StationForecast,
   type StationObservation,
   type WeatherPostSeries,
@@ -323,6 +324,8 @@ export interface ForecastArgs {
   /** Bulletins d'avalanche Météo-France, par numéro de massif */
   massifs?: Record<string, MassifBulletin>;
   massifsFetchedAt?: string;
+  /** Fiches descriptives des stations (skiradar.fr), par station */
+  facts?: Record<string, StationFacts>;
   now: Date;
 }
 
@@ -369,17 +372,17 @@ export const buildOutputs = (
       massif,
     );
     stations.push(forecast);
-    details.push(
-      buildStationDetail({
-        stationId: station.id,
-        prepared,
-        posts,
-        history,
-        today,
-        now: args.now,
-        massif,
-      }),
-    );
+    const detail = buildStationDetail({
+      stationId: station.id,
+      prepared,
+      posts,
+      history,
+      today,
+      now: args.now,
+      massif,
+    });
+    const facts = args.facts?.[station.id];
+    details.push(facts ? { ...detail, facts } : detail);
   }
   return {
     forecast: {

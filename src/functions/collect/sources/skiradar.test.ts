@@ -4,7 +4,12 @@ import {
   type StationObservation,
 } from '@ski-planner/shared';
 import { describe, expect, it } from 'vitest';
-import { fetchSkiradar, toObservation } from './skiradar';
+import {
+  fetchSkiradar,
+  readSkiradar,
+  toFacts,
+  toObservation,
+} from './skiradar';
 
 const NOW = new Date('2026-12-19T10:30:00Z');
 
@@ -82,7 +87,7 @@ describe('bulletin SkiRadar', () => {
   it('parcourt les pages et ne garde que les stations du catalogue', async () => {
     const pages = [
       { totalPages: 2, stations: [{ id: 'ailleurs', neige: ENTRY.neige }] },
-      { totalPages: 2, stations: [ENTRY] },
+      { totalPages: 2, stations: [{ ...ENTRY, pistes: { km: 30 } }] },
     ];
     const asked: string[] = [];
     const fetchImpl = (async (input: string | URL | Request) => {
@@ -95,7 +100,91 @@ describe('bulletin SkiRadar', () => {
       NOW,
     );
     expect(asked).toHaveLength(2);
-    expect(Object.keys(result)).toEqual(['chamrousse']);
+    expect(Object.keys(result.observations)).toEqual(['chamrousse']);
+    expect(Object.keys(result.facts)).toEqual(['chamrousse']);
+  });
+
+  it('donne l’état du domaine déclaré par la station', () => {
+    expect(toObservation(ENTRY, NOW)?.status).toBe('partial');
+    const open = { ...ENTRY, neige: { ...ENTRY.neige, statut: 'ouvert' } };
+    expect(toObservation(open, NOW)?.status).toBe('open');
+    // Annoncé ouvert sans aucune piste : fermé.
+    const empty = {
+      ...ENTRY,
+      neige: { ...ENTRY.neige, statut: 'ouvert', pistesOuvertes: 0 },
+    };
+    expect(toObservation(empty, NOW)?.status).toBe('closed');
+  });
+
+  it('lit la fiche de la station, même sans bulletin du jour', () => {
+    const facts = toFacts({
+      ...ENTRY,
+      neige: null,
+      pistes: {
+        km: 74,
+        kmDomaineRelie: 192,
+        domaineRelie: 'Espace Diamant',
+        remontees: 30,
+      },
+      nordique: {
+        km: 104.3,
+        itineraires: 13,
+        plusLongs: [
+          { nom: 'Endurance', km: 16.9 },
+          { nom: null, km: 3 },
+        ],
+      },
+      forfaits: {
+        jourAdulte: 52,
+        jourEnfant: 41.6,
+        sixJoursAdulte: 260,
+        nomForfait: 'Espace Diamant',
+        saison: '2026-2027',
+        sourceUrl: 'https://example.org/forfaits',
+      },
+      planPistes: { url: 'https://example.org/plan.pdf' },
+      neigeObservee: {
+        joursSkiablesMoyen: 121,
+        periode: '1996-2025',
+        poste: 'COL-DES-SAISIES',
+      },
+      ecoleDeSki: { nom: 'ESF Les Saisies', site: 'https://example.org/esf' },
+    });
+    expect(facts).toEqual({
+      source: 'skiradar.fr',
+      sourceUrl: 'https://skiradar.fr/stations/chamrousse',
+      slopesKm: 74,
+      linked: { name: 'Espace Diamant', km: 192 },
+      lifts: 30,
+      nordic: {
+        km: 104,
+        trails: 13,
+        longest: [{ name: 'Endurance', km: 16.9 }],
+      },
+      pass: {
+        dayAdult: 52,
+        dayChild: 41.6,
+        sixDaysAdult: 260,
+        name: 'Espace Diamant',
+        season: '2026-2027',
+        url: 'https://example.org/forfaits',
+      },
+      trailMapUrl: 'https://example.org/plan.pdf',
+      skiableDays: { mean: 121, period: '1996-2025', post: 'COL-DES-SAISIES' },
+      skiSchool: { name: 'ESF Les Saisies', url: 'https://example.org/esf' },
+    });
+  });
+
+  it('ne fait pas de fiche sans aucun chiffre', () => {
+    expect(
+      toFacts({ id: 'x', url: 'https://skiradar.fr/x', pistes: { km: 0 } }),
+    ).toBeUndefined();
+  });
+
+  it('relit une lecture en cache antérieure aux fiches', () => {
+    const legacy = { chamrousse: toObservation(ENTRY, NOW)! };
+    expect(readSkiradar(legacy)).toEqual({ observations: legacy, facts: {} });
+    expect(readSkiradar(undefined)).toEqual({ observations: {}, facts: {} });
   });
 });
 

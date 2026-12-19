@@ -38,7 +38,9 @@ En bref :
 - Le bulletin d'une station réunit SkiRadar (pistes et remontées ouvertes,
   damage, hauteurs — données réutilisées avec la mention « skiradar.fr ») et
   Skipass (risque d'avalanche, pistes de fond). Un domaine déclaré fermé
-  plafonne les notes d'alpin.
+  plafonne les notes d'alpin. La même lecture SkiRadar donne la fiche de la
+  station (km de pistes, fond, forfaits, plan des pistes, jours skiables),
+  publiée avec son détail (`data/stations/<id>.json`).
 - La hauteur de neige part du bulletin, puis suit les variations réellement
   mesurées par le poste le plus proche en altitude ; le modèle ne prend le
   relais qu'après la dernière mesure.

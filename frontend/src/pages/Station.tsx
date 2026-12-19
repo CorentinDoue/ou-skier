@@ -17,6 +17,7 @@ import {
   type SlopeLevel,
   type Station,
   type StationDetail,
+  type StationFacts,
   type StationObservation,
 } from '@ski-planner/shared';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
@@ -502,6 +503,135 @@ const LEVEL_LABEL: Record<SlopeLevel, string> = {
   black: 'noires',
 };
 
+const STATUS_LABEL: Record<
+  NonNullable<StationObservation['status']>,
+  string
+> = {
+  open: 'Ouvert',
+  partial: 'Partiellement ouvert',
+  closed: 'Fermé',
+};
+const STATUS_STYLE: Record<
+  NonNullable<StationObservation['status']>,
+  string
+> = {
+  open: 'bg-emerald-50 text-emerald-800',
+  partial: 'bg-amber-50 text-amber-800',
+  closed: 'bg-slate-100 text-slate-700',
+};
+
+const EUROS = new Intl.NumberFormat('fr-FR', {
+  style: 'currency',
+  currency: 'EUR',
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 0,
+});
+
+const formatKm = (km: number): string =>
+  `${km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
+
+const FactLink = ({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) => (
+  <a href={href} target="_blank" rel="noreferrer" className="underline">
+    {children}
+  </a>
+);
+
+/** Fiche de la station : domaine, fond, forfaits, plan et repères. */
+const FactsCard = ({ facts }: { facts: StationFacts }) => {
+  const { nordic, pass, linked, skiableDays, skiSchool } = facts;
+  const domain = [
+    facts.slopesKm !== undefined && `${formatKm(facts.slopesKm)} de pistes`,
+    facts.lifts !== undefined && `${facts.lifts} remontées`,
+    linked && `${linked.name} : ${formatKm(linked.km)}`,
+  ].filter(Boolean);
+  return (
+    <Card title="La station">
+      <ul className="space-y-1.5 text-sm text-slate-700">
+        {domain.length > 0 && (
+          <li>
+            <span className="font-medium text-slate-900">Alpin</span> :{' '}
+            {domain.join(' · ')}
+          </li>
+        )}
+        {nordic && (
+          <li>
+            <span className="font-medium text-slate-900">Fond</span> :{' '}
+            {[
+              nordic.km !== undefined && formatKm(nordic.km),
+              nordic.trails !== undefined && `${nordic.trails} itinéraires`,
+              nordic.longest &&
+                `les plus longs : ${nordic.longest
+                  .map((trail) => `${trail.name} (${formatKm(trail.km)})`)
+                  .join(', ')}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </li>
+        )}
+        {pass?.dayAdult !== undefined && (
+          <li>
+            <span className="font-medium text-slate-900">
+              Forfait{pass.name ? ` ${pass.name}` : ''}
+              {pass.season ? ` ${pass.season}` : ''}
+            </span>{' '}
+            : journée {EUROS.format(pass.dayAdult)}
+            {pass.dayChild !== undefined &&
+              ` (enfant ${EUROS.format(pass.dayChild)})`}
+            {pass.sixDaysAdult !== undefined &&
+              ` · 6 jours ${EUROS.format(pass.sixDaysAdult)}`}
+            {pass.url && (
+              <>
+                {' '}
+                · <FactLink href={pass.url}>tarifs</FactLink>
+              </>
+            )}
+          </li>
+        )}
+        {skiableDays && (
+          <li>
+            En moyenne{' '}
+            <span className="font-medium text-slate-900">
+              {skiableDays.mean} jours skiables
+            </span>{' '}
+            par hiver
+            {skiableDays.post || skiableDays.period
+              ? ` (${[skiableDays.post && `poste ${skiableDays.post}`, skiableDays.period].filter(Boolean).join(', ')})`
+              : ''}
+          </li>
+        )}
+        {(facts.trailMapUrl || skiSchool) && (
+          <li className="flex flex-wrap gap-x-3">
+            {facts.trailMapUrl && (
+              <FactLink href={facts.trailMapUrl}>Plan des pistes</FactLink>
+            )}
+            {skiSchool &&
+              (skiSchool.url ? (
+                <FactLink href={skiSchool.url}>{skiSchool.name}</FactLink>
+              ) : (
+                <span>{skiSchool.name}</span>
+              ))}
+          </li>
+        )}
+      </ul>
+      <p className="mt-2 text-xs text-slate-500">
+        Source : {facts.source}
+        {facts.sourceUrl && (
+          <>
+            {' '}
+            (<FactLink href={facts.sourceUrl}>fiche skiradar.fr</FactLink>)
+          </>
+        )}
+      </p>
+    </Card>
+  );
+};
+
 const ObservationCard = ({
   observation,
 }: {
@@ -537,8 +667,15 @@ const ObservationCard = ({
   ].filter(Boolean);
   return (
     <section className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
-      <p className="font-medium">
+      <p className="flex flex-wrap items-center gap-2 font-medium">
         Bulletin de la station · {formatDay(observation.date).toLowerCase()}
+        {observation.status && (
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[observation.status]}`}
+          >
+            {STATUS_LABEL[observation.status]}
+          </span>
+        )}
       </p>
       <p className="mt-1 text-slate-600">{lines.join(' · ')}</p>
       {levels && (
@@ -742,6 +879,7 @@ export const StationPage = () => {
                 elle vient du bulletin Météo-France du massif.
               </p>
             )}
+            {detail?.facts && <FactsCard facts={detail.facts} />}
             {detail && <NowCard detail={detail} />}
           </div>
           {detail?.massif && (

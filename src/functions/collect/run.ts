@@ -14,6 +14,7 @@ import {
   type StationObservation,
 } from '@ski-planner/shared';
 import type { MeteoFranceObs } from './sources/meteoFranceObs';
+import { readSkiradar, type SkiradarData } from './sources/skiradar';
 import { isDue } from './schedule';
 import { SOURCES, type Source } from './sources/registry';
 import { KEYS, type Storage } from './storage';
@@ -123,20 +124,21 @@ export const runCollect = async (args: {
   const observations = await refresh<Record<string, StationObservation>>(
     SOURCES.skipass,
   );
-  const openings = await refresh<Record<string, StationObservation>>(
-    SOURCES.skiradar,
-  );
+  const radarRead = await refresh<
+    SkiradarData | Record<string, StationObservation>
+  >(SOURCES.skiradar);
+  const radar = readSkiradar(radarRead?.data);
   // Bulletin de chaque station : SkiRadar d'abord (pistes ouvertes, hauteurs
   // datées), complété par Skipass (risque d'avalanche, pistes de fond).
   const bulletins: Record<string, StationObservation> = {};
   for (const station of stations) {
     const merged = mergeObservations(
-      openings?.data[station.id],
+      radar.observations[station.id],
       observations?.data[station.id],
     );
     if (merged) bulletins[station.id] = merged;
   }
-  const bulletinsFetchedAt = observations?.fetchedAt ?? openings?.fetchedAt;
+  const bulletinsFetchedAt = observations?.fetchedAt ?? radarRead?.fetchedAt;
   const posts = await refresh<MeteoFranceObs>(SOURCES.meteoFranceObs);
   const grid = await refresh<GridWeather>(SOURCES.openMeteoMap);
   // Le bulletin de l'après-midi couvre le lendemain : on garde le risque du
@@ -193,6 +195,7 @@ export const runCollect = async (args: {
       snowPoints,
       massifs: massifs?.data,
       massifsFetchedAt: massifs?.fetchedAt,
+      facts: radar.facts,
       now,
     });
     await storage.put(KEYS.forecast, JSON.stringify(forecast), publicCache);
