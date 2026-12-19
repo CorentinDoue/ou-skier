@@ -1,9 +1,9 @@
 # Du relevé à la recommandation : comment une note est calculée
-meteo: "<b>Météo horaire</b><br><small>3 modèles, par altitude<br>10 jours passés + 16 à venir</small>"
+meteo: "<b>Météo horaire</b><br><small>Open-Meteo, 3 modèles,<br>par altitude, 16 jours</small>"
 releves: "<b>Relevés réels</b><br><small>postes Météo-France :<br>température, pluie, vent, neige</small>"
-nuages: "<b>Profil des nuages</b><br><small>nébulosité par altitude<br>à 4 jours</small>"
+nuages: "<b>Profil des nuages</b><br><small>Open-Meteo : nébulosité<br>par altitude, à 4 jours</small>"
 massif: "<b>Bulletin du massif</b><br><small>prévisionniste Météo-France :<br>pluie-neige, mer de nuages,<br>risque, enneigement</small>"
-bulletin: "<b>Bulletin station</b><br><small>hauteurs, ouverture,<br>risque d'avalanche</small>"
+bulletin: "<b>Bulletin station</b><br><small>skiradar.fr et Skipass :<br>hauteurs, pistes ouvertes</small>"
 moyenne: "<b>Moyenne des modèles</b><br><small>et mesure de leur désaccord</small>"
 neige: "<b>Surface de neige</b><br><small>heure par heure : chutes,<br>dégel, regel, vent<br>passé rejoué sur relevés</small>"
 ciel: "<b>Météo du jour</b><br><small>lumière, vent, froid<br>dans / sur / sous les nuages</small>"
@@ -12,9 +12,10 @@ jour: "<b>Résumé du jour</b><br><small>par tranche d'altitude<br>et 3 créneau
 nordique: "<b>Note nordique</b><br><small>neige damée froide,<br>peu sensible au ciel</small>"
 piste: "<b>Note piste</b><br><small>neige + visibilité,<br>domaine ouvert</small>"
 poudreuse: "<b>Note poudreuse</b><br><small>fraîche sèche, vent,<br>risque d'avalanche</small>"
-classement: "<b>Classement</b><br><small>selon le départ<br>et l'horizon</small>"
+classement: "<b>Classement</b><br><small>compromis entre la note<br>et le temps de route</small>"
+routes: "<b>Temps de route</b><br><small>table statique (Valhalla,<br>OpenStreetMap), cols fermés<br>exclus · départ au choix</small>"
 reco: "<b>Chaque jour</b><br><small>la meilleure pratique<br>et où aller</small>"
-carte: "<b>Carte</b><br><small>neige au sol, fraîche,<br>météo, stations</small>"
+carte: "<b>Carte</b><br><small>neige au sol, fraîche, ciel<br>mailles de montagne, 2,5 km</small>"
 
 meteo -> moyenne
 moyenne -> neige
@@ -37,6 +38,8 @@ nordique -> classement
 piste -> classement
 poudreuse -> classement
 classement -> reco
+routes -> classement
+meteo -> carte
 
 Sources: "Sources, lues chacune à son rythme" {
   meteo
@@ -56,6 +59,7 @@ Moteur: "Moteur de calcul (Lambda, fonctions pures)" {
   poudreuse
 }
 Navigateur: "Dans le navigateur" {
+  routes
   classement
   reco
   carte
