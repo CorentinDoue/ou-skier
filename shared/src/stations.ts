@@ -80,7 +80,7 @@ export const STATIONS: Station[] = [
     },
     skiradarId: 'col-de-porte',
     skipassSlug: 'Col-de-Porte',
-    note: 'Le site de fond le plus proche, mais bas : à garder pour les lendemains de grosse chute.',
+    note: 'Le site de fond le plus proche de Grenoble, mais bas : à garder pour les lendemains de grosse chute.',
     enabled: true,
   },
   {
@@ -137,7 +137,7 @@ export const STATIONS: Station[] = [
     skiradarId: 'chamrousse',
     skipassSlug: 'chamrousse',
     opensOn: '2026-12-05',
-    note: 'La plus proche des grandes stations. Fond sur le plateau de l’Arselle (~1 600 m), souvent le plus fiable des sites proches.',
+    note: 'La grande station la plus proche de Grenoble. Fond sur le plateau de l’Arselle (~1 600 m), souvent le plus fiable des sites de fond proches de Grenoble.',
     enabled: true,
   },
   {
@@ -247,7 +247,7 @@ export const STATIONS: Station[] = [
     skiradarId: 'prapoutel',
     skipassSlug: 'les-sept-laux',
     opensOn: '2026-12-19',
-    note: 'Bon enneigement pour sa distance.',
+    note: 'Domaine de Belledonne monté jusqu’à 2 400 m, bien enneigé pour une station à une heure de Grenoble.',
     enabled: true,
   },
   {
@@ -432,7 +432,7 @@ export const STATIONS: Station[] = [
     },
     skiradarId: 'alpe-d-huez',
     skipassSlug: 'alpe-d-huez',
-    note: 'Proche et très enneigée : le meilleur compromis.',
+    note: 'Très grand domaine qui monte à 3 330 m, neige fiable en altitude ; le plus haut des grands domaines proches de Grenoble.',
     enabled: true,
   },
   {
