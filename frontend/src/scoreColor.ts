@@ -1,36 +1,45 @@
 /**
- * Couleur d'une note, en dégradé continu : orange à 40, vert clair à 60, vert
- * à 75, vert sombre à 100. Une note de 76 se distingue ainsi d'un 100.
- * En dessous de 40 (rien de recommandé), un gris uniforme.
+ * Couleur d'une note, en dégradé continu : vert à 100, de plus en plus clair
+ * vers 70, jaune à 60, orange à 50, puis vers le gris en dessous. Le texte
+ * passe en sombre sur les fonds clairs pour rester lisible.
  */
 const STOPS: [score: number, rgb: [number, number, number]][] = [
-  [40, [245, 158, 11]], // orange (amber-500)
-  [60, [101, 163, 13]], // vert clair (lime-600)
-  [75, [22, 163, 74]], // vert (green-600)
-  [100, [6, 78, 59]], // vert sombre (emerald-900)
+  [30, [203, 213, 225]], // gris (slate-300)
+  [50, [249, 115, 22]], // orange (orange-500)
+  [60, [250, 204, 21]], // jaune (yellow-400)
+  [70, [163, 230, 53]], // vert très clair (lime-400)
+  [80, [34, 197, 94]], // vert clair (green-500)
+  [100, [5, 150, 105]], // vert (emerald-600)
 ];
 
-const GREY = { background: '#cbd5e1', color: '#334155' };
+const DARK_TEXT = '#1f2937';
+const LIGHT_TEXT = '#ffffff';
+
+/** Luminosité perçue, de 0 à 255. */
+const lightness = ([r, g, b]: number[]): number =>
+  0.299 * (r ?? 0) + 0.587 * (g ?? 0) + 0.114 * (b ?? 0);
 
 const hex = (rgb: number[]): string =>
   `#${rgb.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
+
+const fill = (rgb: number[]): { background: string; color: string } => ({
+  background: hex(rgb),
+  color: lightness(rgb) > 150 ? DARK_TEXT : LIGHT_TEXT,
+});
 
 /** Fond et texte d'une pastille de note. */
 export const scoreFill = (
   score: number,
 ): { background: string; color: string } => {
-  const [first] = STOPS;
-  if (!first || score < first[0]) return GREY;
+  const first = STOPS[0]!;
+  if (score <= first[0]) return fill(first[1]);
   for (let i = 1; i < STOPS.length; i += 1) {
     const [fromScore, from] = STOPS[i - 1]!;
     const [toScore, to] = STOPS[i]!;
     if (score <= toScore) {
       const t = (score - fromScore) / (toScore - fromScore);
-      return {
-        background: hex(from.map((value, k) => value + t * (to[k]! - value))),
-        color: '#ffffff',
-      };
+      return fill(from.map((value, k) => value + t * (to[k]! - value)));
     }
   }
-  return { background: hex(STOPS[STOPS.length - 1]![1]), color: '#ffffff' };
+  return fill(STOPS[STOPS.length - 1]![1]);
 };
