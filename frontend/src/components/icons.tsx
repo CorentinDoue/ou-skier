@@ -1,4 +1,4 @@
-import { SKY_LABEL, type SkyKind } from '@ski-planner/shared';
+import { SKY_LABEL, type Practice, type SkyKind } from '@ski-planner/shared';
 import type { ReactNode } from 'react';
 
 const SUN = '#f2a600';
@@ -186,4 +186,40 @@ export const WindIcon = () => (
     <path d="M1.5 6h8a2 2 0 1 0-2-2" />
     <path d="M1.5 9.5h11a2 2 0 1 1-2 2" />
   </Glyph>
+);
+
+const PRACTICE_SHAPES: Record<Practice | 'all', ReactNode> = {
+  // Toutes : une montagne.
+  all: <path d="M1.5 13.5 6 5l2.6 4 1.9-2.5 4 7z" />,
+  // Nordique : deux skis fins parallèles et un bâton.
+  nordic: (
+    <>
+      <line x1="1.5" y1="10" x2="11.5" y2="12.5" />
+      <line x1="4.5" y1="7.5" x2="14.5" y2="10" />
+      <line x1="10.5" y1="2" x2="8" y2="7.6" />
+      <circle cx="10.8" cy="1.8" r="0.6" />
+    </>
+  ),
+  // Piste : une pente damée, striée par la dameuse.
+  piste: (
+    <>
+      <path d="M1.5 4.5 14.5 12v2h-13z" />
+      <line x1="4.5" y1="8.6" x2="4.5" y2="11.6" />
+      <line x1="7.5" y1="10.3" x2="7.5" y2="11.6" />
+    </>
+  ),
+  // Poudreuse : une trace sinueuse dans la pente.
+  powder: (
+    <>
+      <path d="M11 1.5c-5 1.5-5 3.5-2.5 5s2.5 3.5-3.5 6.5" />
+      <line x1="12.5" y1="9" x2="12.5" y2="13" />
+      <line x1="10.8" y1="10" x2="14.2" y2="12" />
+      <line x1="10.8" y1="12" x2="14.2" y2="10" />
+    </>
+  ),
+};
+
+/** Pictogramme d'une discipline (ou de toutes). */
+export const PracticeIcon = ({ practice }: { practice: Practice | 'all' }) => (
+  <Glyph>{PRACTICE_SHAPES[practice]}</Glyph>
 );

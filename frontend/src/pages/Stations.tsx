@@ -1,9 +1,9 @@
 import {
-  PRACTICES,
-  PRACTICE_LABEL,
+  PRACTICE_SHORT,
   STATIONS_BY_ID,
   skyOf,
   type DayForecast,
+  type Practice,
 } from '@ski-planner/shared';
 import { Link } from '@tanstack/react-router';
 import { SkyIcon } from '../components/icons';
@@ -11,13 +11,14 @@ import {
   Conditions,
   Loading,
   Page,
+  PracticeTabs,
   ScoreBadge,
   bandFor,
-  scoreColor,
+  scoreWhy,
 } from '../components/ui';
 import { useForecast } from '../data';
 import { formatDrive, formatTemp } from '../format';
-import { usePrefs } from '../prefs';
+import { shownPractices, usePrefs } from '../prefs';
 
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'short',
@@ -28,16 +29,24 @@ const WEEKDAY = new Intl.DateTimeFormat('fr-FR', {
  * Frise des dix prochains jours : ciel, température, neige tombée et meilleure
  * note, pour repérer d'un coup d'œil les bonnes fenêtres.
  */
-const Timeline = ({ days }: { days: DayForecast[] }) => (
+const Timeline = ({
+  days,
+  practices,
+}: {
+  days: DayForecast[];
+  practices: Practice[];
+}) => (
   <div className="-mx-4 mt-3 overflow-x-auto px-4">
     <ol className="flex gap-1">
       {days.map((day) => {
-        const band = bandFor(day);
-        if (!band) return null;
-        const best = Math.max(
-          0,
-          ...PRACTICES.map((practice) => day.practices[practice]?.score ?? 0),
-        );
+        const [top] = practices
+          .flatMap((practice) => {
+            const result = day.practices[practice];
+            return result ? [{ practice, result }] : [];
+          })
+          .sort((a, b) => b.result.score - a.result.score);
+        const band = bandFor(day, top?.practice);
+        if (!band || !top) return null;
         const snow = Math.round(band.snow24hCm);
         const date = new Date(`${day.date}T00:00:00Z`);
         const weekend = [0, 6].includes(date.getUTCDay());
@@ -64,10 +73,12 @@ const Timeline = ({ days }: { days: DayForecast[] }) => (
             >
               {snow >= 1 ? `+${snow}` : '·'}
             </span>
-            <span
-              className={`mt-0.5 rounded-full px-1.5 font-semibold ${scoreColor(best)}`}
-            >
-              {best}
+            <span className="mt-0.5">
+              <ScoreBadge
+                score={top.result.score}
+                size="sm"
+                why={scoreWhy(top.result, band)}
+              />
             </span>
           </li>
         );
@@ -82,13 +93,15 @@ const Timeline = ({ days }: { days: DayForecast[] }) => (
 /** Toutes les stations intégrées, avec leurs conditions du jour. */
 export const StationsPage = () => {
   const { data: forecast, isPending } = useForecast();
-  const { origin } = usePrefs();
+  const { origin, practice: filter } = usePrefs();
   if (!forecast) return <Loading isPending={isPending} title="Stations" />;
+  const practices = shownPractices(filter);
 
   const entries = forecast.stations
     .flatMap((item) => {
       const station = STATIONS_BY_ID[item.stationId];
-      return station
+      return station &&
+        practices.some((practice) => station.practices.includes(practice))
         ? [{ station, today: item.days[0], days: item.days.slice(0, 10) }]
         : [];
     })
@@ -96,6 +109,7 @@ export const StationsPage = () => {
 
   return (
     <Page title="Stations" forecast={forecast} wide>
+      <PracticeTabs />
       <p className="text-sm text-slate-600">
         Conditions d’aujourd’hui, de la plus proche à la plus lointaine.
       </p>
@@ -115,7 +129,7 @@ export const StationsPage = () => {
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  {PRACTICES.map((practice) => {
+                  {practices.map((practice) => {
                     const result = today?.practices[practice];
                     if (!result) return null;
                     return (
@@ -123,9 +137,15 @@ export const StationsPage = () => {
                         key={practice}
                         className="flex flex-col items-center gap-1"
                       >
-                        <ScoreBadge score={result.score} />
+                        <ScoreBadge
+                          score={result.score}
+                          why={scoreWhy(
+                            result,
+                            today && bandFor(today, practice),
+                          )}
+                        />
                         <span className="text-[10px] text-slate-500">
-                          {PRACTICE_LABEL[practice].replace('Alpin ', '')}
+                          {PRACTICE_SHORT[practice]}
                         </span>
                       </div>
                     );
@@ -134,10 +154,12 @@ export const StationsPage = () => {
               </div>
               {today && (
                 <div className="mt-2">
-                  <Conditions band={bandFor(today)} />
+                  <Conditions
+                    band={bandFor(today, filter === 'all' ? undefined : filter)}
+                  />
                 </div>
               )}
-              <Timeline days={days} />
+              <Timeline days={days} practices={practices} />
             </Link>
           </li>
         ))}

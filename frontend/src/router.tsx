@@ -1,9 +1,4 @@
-import {
-  HORIZONS,
-  PRACTICES,
-  type HorizonId,
-  type Practice,
-} from '@ski-planner/shared';
+import { PRACTICES, type Practice } from '@ski-planner/shared';
 import {
   Outlet,
   createRootRoute,
@@ -20,9 +15,10 @@ const rootRoute = createRootRoute({ component: Outlet });
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  validateSearch: (search): { h?: HorizonId } =>
-    HORIZONS.includes(search.h as HorizonId)
-      ? { h: search.h as HorizonId }
+  // Jour affiché (YYYY-MM-DD) ; aujourd'hui par défaut.
+  validateSearch: (search): { d?: string } =>
+    typeof search.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.d)
+      ? { d: search.d }
       : {},
   component: HomePage,
 });

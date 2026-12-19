@@ -14,6 +14,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import { useSnowMap } from '../data';
+import { shownPractices, type PracticeFilter } from '../prefs';
 import { formatDay } from '../format';
 import { Tabs } from './ui';
 
@@ -107,11 +108,13 @@ const MapView = ({
   forecast,
   layer,
   date,
+  practice,
 }: {
   map: SnowMap;
   forecast: Forecast;
   layer: LayerId;
   date: string;
+  practice: PracticeFilter;
 }) => {
   const container = useRef<HTMLDivElement>(null);
   const leaflet = useRef<L.Map | null>(null);
@@ -153,9 +156,11 @@ const MapView = ({
     if (!group) return;
     group.clearLayers();
     const { grid } = map;
-    const day = map.days.find((item) => item.date === date) ?? map.days[0];
+    const day = map.days.find((item) => item.date === date);
 
-    gridPoints(grid).forEach(({ lat, lon }, index) => {
+    // Neige fraîche et météo ne sont cartographiées que sur quelques jours.
+    const cells = layer === 'depth' || day ? gridPoints(grid) : [];
+    cells.forEach(({ lat, lon }, index) => {
       let color: string | undefined;
       let text = '';
       if (layer === 'depth') {
@@ -206,10 +211,11 @@ const MapView = ({
       const station = STATIONS_BY_ID[item.stationId];
       const stationDay = item.days.find((entry) => entry.date === date);
       if (!station || !stationDay) continue;
-      const scores = PRACTICES.flatMap((practice) => {
-        const result = stationDay.practices[practice];
-        return result ? [{ practice, score: result.score }] : [];
+      const scores = shownPractices(practice).flatMap((id) => {
+        const result = stationDay.practices[id];
+        return result ? [{ practice: id, score: result.score }] : [];
       });
+      if (scores.length === 0) continue;
       const best = Math.max(0, ...scores.map((entry) => entry.score));
       const popup = document.createElement('div');
       const name = document.createElement('strong');
@@ -238,7 +244,7 @@ const MapView = ({
         .bindPopup(popup)
         .addTo(group);
     }
-  }, [map, forecast, layer, date, navigate]);
+  }, [map, forecast, layer, date, practice, navigate]);
 
   return (
     <div
@@ -250,18 +256,19 @@ const MapView = ({
 
 /**
  * Carte des conditions : trois couches au choix, et les stations par-dessus.
- * `date` est le jour proposé par la page ; on peut en choisir un autre.
+ * Le jour et la discipline sont ceux choisis en haut de la page.
  */
 const SnowMapSection = ({
   forecast,
-  date: suggested,
+  date,
+  practice,
 }: {
   forecast: Forecast;
   date: string;
+  practice: PracticeFilter;
 }) => {
   const { data: map, isPending } = useSnowMap();
   const [layer, setLayer] = useState<LayerId>('depth');
-  const [picked, setPicked] = useState<{ from: string; date: string }>();
 
   if (!map) {
     return (
@@ -270,32 +277,33 @@ const SnowMapSection = ({
       </p>
     );
   }
-  // Un choix fait à la main tient tant que la page propose le même jour.
-  const wanted = picked?.from === suggested ? picked.date : suggested;
-  const date =
-    map.days.find((day) => day.date === wanted)?.date ??
-    map.days[0]?.date ??
-    forecast.today;
+  const mapped = layer === 'depth' || map.days.some((day) => day.date === date);
   return (
     <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
       <div className="space-y-2 px-4 pb-2 pt-3">
-        <h2 className="font-semibold">Carte</h2>
+        <h2 className="font-semibold">
+          Carte · {formatDay(date).toLowerCase()}
+        </h2>
         <Tabs<LayerId> options={LAYERS} value={layer} onChange={setLayer} />
-        <Tabs<string>
-          options={map.days.map((day) => ({
-            id: day.date,
-            label: SHORT_DAY.format(new Date(`${day.date}T00:00:00Z`)),
-          }))}
-          value={date}
-          onChange={(id) => setPicked({ from: suggested, date: id })}
-        />
       </div>
-      <MapView map={map} forecast={forecast} layer={layer} date={date} />
+      <MapView
+        map={map}
+        forecast={forecast}
+        layer={layer}
+        date={date}
+        practice={practice}
+      />
       <div className="space-y-2 px-4 py-3">
         <Legend layer={layer} />
         <p className="text-xs text-slate-500">
-          {NOTES[layer]} Les pastilles donnent la meilleure note de chaque
-          station le {formatDay(date).toLowerCase()}.
+          {mapped
+            ? NOTES[layer]
+            : 'Cette couche n’est cartographiée que sur les sept prochains jours.'}{' '}
+          Les pastilles donnent la{' '}
+          {practice === 'all'
+            ? 'meilleure note de chaque station'
+            : `note de chaque station en ${PRACTICE_LABEL[practice].toLowerCase()}`}
+          .
         </p>
       </div>
     </section>

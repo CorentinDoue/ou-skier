@@ -3,6 +3,7 @@ import {
   ORIGIN_LABEL,
   PRACTICES,
   PRACTICE_LABEL,
+  PRACTICE_SHORT,
   STATIONS_BY_ID,
   SLOPE_LEVELS,
   SURFACE_LABEL,
@@ -592,7 +593,7 @@ const DayBlock = ({ day }: { day: DayForecast }) => (
           <div key={practice} className="flex flex-col items-center gap-1">
             <ScoreBadge score={result.score} />
             <span className="text-[10px] text-slate-500">
-              {PRACTICE_LABEL[practice].replace('Alpin ', '')}
+              {PRACTICE_SHORT[practice]}
             </span>
           </div>
         );

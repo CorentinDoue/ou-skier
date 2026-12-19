@@ -1,7 +1,12 @@
 import {
   CONFIDENCE_LABEL,
   ORIGIN_LABEL,
+  PRACTICES,
+  PRACTICE_LABEL,
   STATIONS,
+  SURFACE_LABEL,
+  type PracticeScore,
+  type SkyKind,
   type Confidence,
   type Forecast,
   skyOf,
@@ -12,15 +17,17 @@ import {
   type SlotForecast,
 } from '@ski-planner/shared';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { formatAgo, formatTemp } from '../format';
 import {
+  PracticeIcon,
   SkyIcon,
   SnowDepthIcon,
   SnowflakeIcon,
   ThermometerIcon,
 } from './icons';
-import { usePrefs } from '../prefs';
+import { usePrefs, type PracticeFilter } from '../prefs';
 
 export const scoreColor = (score: number): string => {
   if (score >= 75) return 'bg-emerald-600 text-white';
@@ -29,21 +36,98 @@ export const scoreColor = (score: number): string => {
   return 'bg-slate-300 text-slate-700';
 };
 
+/** Mot pour le ciel dans l'explication d'une note. */
+const WEATHER_WORD: Record<SkyKind, string> = {
+  sun: 'soleil',
+  partly: 'éclaircies',
+  cloud: 'nuageux',
+  snow: 'chutes de neige',
+  rain: 'pluie',
+  fog: 'jour blanc, dans les nuages',
+  above: 'soleil au-dessus des nuages',
+};
+
+/** Pourquoi cette note : état de la neige et météo, en deux lignes. */
+export const scoreWhy = (
+  result: PracticeScore | undefined,
+  band: BandDay | undefined,
+  hours = 9,
+): string[] | undefined => {
+  if (!result) return undefined;
+  return [
+    `Neige : ${SURFACE_LABEL[result.surface].toLowerCase()} (${result.snowScore}/100)`,
+    `Météo : ${band ? WEATHER_WORD[skyOf(band, hours)] : '–'} (${result.weatherScore}/100)`,
+    ...result.warnings,
+  ];
+};
+
+/**
+ * Bulle affichée au survol. Positionnée par rapport à la fenêtre pour ne pas
+ * être rognée par les cartes ni par les listes défilantes.
+ */
+const Tip = ({ lines, children }: { lines: string[]; children: ReactNode }) => {
+  const [at, setAt] = useState<{ x: number; y: number }>();
+  const show = (target: HTMLElement): void => {
+    const box = target.getBoundingClientRect();
+    setAt({
+      x: Math.min(Math.max(box.left + box.width / 2, 120), innerWidth - 120),
+      y: box.bottom + 6,
+    });
+  };
+  return (
+    <span
+      className="inline-flex"
+      onMouseEnter={(event) => show(event.currentTarget)}
+      onMouseLeave={() => setAt(undefined)}
+      onFocus={(event) => show(event.currentTarget)}
+      onBlur={() => setAt(undefined)}
+    >
+      {children}
+      {at &&
+        createPortal(
+          <span
+            role="tooltip"
+            style={{ left: at.x, top: at.y }}
+            className="pointer-events-none fixed z-[2000] w-max max-w-56 -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs leading-snug text-white shadow-lg"
+          >
+            {lines.map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </span>,
+          document.body,
+        )}
+    </span>
+  );
+};
+
 export const ScoreBadge = ({
   score,
   size = 'md',
+  why,
 }: {
   score: number | undefined;
-  size?: 'md' | 'lg';
-}) => (
-  <span
-    className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums ${
-      size === 'lg' ? 'h-12 w-12 text-lg' : 'h-9 w-9 text-sm'
-    } ${score === undefined ? 'bg-slate-100 text-slate-400' : scoreColor(score)}`}
-  >
-    {score ?? '–'}
-  </span>
-);
+  size?: 'sm' | 'md' | 'lg';
+  /** Explication affichée au survol (voir `scoreWhy`) */
+  why?: string[];
+}) => {
+  const shape = {
+    sm: 'h-5 min-w-7 px-1.5 text-xs',
+    md: 'h-9 w-9 text-sm',
+    lg: 'h-12 w-12 text-lg',
+  }[size];
+  const badge = (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums ${shape} ${
+        score === undefined ? 'bg-slate-100 text-slate-400' : scoreColor(score)
+      }`}
+    >
+      {score ?? '–'}
+    </span>
+  );
+  return why ? <Tip lines={why}>{badge}</Tip> : badge;
+};
 
 /** Tranche d'altitude qui représente une pratique : le fond, sinon le haut. */
 export const bandFor = (
@@ -105,7 +189,7 @@ export const SlotStrip = ({
   return (
     <div className="mt-2 grid grid-cols-3 gap-1.5">
       {slots.map((slot) => {
-        const score = slot.practices[practice]?.score;
+        const result = slot.practices[practice];
         return (
           <div
             key={slot.window[0]}
@@ -114,15 +198,11 @@ export const SlotStrip = ({
             <span className="text-xs text-slate-600">
               {slot.window[0]} h–{slot.window[1]} h
             </span>
-            <span
-              className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
-                score === undefined
-                  ? 'bg-slate-100 text-slate-400'
-                  : scoreColor(score)
-              }`}
-            >
-              {score ?? '–'}
-            </span>
+            <ScoreBadge
+              score={result?.score}
+              size="sm"
+              why={scoreWhy(result, bandFor(slot, practice), 3)}
+            />
           </div>
         );
       })}
@@ -171,6 +251,40 @@ export const Tabs = <T extends string>({
     ))}
   </div>
 );
+
+/** Première ligne des pages : la discipline à afficher, ou toutes. */
+export const PracticeTabs = () => {
+  const { practice, setPractice } = usePrefs();
+  const options: { id: PracticeFilter; label: string }[] = [
+    { id: 'all', label: 'Toutes' },
+    ...PRACTICES.map((id) => ({ id, label: PRACTICE_LABEL[id] })),
+  ];
+  return (
+    <div
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+      role="tablist"
+      aria-label="Discipline"
+    >
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          role="tab"
+          aria-selected={option.id === practice}
+          onClick={() => setPractice(option.id)}
+          className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
+            option.id === practice
+              ? 'bg-night text-white'
+              : 'bg-white text-slate-700 ring-1 ring-slate-200'
+          }`}
+        >
+          <PracticeIcon practice={option.id} />
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+};
 
 const OriginSwitch = () => {
   const { origin, setOrigin } = usePrefs();

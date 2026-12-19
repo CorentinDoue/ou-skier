@@ -1,5 +1,5 @@
 import { STATIONS_BY_ID, type Station } from './stations';
-import { addDays, weekday } from './time';
+import { addDays } from './time';
 import {
   PRACTICES,
   type DayForecast,
@@ -9,42 +9,12 @@ import {
   type PracticeScore,
 } from './types';
 
-export type HorizonId =
-  'today' | 'tomorrow' | 'week' | 'nextWeekend' | 'weekendAfter';
+/** Nombre de jours proposés au choix, aujourd'hui compris. */
+export const PLANNING_DAYS = 10;
 
-export const HORIZON_LABEL: Record<HorizonId, string> = {
-  today: 'Aujourd’hui',
-  tomorrow: 'Demain',
-  week: '7 jours',
-  nextWeekend: 'Week-end prochain',
-  weekendAfter: 'Week-end d’après',
-};
-
-export const HORIZONS: HorizonId[] = [
-  'today',
-  'tomorrow',
-  'week',
-  'nextWeekend',
-  'weekendAfter',
-];
-
-/**
- * Dates couvertes par chaque horizon. Le « week-end prochain » est le
- * premier samedi-dimanche qui n'a pas encore commencé : un samedi ou un
- * dimanche, il désigne donc celui de la semaine suivante (le week-end en
- * cours est couvert par « aujourd'hui » et « demain »).
- */
-export const horizonDates = (today: string): Record<HorizonId, string[]> => {
-  const daysToSaturday = (6 - weekday(today) + 7) % 7 || 7;
-  const saturday = addDays(today, daysToSaturday);
-  return {
-    today: [today],
-    tomorrow: [addDays(today, 1)],
-    week: Array.from({ length: 7 }, (_, index) => addDays(today, index)),
-    nextWeekend: [saturday, addDays(saturday, 1)],
-    weekendAfter: [addDays(saturday, 7), addDays(saturday, 8)],
-  };
-};
+/** Jours proposés au choix : aujourd'hui, demain, puis chaque jour suivant. */
+export const planningDates = (today: string): string[] =>
+  Array.from({ length: PLANNING_DAYS }, (_, index) => addDays(today, index));
 
 /** Points retirés à la note par minute de route au-delà de la franchise. */
 export const DRIVE_PENALTY = { freeMin: 30, pointsPerMin: 0.08 };
@@ -90,29 +60,71 @@ export const rankStations = (
     })
     .sort((a, b) => b.rankingScore - a.rankingScore);
 
+/**
+ * Gain de note exigé pour proposer une station plus lointaine : à note à peu
+ * près égale la plus proche l'emporte, et chaque minute de route en plus doit
+ * être payée en qualité.
+ */
+export const WORTH_THE_DRIVE = { minGain: 5, gainPerMin: 0.1 };
+
+/**
+ * Choisit parmi des candidats en partant du plus proche : on ne s'éloigne que
+ * si la note gagnée justifie la route supplémentaire.
+ */
+export const pickBest = (
+  candidates: RankedStation[],
+): RankedStation | undefined => {
+  const byDistance = [...candidates].sort(
+    (a, b) => a.driveMin - b.driveMin || b.result.score - a.result.score,
+  );
+  let best = byDistance[0];
+  for (const candidate of byDistance.slice(1)) {
+    if (!best) break;
+    const needed =
+      WORTH_THE_DRIVE.minGain +
+      WORTH_THE_DRIVE.gainPerMin * (candidate.driveMin - best.driveMin);
+    if (candidate.result.score - best.result.score >= needed) best = candidate;
+  }
+  return best;
+};
+
 export interface DayPlan {
   date: string;
-  /** Meilleure station par pratique */
+  /** Station recommandée par pratique */
   byPractice: Partial<Record<Practice, RankedStation>>;
   /** Pratique la plus adaptée ce jour-là, et où */
   best?: RankedStation;
+  /**
+   * Meilleure option plus proche que la recommandation, quand celle-ci fait
+   * faire de la route : sert à dire ce que la route fait gagner.
+   */
+  closer?: RankedStation;
 }
 
 /** Note en dessous de laquelle aucune pratique n'est recommandée. */
 export const WORTH_IT_SCORE = 40;
 
+/**
+ * Recommandation d'un jour. `only` restreint à une pratique ; sinon les trois
+ * sont comparées entre elles.
+ */
 export const planDay = (
   forecast: Forecast,
   date: string,
   origin: Origin,
+  only?: Practice,
 ): DayPlan => {
   const byPractice: Partial<Record<Practice, RankedStation>> = {};
-  for (const practice of PRACTICES) {
-    const [top] = rankStations(forecast, date, practice, origin);
+  const candidates: RankedStation[] = [];
+  for (const practice of only ? [only] : PRACTICES) {
+    const ranked = rankStations(forecast, date, practice, origin);
+    candidates.push(...ranked);
+    const top = pickBest(ranked);
     if (top) byPractice[practice] = top;
   }
-  const [best] = Object.values(byPractice).sort(
-    (a, b) => b.rankingScore - a.rankingScore,
-  );
-  return { date, byPractice, best };
+  const best = pickBest(candidates);
+  const [closer] = candidates
+    .filter((item) => best !== undefined && item.driveMin < best.driveMin)
+    .sort((a, b) => b.result.score - a.result.score);
+  return { date, byPractice, best, closer };
 };

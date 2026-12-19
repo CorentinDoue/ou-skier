@@ -1,9 +1,21 @@
 export type Practice = 'nordic' | 'piste' | 'powder';
 export const PRACTICES: Practice[] = ['nordic', 'piste', 'powder'];
 export const PRACTICE_LABEL: Record<Practice, string> = {
-  nordic: 'Nordique',
-  piste: 'Alpin piste',
-  powder: 'Alpin poudreuse',
+  nordic: 'Ski nordique',
+  piste: 'Ski alpin · piste',
+  powder: 'Ski alpin · poudreuse',
+};
+/** Libellé court, là où la place manque. */
+export const PRACTICE_SHORT: Record<Practice, string> = {
+  nordic: 'nordique',
+  piste: 'piste',
+  powder: 'poudreuse',
+};
+/** Suite de « aller faire… » dans la recommandation. */
+export const PRACTICE_ACTIVITY: Record<Practice, string> = {
+  nordic: 'du ski nordique',
+  piste: 'de la piste en ski alpin',
+  powder: 'de la poudreuse en ski alpin',
 };
 
 export type Origin = 'grenoble' | 'praz';

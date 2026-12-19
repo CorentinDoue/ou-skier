@@ -1,28 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { horizonDates, planDay, rankingScore } from './planning';
+import { pickBest, planDay, planningDates, rankingScore } from './planning';
+import { STATIONS_BY_ID } from './stations';
 import type { Forecast, PracticeScore } from './types';
 
-describe('horizonDates', () => {
-  it('un samedi, le week-end prochain est celui de la semaine suivante', () => {
-    const horizons = horizonDates('2026-12-19');
-    expect(horizons.tomorrow).toEqual(['2026-12-20']);
-    expect(horizons.week).toHaveLength(7);
-    expect(horizons.nextWeekend).toEqual(['2026-12-26', '2026-12-27']);
-    expect(horizons.weekendAfter).toEqual(['2027-01-02', '2027-01-03']);
-  });
-
-  it('en semaine, le week-end prochain est celui qui arrive', () => {
-    expect(horizonDates('2026-12-23').nextWeekend).toEqual([
-      '2026-12-26',
-      '2026-12-27',
-    ]);
-  });
-
-  it('un dimanche, le week-end prochain commence six jours plus tard', () => {
-    expect(horizonDates('2026-12-20').nextWeekend).toEqual([
-      '2026-12-26',
-      '2026-12-27',
-    ]);
+describe('planningDates', () => {
+  it('propose dix jours à partir d’aujourd’hui', () => {
+    const dates = planningDates('2026-12-19');
+    expect(dates).toHaveLength(10);
+    expect(dates[0]).toBe('2026-12-19');
+    expect(dates[9]).toBe('2026-12-28');
   });
 });
 
@@ -82,16 +68,55 @@ describe('planDay', () => {
     expect(rankingScore(80, 130)).toBe(72);
   });
 
-  it('depuis Grenoble, la route départage des notes proches', () => {
+  it('depuis Grenoble, on ne fait la route que si elle paie', () => {
     const plan = planDay(forecast, '2026-12-19', 'grenoble');
+    // Piste : 74 aux Saisies contre 70 à Chamrousse, une heure plus près.
     expect(plan.byPractice.piste?.station.id).toBe('chamrousse');
+    // Nordique : 85 contre 60, la route se justifie.
     expect(plan.byPractice.nordic?.station.id).toBe('les-saisies');
     expect(plan.best?.practice).toBe('nordic');
     expect(plan.best?.station.id).toBe('les-saisies');
+    // Ce que l'on aurait eu sans faire la route.
+    expect(plan.closer?.station.id).toBe('chamrousse');
+    expect(plan.closer?.practice).toBe('piste');
+  });
+
+  it('restreint à une pratique sur demande', () => {
+    const plan = planDay(forecast, '2026-12-19', 'grenoble', 'piste');
+    expect(plan.best?.station.id).toBe('chamrousse');
+    expect(Object.keys(plan.byPractice)).toEqual(['piste']);
+    expect(plan.closer).toBeUndefined();
   });
 
   it('depuis Praz, Les Saisies passent devant partout', () => {
     const plan = planDay(forecast, '2026-12-19', 'praz');
     expect(plan.byPractice.piste?.station.id).toBe('les-saisies');
+  });
+});
+
+describe('pickBest', () => {
+  const candidate = (score: number, driveMin: number) => ({
+    station: STATIONS_BY_ID['chamrousse']!,
+    practice: 'piste' as const,
+    day: forecast.stations[0]!.days[0]!,
+    result: result(score),
+    driveMin,
+    rankingScore: score,
+  });
+
+  it('à note à peu près égale, garde la plus proche', () => {
+    expect(pickBest([candidate(80, 120), candidate(77, 45)])?.driveMin).toBe(
+      45,
+    );
+  });
+
+  it('s’éloigne quand la qualité gagnée paie la route', () => {
+    // 60 minutes de plus demandent 5 + 6 = 11 points.
+    expect(pickBest([candidate(60, 45), candidate(70, 105)])?.driveMin).toBe(
+      45,
+    );
+    expect(pickBest([candidate(60, 45), candidate(72, 105)])?.driveMin).toBe(
+      105,
+    );
   });
 });
