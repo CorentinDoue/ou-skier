@@ -28,7 +28,10 @@ import {
 import {
   ChartLegend,
   SERIES,
+  STICKY_LEFT,
   TimeChart,
+  onHourlyAxis,
+  type ChartSeries,
   gradientColor,
   type ChartZone,
   type ColorSteps,
@@ -275,8 +278,11 @@ const sum = (values: number[], from: number, to: number): number =>
 const SeriesCharts = ({
   detail,
   days,
+  domain,
 }: {
   detail: StationDetail;
+  /** Étage skiable de la station, en fond du graphique des altitudes */
+  domain?: { low: number; high: number };
   /** Jours passés puis à venir, pour le ciel et l'état de la neige du jour */
   days: { date: string; bands: Partial<Record<BandId, BandDay>> }[];
 }) => {
@@ -290,6 +296,13 @@ const SeriesCharts = ({
   // Sous grand écran, graphiques à l'échelle 1 sur une largeur fixe qui défile.
   const size = wide ? {} : { pixelWidth: SCROLL_WIDTH_PX };
   const [view, setView] = useState<number>();
+  // Pleine largeur même en grand écran : dessiné à l'échelle 1, aligné sur
+  // les libellés du bandeau météo.
+  const altitudeSize = wide
+    ? view
+      ? { pixelWidth: view, axisWidth: 120 }
+      : {}
+    : size;
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
@@ -362,25 +375,53 @@ const SeriesCharts = ({
     };
   });
 
+  const bulletinSteps = detail.massif?.weather ?? [];
+  const iso0 = onHourlyAxis(
+    series.start,
+    hours,
+    bulletinSteps.map((step) => ({ time: step.time, value: step.iso0M })),
+  );
+  const rainSnowLimit = onHourlyAxis(
+    series.start,
+    hours,
+    bulletinSteps.map((step) => ({
+      time: step.time,
+      value: step.rainSnowLimitM,
+    })),
+  );
+  // Au-delà du bulletin, l'isotherme 0 °C du modèle, jour par jour (midi).
+  const lastBulletin = iso0.reduce<number>(
+    (last, value, index) => (value === null ? last : index),
+    -1,
+  );
+  const modelIso0 = onHourlyAxis(
+    series.start,
+    hours,
+    days.map((day) => ({
+      time: `${day.date}T12:00`,
+      value: day.bands[band]?.freezingLevelM ?? undefined,
+    })),
+    24,
+  ).map((value, index) => (index > lastBulletin ? value : null));
+  const altitudeSeries: ChartSeries[] = [
+    { label: 'Iso 0 °C', color: '#dc2626', values: iso0, kind: 'line' },
+    {
+      label: 'Iso 0 °C (modèle)',
+      color: '#dc2626',
+      values: modelIso0,
+      kind: 'line',
+      dashed: true,
+    },
+    {
+      label: 'Pluie-neige',
+      color: '#2563eb',
+      values: rainSnowLimit,
+      kind: 'line',
+    },
+  ];
+
   return (
     <Card title="Heure par heure">
-      {available.length > 1 && (
-        <div className="mb-2">
-          <Tabs<BandId>
-            options={available.map((id) => ({
-              id,
-              label: `${BAND_LABEL[id]} · ${detail.series[id]?.altM} m`,
-            }))}
-            value={band}
-            onChange={setPicked}
-          />
-        </div>
-      )}
-      <p className="mb-2 min-h-8 text-xs text-slate-500">
-        {hover === null
-          ? 'Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs.'
-          : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
-      </p>
       <div
         ref={scroller}
         className="overflow-x-auto overscroll-x-contain lg:overflow-visible"
@@ -390,6 +431,53 @@ const SeriesCharts = ({
           className="grid gap-x-8 gap-y-5 lg:grid-cols-2"
           style={wide ? undefined : { width: SCROLL_WIDTH_PX }}
         >
+          <div className="lg:col-span-2">
+            <TimeChart
+              {...shared}
+              {...altitudeSize}
+              title="Iso 0 °C et limite pluie-neige"
+              unit="m"
+              zones={
+                domain
+                  ? [
+                      {
+                        from: domain.low,
+                        to: domain.high,
+                        color: '#ecfdf5',
+                        swatch: '#34d399',
+                        label: `domaine skiable (${domain.low}–${domain.high} m)`,
+                      },
+                    ]
+                  : undefined
+              }
+              series={altitudeSeries}
+            >
+              <p className={`mt-1 text-[11px] text-slate-600 ${STICKY_LEFT}`}>
+                Bulletin Météo-France du massif, toutes les six heures, puis
+                l’isotherme 0 °C du modèle (pointillés). La limite pluie-neige
+                n’est donnée que lorsqu’il précipite : sous elle, il neige.
+              </p>
+            </TimeChart>
+          </div>
+          <div className={`lg:col-span-2 ${STICKY_LEFT}`}>
+            {available.length > 1 && (
+              <div className="mb-2">
+                <Tabs<BandId>
+                  options={available.map((id) => ({
+                    id,
+                    label: `${BAND_LABEL[id]} · ${detail.series[id]?.altM} m`,
+                  }))}
+                  value={band}
+                  onChange={setPicked}
+                />
+              </div>
+            )}
+            <p className="mb-2 min-h-8 text-xs text-slate-500">
+              {hover === null
+                ? 'Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs.'
+                : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
+            </p>
+          </div>
           <div className="lg:col-span-2">
             <WeatherStrip
               {...shared}
@@ -754,6 +842,7 @@ export const StationPage = () => {
             <SeriesCharts
               detail={detail}
               days={[...detail.history, ...(days ?? [])]}
+              domain={station?.alt}
             />
             {detail.history.length > 0 && <HistoryCard detail={detail} />}
           </div>

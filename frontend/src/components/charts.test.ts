@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { niceStep, segmentsOf, stepColor } from './charts';
+import { niceStep, onHourlyAxis, segmentsOf, stepColor } from './charts';
 
 describe('graphiques', () => {
   it('coupe une ligne là où il manque des valeurs', () => {
@@ -22,6 +22,21 @@ describe('graphiques', () => {
     expect(niceStep(1300)).toBe(500);
     expect(niceStep(16)).toBe(5);
     expect(niceStep(60)).toBe(20);
+  });
+
+  it('place des valeurs de six heures sur l’axe horaire', () => {
+    const values = onHourlyAxis('2026-12-19T00:00', 20, [
+      { time: '2026-12-19T00:00', value: 1200 },
+      { time: '2026-12-19T06:00', value: 1800 },
+      // Sec de 12 h à 12 h : pas de valeur, la ligne s'interrompt.
+      { time: '2026-12-19T12:00', value: undefined },
+      { time: '2026-12-19T18:00', value: 1500 },
+    ]);
+    expect(values[0]).toBe(1200);
+    expect(values[3]).toBe(1500);
+    expect(values[6]).toBe(1800);
+    expect(values.slice(7, 18).every((value) => value === null)).toBe(true);
+    expect(values[18]).toBe(1500);
   });
 
   it('colore une valeur selon son palier', () => {

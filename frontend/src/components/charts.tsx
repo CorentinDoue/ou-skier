@@ -20,6 +20,8 @@ export interface ChartSeries {
   steps?: ColorSteps;
   /** Barres : couleur selon la valeur (au lieu de `color`) */
   barColor?: (value: number) => string;
+  /** Ligne en pointillés : une estimation */
+  dashed?: boolean;
 }
 
 /** Zone de fond d'un graphique, entre deux valeurs, avec sa légende. */
@@ -31,6 +33,39 @@ export interface ChartZone {
   /** Couleur de la pastille de légende, plus soutenue que le fond */
   swatch?: string;
 }
+
+/**
+ * Place sur un axe horaire des valeurs datées (toutes les six heures par
+ * exemple) : interpolées entre deux valeurs séparées de `maxGapHours` au
+ * plus, absentes ailleurs. Une limite pluie-neige, donnée seulement quand il
+ * précipite, n'est ainsi jamais tirée par-dessus une période sèche.
+ */
+export const onHourlyAxis = (
+  start: string,
+  hours: number,
+  points: { time: string; value: number | undefined }[],
+  maxGapHours = 6,
+): (number | null)[] => {
+  const origin = Date.parse(`${start}:00Z`);
+  const placed = points.flatMap(({ time, value }) =>
+    value === undefined
+      ? []
+      : [{ index: (Date.parse(`${time}:00Z`) - origin) / 3_600_000, value }],
+  );
+  const values: (number | null)[] = Array.from({ length: hours }, () => null);
+  placed.forEach((point, k) => {
+    if (point.index >= 0 && point.index < hours)
+      values[point.index] = point.value;
+    const next = placed[k + 1];
+    if (!next || next.index - point.index > maxGapHours) return;
+    for (let index = point.index + 1; index < next.index; index += 1) {
+      if (index < 0 || index >= hours) continue;
+      const t = (index - point.index) / (next.index - point.index);
+      values[index] = Math.round(point.value + t * (next.value - point.value));
+    }
+  });
+  return values;
+};
 
 /** Suites de valeurs consécutives non nulles d'une série, avec leur indice. */
 export const segmentsOf = (
@@ -422,6 +457,7 @@ export const TimeChart = ({
                   <polyline
                     key={segment[0]!.index}
                     fill="none"
+                    strokeDasharray={item.dashed ? '4 3' : undefined}
                     strokeWidth="1.6"
                     strokeLinejoin="round"
                     points={segment
