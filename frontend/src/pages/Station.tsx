@@ -1,6 +1,7 @@
 import {
   CLOUD_LAYER_LABEL,
   PRACTICES,
+  SCORING,
   PRACTICE_LABEL,
   PRACTICE_SHORT,
   STATIONS_BY_ID,
@@ -17,7 +18,14 @@ import {
 } from '@ski-planner/shared';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
-import { SERIES, TimeChart } from '../components/charts';
+import {
+  ChartLegend,
+  SERIES,
+  TimeChart,
+  gradientColor,
+  type ChartZone,
+  type ColorSteps,
+} from '../components/charts';
 import { SkyIcon } from '../components/icons';
 import {
   Conditions,
@@ -139,6 +147,87 @@ const shortDay = (date: string): string =>
   SHORT_DAY.format(new Date(`${date}T00:00:00Z`));
 
 /** Par pas de trois heures, pour des barres lisibles sur un petit écran. */
+/** Température : rouge au-dessus de zéro (la neige se dégrade), vert en dessous. */
+const TEMP_STEPS: ColorSteps = [
+  { from: -Infinity, color: '#16a34a' },
+  { from: 0, color: '#dc2626' },
+];
+const TEMP_ZONES: ChartZone[] = [
+  { to: 0, color: '#f0fdf4', swatch: '#16a34a', label: 'gel' },
+  { from: 0, color: '#fef2f2', swatch: '#dc2626', label: 'dégel' },
+];
+
+/** Intensité des chutes de neige (cm par heure), du flocon à la grosse chute. */
+const SNOW_INTENSITY = gradientColor([
+  [0.1, '#bfdbfe'],
+  [1, '#3b82f6'],
+  [3, '#1e3a8a'],
+]);
+const SNOW_LEGEND = [
+  { color: SNOW_INTENSITY(0.2), label: 'faible (< 0,5 cm/h)' },
+  { color: SNOW_INTENSITY(1), label: 'modérée (≈ 1 cm/h)' },
+  { color: SNOW_INTENSITY(3), label: 'forte (> 2 cm/h)' },
+];
+
+/** Neige au sol : juste, correcte, abondante. */
+const DEPTH_STEPS: ColorSteps = [
+  { from: -Infinity, color: '#d97706' },
+  { from: 30, color: '#0284c7' },
+  { from: 100, color: '#1e3a8a' },
+];
+const DEPTH_ZONES: ChartZone[] = [
+  { to: 30, color: '#fffbeb', swatch: '#d97706', label: '< 30 cm : juste' },
+  {
+    from: 30,
+    to: 100,
+    color: '#f0f9ff',
+    swatch: '#0284c7',
+    label: '30–100 cm',
+  },
+  {
+    from: 100,
+    color: '#e0f2fe',
+    swatch: '#1e3a8a',
+    label: '> 100 cm : abondant',
+  },
+];
+
+/** Rafales : gêne à 40 km/h, puis seuils de fermeture des remontées du barème. */
+const GUST = {
+  windy: 40,
+  warn: SCORING.liftWarnGustKmh,
+  closed: SCORING.liftClosedGustKmh,
+};
+const GUST_STEPS: ColorSteps = [
+  { from: -Infinity, color: '#16a34a' },
+  { from: GUST.windy, color: '#d97706' },
+  { from: GUST.warn, color: '#ea580c' },
+  { from: GUST.closed, color: '#dc2626' },
+];
+const WIND_ZONES: ChartZone[] = [
+  { to: GUST.windy, color: '#f0fdf4', swatch: '#16a34a', label: 'calme' },
+  {
+    from: GUST.windy,
+    to: GUST.warn,
+    color: '#fffbeb',
+    swatch: '#d97706',
+    label: 'venté',
+  },
+  {
+    from: GUST.warn,
+    to: GUST.closed,
+    color: '#fff7ed',
+    swatch: '#ea580c',
+    label: `remontées menacées (> ${GUST.warn} km/h)`,
+  },
+  {
+    from: GUST.closed,
+    color: '#fef2f2',
+    swatch: '#dc2626',
+    label: `fermetures probables (> ${GUST.closed} km/h)`,
+  },
+];
+
 const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
   const available = BAND_ORDER.filter((id) => detail.series[id]);
   const [picked, setPicked] = useState<BandId>();
@@ -183,18 +272,20 @@ const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
           ? 'Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs.'
           : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
       </p>
-      <div className="space-y-3">
+      <div className="space-y-5">
         <TimeChart
           {...shared}
           title="Température"
           unit="°C"
           includeZero
+          zones={TEMP_ZONES}
           series={[
             {
               label: 'Température',
               color: SERIES.blue,
               values: series.tempC,
               kind: 'line',
+              steps: TEMP_STEPS,
             },
           ]}
         />
@@ -208,9 +299,12 @@ const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
               color: SERIES.blue,
               values: series.snowCm,
               kind: 'bar',
+              barColor: SNOW_INTENSITY,
             },
           ]}
-        />
+        >
+          <ChartLegend items={SNOW_LEGEND} />
+        </TimeChart>
         {hasRain && (
           <TimeChart
             {...shared}
@@ -232,12 +326,14 @@ const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
             title="Neige au sol estimée"
             unit="cm"
             includeZero
+            zones={DEPTH_ZONES}
             series={[
               {
                 label: 'Totale',
                 color: SERIES.blue,
                 values: series.depthCm,
                 kind: 'line',
+                steps: DEPTH_STEPS,
               },
               {
                 label: 'Fraîche',
@@ -253,18 +349,20 @@ const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
           title="Vent"
           unit="km/h"
           includeZero
+          zones={WIND_ZONES}
           series={[
             {
               label: 'Moyen',
-              color: SERIES.blue,
+              color: SERIES.gray,
               values: series.windKmh,
               kind: 'line',
             },
             {
               label: 'Rafales',
-              color: SERIES.orange,
+              color: '#ea580c',
               values: series.gustKmh,
               kind: 'line',
+              steps: GUST_STEPS,
             },
           ]}
         />

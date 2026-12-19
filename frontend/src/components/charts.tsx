@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 /** Couleurs des séries : bleu pour le froid et la neige, orange pour la pluie. */
 export const SERIES = {
@@ -8,12 +8,80 @@ export const SERIES = {
   gray: '#94a3b8',
 };
 
+/** Couleur par paliers : chaque palier vaut à partir de `from`. */
+export type ColorSteps = { from: number; color: string }[];
+
 export interface ChartSeries {
   label: string;
   color: string;
   values: (number | null)[];
   kind: 'line' | 'bar';
+  /** Ligne : couleur selon la valeur, par paliers (au lieu de `color`) */
+  steps?: ColorSteps;
+  /** Barres : couleur selon la valeur (au lieu de `color`) */
+  barColor?: (value: number) => string;
 }
+
+/** Zone de fond d'un graphique, entre deux valeurs, avec sa légende. */
+export interface ChartZone {
+  from?: number;
+  to?: number;
+  color: string;
+  label: string;
+  /** Couleur de la pastille de légende, plus soutenue que le fond */
+  swatch?: string;
+}
+
+/** Couleur du palier où tombe une valeur. */
+export const stepColor = (steps: ColorSteps, value: number): string =>
+  [...steps].sort((a, b) => b.from - a.from).find((step) => value >= step.from)
+    ?.color ??
+  steps[0]?.color ??
+  '#000000';
+
+const hexToRgb = (hex: string): number[] =>
+  [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+/** Dégradé continu entre des couleurs ancrées sur des valeurs. */
+export const gradientColor =
+  (anchors: [value: number, color: string][]) =>
+  (value: number): string => {
+    const first = anchors[0];
+    const last = anchors[anchors.length - 1];
+    if (!first || !last) return '#000000';
+    if (value <= first[0]) return first[1];
+    if (value >= last[0]) return last[1];
+    for (let i = 1; i < anchors.length; i += 1) {
+      const [toValue, toColor] = anchors[i]!;
+      const [fromValue, fromColor] = anchors[i - 1]!;
+      if (value <= toValue) {
+        const t = (value - fromValue) / (toValue - fromValue);
+        const from = hexToRgb(fromColor);
+        const to = hexToRgb(toColor);
+        return `rgb(${from.map((c, k) => Math.round(c + t * ((to[k] ?? 0) - c))).join(',')})`;
+      }
+    }
+    return last[1];
+  };
+
+/** Légende d'un graphique : pastilles de couleur et leur sens. */
+export const ChartLegend = ({
+  items,
+}: {
+  items: { color: string; label: string }[];
+}) => (
+  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
+    {items.map((item) => (
+      <span key={item.label} className="flex items-center gap-1">
+        <span
+          className="inline-block h-2.5 w-2.5 rounded-sm ring-1 ring-black/10"
+          style={{ background: item.color }}
+        />
+        {item.label}
+      </span>
+    ))}
+  </div>
+);
 
 const WIDTH = 360;
 const HEIGHT = 96;
@@ -42,6 +110,7 @@ export const TimeChart = ({
   hover,
   onHover,
   includeZero = false,
+  zones,
   children,
 }: {
   title: string;
@@ -56,8 +125,11 @@ export const TimeChart = ({
   hover: number | null;
   onHover: (index: number | null) => void;
   includeZero?: boolean;
+  /** Zones de fond (plages de valeurs), légendées sous le graphique */
+  zones?: ChartZone[];
   children?: ReactNode;
 }) => {
+  const gradientId = useId();
   const all = series.flatMap((item) =>
     item.values.filter((value): value is number => value !== null),
   );
@@ -84,6 +156,30 @@ export const TimeChart = ({
   for (let tick = min; tick <= max + step / 2; tick += step) ticks.push(tick);
   const barW = Math.max(1, plotW / hours - 0.4);
 
+  /** Dégradé vertical à paliers nets, pour colorer une ligne selon la valeur. */
+  const gradientStops = (
+    steps: ColorSteps,
+  ): { offset: number; color: string }[] => {
+    const offset = (value: number): number => (max - value) / (max - min);
+    const stops = [{ offset: 0, color: stepColor(steps, max) }];
+    for (const step of [...steps].sort((a, b) => b.from - a.from)) {
+      if (step.from <= min || step.from >= max) continue;
+      stops.push({
+        offset: offset(step.from),
+        color: stepColor(steps, step.from),
+      });
+      stops.push({
+        offset: offset(step.from),
+        color: stepColor(steps, step.from - 1e-6),
+      });
+    }
+    stops.push({ offset: 1, color: stepColor(steps, min) });
+    return stops;
+  };
+  const visibleZones = (zones ?? []).filter(
+    (zone) => (zone.from ?? -Infinity) < max && (zone.to ?? Infinity) > min,
+  );
+
   const locate = (clientX: number, target: SVGSVGElement): void => {
     const box = target.getBoundingClientRect();
     const ratio = ((clientX - box.left) / box.width) * WIDTH;
@@ -92,7 +188,7 @@ export const TimeChart = ({
   };
 
   return (
-    <figure className="m-0">
+    <figure>
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
         <span className="font-medium text-slate-900">
           {title} <span className="font-normal text-slate-500">({unit})</span>
@@ -100,11 +196,15 @@ export const TimeChart = ({
         <span className="flex gap-3 text-slate-600">
           {series.map((item) => {
             const value = hover === null ? null : item.values[hover];
+            const last = [...item.values].reverse().find((v) => v !== null);
+            const dot = item.steps
+              ? stepColor(item.steps, value ?? last ?? 0)
+              : item.color;
             return (
               <span key={item.label} className="flex items-center gap-1">
                 <span
                   className="inline-block h-2 w-2 rounded-full"
-                  style={{ background: item.color }}
+                  style={{ background: dot }}
                 />
                 {series.length > 1 && item.label}
                 {value !== null && value !== undefined && (
@@ -126,6 +226,40 @@ export const TimeChart = ({
         onPointerDown={(event) => locate(event.clientX, event.currentTarget)}
         onPointerLeave={() => onHover(null)}
       >
+        <defs>
+          {series.map((item, index) =>
+            item.kind === 'line' && item.steps ? (
+              <linearGradient
+                key={item.label}
+                id={`${gradientId}-${index}`}
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                x2="0"
+                y1={y(max)}
+                y2={y(min)}
+              >
+                {gradientStops(item.steps).map((stop, k) => (
+                  <stop key={k} offset={stop.offset} stopColor={stop.color} />
+                ))}
+              </linearGradient>
+            ) : null,
+          )}
+        </defs>
+        {/* Zones de fond, sous tout le reste */}
+        {visibleZones.map((zone) => {
+          const top = y(Math.min(max, zone.to ?? max));
+          const bottom = y(Math.max(min, zone.from ?? min));
+          return (
+            <rect
+              key={zone.label}
+              x={PAD.left}
+              y={top}
+              width={plotW}
+              height={Math.max(0, bottom - top)}
+              fill={zone.color}
+            />
+          );
+        })}
         {/* Passé mesuré : fond légèrement teinté */}
         {observedHours > 0 && (
           <rect
@@ -133,7 +267,8 @@ export const TimeChart = ({
             y={PAD.top}
             width={x(Math.min(hours - 1, observedHours)) - PAD.left}
             height={plotH}
-            fill="#f1f5f9"
+            fill="#64748b"
+            fillOpacity={visibleZones.length > 0 ? 0.08 : 0.07}
           />
         )}
         {ticks.map((tick) => (
@@ -178,7 +313,7 @@ export const TimeChart = ({
             </text>
           </g>
         ))}
-        {series.map((item) =>
+        {series.map((item, seriesIndex) =>
           item.kind === 'bar' ? (
             <g key={item.label} fill={item.color}>
               {item.values.map((value, index) =>
@@ -189,6 +324,7 @@ export const TimeChart = ({
                     y={y(value)}
                     width={barW}
                     height={y(0) - y(value)}
+                    fill={item.barColor ? item.barColor(value) : undefined}
                   />
                 ) : null,
               )}
@@ -197,7 +333,9 @@ export const TimeChart = ({
             <polyline
               key={item.label}
               fill="none"
-              stroke={item.color}
+              stroke={
+                item.steps ? `url(#${gradientId}-${seriesIndex})` : item.color
+              }
               strokeWidth="1.6"
               strokeLinejoin="round"
               points={item.values
@@ -242,13 +380,21 @@ export const TimeChart = ({
                 cx={x(hover)}
                 cy={y(value)}
                 r="3.5"
-                fill={item.color}
+                fill={item.steps ? stepColor(item.steps, value) : item.color}
                 stroke="#ffffff"
                 strokeWidth="1.5"
               />
             ) : null;
           })}
       </svg>
+      {zones && zones.length > 0 && (
+        <ChartLegend
+          items={zones.map((zone) => ({
+            color: zone.swatch ?? zone.color,
+            label: zone.label,
+          }))}
+        />
+      )}
       {children}
     </figure>
   );
