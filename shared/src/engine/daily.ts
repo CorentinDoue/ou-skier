@@ -94,8 +94,13 @@ const dominantCloudLayer = (hours: HourlyInput[]): CloudLayer | undefined => {
       counts.set(hour.cloudLayer, (counts.get(hour.cloudLayer) ?? 0) + 1);
     }
   }
-  if (counts.size === 0) return undefined;
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  // Une position n'est retenue que si elle vaut pour la plupart des heures :
+  // une heure dans les nuages ne fait pas un créneau dans les nuages.
+  const [layer, count] =
+    [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
+  return layer && count !== undefined && count > hours.length / 2
+    ? layer
+    : undefined;
 };
 
 export type BandDayWithSlots = BandDay & { slots?: BandSlot[] };

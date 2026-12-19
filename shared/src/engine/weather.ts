@@ -8,16 +8,15 @@ export type WeatherKind = 'alpine' | 'nordic';
  * très mauvais (jour blanc, tempête) suffit à faire chuter la note.
  */
 export const WEATHER = {
-  /** Poids de la lumière, du vent et de la température. */
+  /**
+   * Poids de la lumière, du vent et de la température. En nordique on skie
+   * souvent en forêt, où le relief reste lisible par temps bouché : la
+   * lumière y pèse moins qu'en alpin, mais un jour blanc compte quand même.
+   */
   weights: {
     alpine: { light: 0.55, wind: 0.3, temp: 0.15 },
     nordic: { light: 0.3, wind: 0.25, temp: 0.45 },
   },
-  /**
-   * En nordique on skie souvent en forêt : le relief reste lisible même par
-   * temps bouché. La lumière est donc ramenée dans une plage plus étroite.
-   */
-  nordicLightFloor: 0.5,
   wind: {
     alpine: [
       [30, 1],
@@ -75,13 +74,8 @@ export const lightIndex = (hour: HourlyInput): number => {
 /** Note météo d'une heure, de 0 à 1. */
 export const hourWeather = (kind: WeatherKind, hour: HourlyInput): number => {
   const weights = WEATHER.weights[kind];
-  const rawLight = lightIndex(hour);
-  const light =
-    kind === 'nordic'
-      ? WEATHER.nordicLightFloor + (1 - WEATHER.nordicLightFloor) * rawLight
-      : rawLight;
   return (
-    light ** weights.light *
+    lightIndex(hour) ** weights.light *
     curve(hour.gustKmh, WEATHER.wind[kind]) ** weights.wind *
     curve(hour.tempC, WEATHER.temp[kind]) ** weights.temp
   );

@@ -61,6 +61,27 @@ describe('créneaux de la journée', () => {
     expect(afternoon!.weather.alpine).toBeGreaterThan(90);
   });
 
+  it('ne dit « dans les nuages » que si la plupart des heures le sont', () => {
+    const layers: Record<number, HourlyInput['cloudLayer']> = {
+      // Matin : deux heures sur trois dans la couche.
+      8: 'in',
+      9: 'in',
+      10: 'below',
+      // Midi : une heure dans la couche, une dessous, une sans profil.
+      11: 'in',
+      13: 'below',
+    };
+    const hours = makeHours(2, (day, hour) => {
+      const cloudLayer = day === 1 ? layers[hour] : undefined;
+      return cloudLayer ? { cloudLayer } : {};
+    });
+    const [morning, noon] = buildBandDays(2000, hours, '2026-12-02')[
+      '2026-12-02'
+    ]!.slots!;
+    expect(morning!.cloudLayer).toBe('in');
+    expect(noon!.cloudLayer).toBeUndefined();
+  });
+
   it('une pluie l’après-midi ne condamne pas la matinée', () => {
     const hours = makeHours(2, (day, hour) =>
       day === 1 && hour >= 14

@@ -156,8 +156,84 @@ describe('dayWeather', () => {
 
   it('le jour blanc pèse sur l’alpin bien plus que sur le nordique', () => {
     const hours = makeHours([SNOWING]).slice(9, 16);
-    expect(dayWeather('alpine', hours).score).toBeLessThan(35);
-    expect(dayWeather('nordic', hours).score).toBeGreaterThan(70);
+    const alpine = dayWeather('alpine', hours).score;
+    const nordic = dayWeather('nordic', hours).score;
+    expect(alpine).toBeLessThan(35);
+    expect(nordic).toBeGreaterThan(alpine + 15);
+    // Mais il pèse aussi sur le nordique : relief et traces se lisent mal.
+    expect(nordic).toBeLessThan(60);
+  });
+});
+
+/**
+ * Barème de la lumière, pratique par pratique, sur une neige parfaite : la
+ * météo doit départager un grand soleil d'un jour blanc, y compris en
+ * nordique où elle pèse moins.
+ */
+describe('barème de la lumière', () => {
+  const sky = (weather: Weather) => (hour: number) => ({
+    ...SUNNY_COLD(hour),
+    ...(isDay(hour) ? weather : {}),
+  });
+  const HIGH_OVERCAST: Weather = { sunshineS: 0, cloudPct: 100 };
+  const LOW_OVERCAST: Weather = {
+    sunshineS: 0,
+    cloudPct: 100,
+    cloudLowPct: 100,
+  };
+  const IN_CLOUD: Weather = { ...LOW_OVERCAST, cloudLayer: 'in' };
+  const station = STATIONS_BY_ID['chamrousse']!;
+  const days = buildBandDays(
+    2000,
+    makeHours([
+      SUNNY_COLD,
+      SUNNY_COLD,
+      sky(HIGH_OVERCAST),
+      sky(LOW_OVERCAST),
+      sky(IN_CLOUD),
+    ]),
+    '2026-12-02',
+    { cm: 100, date: '2026-12-01' },
+  );
+  const score = (day: number, practice: Practice): number => {
+    const band = days[`2026-12-${pad(day)}`]!;
+    return scorePractice({
+      practice,
+      station,
+      date: '2026-12-20',
+      leadDays: 3,
+      bands: { low: band, high: band, nordic: band },
+    })!.score;
+  };
+
+  it('la neige est la même tous les jours', () => {
+    for (const day of [2, 3, 4, 5]) {
+      expect(days[`2026-12-${pad(day)}`]!.surface).toBe('packed');
+    }
+  });
+
+  it('au grand soleil, toutes les pratiques sont au maximum', () => {
+    for (const practice of ['nordic', 'piste'] as const) {
+      expect(score(2, practice)).toBeGreaterThanOrEqual(95);
+    }
+  });
+
+  it('en alpin, le ciel bas fait perdre la moitié de la note', () => {
+    expect(score(3, 'piste')).toBeGreaterThan(60);
+    expect(score(3, 'piste')).toBeLessThan(75);
+    expect(score(4, 'piste')).toBeLessThan(55);
+    expect(score(5, 'piste')).toBeLessThan(55);
+  });
+
+  it('en nordique, un ciel couvert reste bon mais un jour blanc compte', () => {
+    expect(score(3, 'nordic')).toBeGreaterThanOrEqual(80);
+    expect(score(3, 'nordic')).toBeLessThan(92);
+    for (const day of [4, 5]) {
+      expect(score(day, 'nordic')).toBeGreaterThanOrEqual(65);
+      expect(score(day, 'nordic')).toBeLessThan(80);
+      // Le nordique reste la meilleure option par jour blanc.
+      expect(score(day, 'nordic')).toBeGreaterThan(score(day, 'piste') + 10);
+    }
   });
 });
 
