@@ -4,6 +4,7 @@ coverage
 .DS_Store
 .build
 .sst
+.env
 .env*.local
 .idea/
 .claude/settings.local.json

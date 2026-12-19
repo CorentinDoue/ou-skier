@@ -7,6 +7,11 @@ export interface Station {
   name: string;
   massif: string;
   group: StationGroup;
+  /**
+   * Pratiques pour lesquelles la station est reconnue, et seulement celles-là :
+   * un petit domaine d'appoint (quelques kilomètres de fond au pied d'une
+   * station alpine, deux téléskis sur un site nordique) n'est pas noté.
+   */
   practices: Practice[];
   /** Altitudes basse et haute du domaine (m, approximatives) */
   alt: { low: number; high: number };
@@ -63,7 +68,7 @@ export const STATIONS: Station[] = [
     name: 'Lans-en-Vercors',
     massif: 'Vercors',
     group: 'proche',
-    practices: AN,
+    practices: N,
     alt: { low: 1020, high: 1800 },
     nordicAlt: 1250,
     coords: { lat: 45.115, lon: 5.6 },
@@ -102,7 +107,7 @@ export const STATIONS: Station[] = [
     name: 'Saint-Pierre-de-Chartreuse / Le Planolet / Saint-Hugues',
     massif: 'Chartreuse',
     group: 'proche',
-    practices: AN,
+    practices: N,
     alt: { low: 900, high: 1300 },
     nordicAlt: 1000,
     coords: { lat: 45.342, lon: 5.815 },
@@ -142,7 +147,7 @@ export const STATIONS: Station[] = [
     name: 'Autrans-Méaudre',
     massif: 'Vercors',
     group: 'proche',
-    practices: AN,
+    practices: N,
     alt: { low: 1000, high: 1700 },
     nordicAlt: 1200,
     coords: { lat: 45.175, lon: 5.542 },
@@ -192,7 +197,7 @@ export const STATIONS: Station[] = [
     name: 'Alpe du Grand Serre',
     massif: 'Matheysine / Taillefer',
     group: 'proche',
-    practices: AN,
+    practices: A,
     alt: { low: 1367, high: 2184 },
     nordicAlt: 1400,
     coords: { lat: 45.026, lon: 5.861 },
@@ -316,7 +321,7 @@ export const STATIONS: Station[] = [
     name: 'Praz-sur-Arly',
     massif: 'Val d’Arly (Espace Diamant)',
     group: 'appartement',
-    practices: AN,
+    practices: A,
     alt: { low: 1036, high: 2070 },
     nordicAlt: 1040,
     coords: { lat: 45.837, lon: 6.572 },
@@ -334,7 +339,7 @@ export const STATIONS: Station[] = [
         'https://meteofrance.com/meteo-montagne/praz-sur-arly/742151',
     },
     skipassSlug: 'praz-sur-arly',
-    note: 'Village bas, mais forfait Espace Diamant dont les hauts sont bien enneigés. Fond sur place, et Les Saisies à côté.',
+    note: 'Village bas, mais forfait Espace Diamant dont les hauts sont bien enneigés. Pour le fond, aller aux Saisies.',
     enabled: true,
   },
   {
@@ -404,7 +409,7 @@ export const STATIONS: Station[] = [
     name: 'Montgenèvre',
     massif: 'Hautes-Alpes (Voie Lactée)',
     group: 'loin',
-    practices: AN,
+    practices: A,
     alt: { low: 1860, high: 2700 },
     nordicAlt: 1860,
     coords: { lat: 44.931, lon: 6.724 },

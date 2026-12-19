@@ -97,7 +97,8 @@ mais à clé personnelle :
 
 1. créer un compte sur <https://portail-api.meteofrance.fr>, s'abonner à l'API
    « Bulletin Risque Avalanche (BRA) » et générer une clé d'API ;
-2. en local : `METEOFRANCE_API_KEY=<clé> pnpm collect:local --force` ;
+2. en local : copier `.env.example` en `.env`, y coller la clé, puis lancer
+   `pnpm collect:local --force` ;
 3. en production : `pnpm sst secret set MeteoFranceApiKey <clé> --stage prod`.
 
 Sans clé, cette source est simplement ignorée et le reste fonctionne.

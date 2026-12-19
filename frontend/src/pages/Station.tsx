@@ -401,30 +401,6 @@ const HistoryCard = ({ detail }: { detail: StationDetail }) => (
   </Card>
 );
 
-/**
- * Les notes viennent de modèles : avant de partir, l'avis d'un prévisionniste
- * reste la référence. Tendance à quelques jours, puis bulletin du massif.
- */
-const Forecasters = () => (
-  <div className="rounded-2xl bg-white p-4 text-xs text-slate-600 ring-1 ring-slate-200">
-    <p>
-      Ces notes sont calculées à partir de modèles. Pour la tendance à quelques
-      jours, croisez-les avec l’avis d’un prévisionniste :
-    </p>
-    <div className="mt-2 flex flex-wrap gap-2">
-      <ExternalLink
-        href="https://meteofrance.com/meteo-montagne/alpes-du-nord"
-        label="Bulletins d’avalanche par massif"
-      />
-      <ExternalLink href="https://www.meteoalpes.fr/" label="Météo Alpes" />
-      <ExternalLink
-        href="https://www.skipass.com/meteo/"
-        label="Prévisions Skipass"
-      />
-    </div>
-  </div>
-);
-
 const RISK_LABEL = ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'];
 
 /** Bulletin du prévisionniste nivologue de Météo-France pour le massif. */
@@ -650,7 +626,6 @@ export const StationPage = () => {
       ) : (
         <>
           <h2 className="px-1 pt-1 font-semibold">Jours à venir</h2>
-          <Forecasters />
           {days.map((day) => (
             <DayBlock key={day.date} day={day} />
           ))}
