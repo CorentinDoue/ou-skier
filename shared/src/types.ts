@@ -40,6 +40,15 @@ export const SURFACE_LABEL: Record<Surface, string> = {
   rain: 'Pluie',
 };
 
+/** Échelle européenne du risque d'avalanche. */
+export const AVALANCHE_LABEL: Record<number, string> = {
+  1: 'faible',
+  2: 'limité',
+  3: 'marqué',
+  4: 'fort',
+  5: 'très fort',
+};
+
 export type Confidence = 'high' | 'medium' | 'low' | 'trend';
 export const CONFIDENCE_LABEL: Record<Confidence, string> = {
   high: 'Fiable',
@@ -156,6 +165,11 @@ export type HourWindow = [fromHour: number, toHour: number];
 /** Résumé d'une journée sur une tranche d'altitude. */
 export interface BandDay {
   altM: number;
+  /**
+   * Risque d'avalanche (1 à 5) à cette altitude : bulletin Météo-France du
+   * massif, à défaut celui de la station. Connu pour aujourd'hui et demain.
+   */
+  avalancheRisk?: number;
   surface: Surface;
   /** Neige fraîche restée sèche et froide, skiable en poudreuse (cm) */
   powderCm: number;

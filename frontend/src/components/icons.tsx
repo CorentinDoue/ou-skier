@@ -181,6 +181,14 @@ export const SnowflakeIcon = () => (
   </Glyph>
 );
 
+/** Risque d'avalanche : une pente et la coulée qui la dévale. */
+export const AvalancheIcon = () => (
+  <Glyph>
+    <path d="M1.5 3.5 14.5 13.5h-13z" />
+    <path d="M6.5 5.5c1.5.3 2.2 1.2 2.4 2.4M10 7.5c1.4.4 2 1.2 2.2 2.4" />
+  </Glyph>
+);
+
 export const WindIcon = () => (
   <Glyph>
     <path d="M1.5 6h8a2 2 0 1 0-2-2" />

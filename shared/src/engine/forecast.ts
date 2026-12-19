@@ -248,7 +248,13 @@ const buildStationForecast = (
         const entry = byDate[date];
         if (!entry) continue;
         const { slots, ...day } = entry;
-        bands[band as BandId] = day;
+        const risk =
+          bulletinRiskOn(massif, date, day.altM) ??
+          (daysBetween(today, date) <= 1
+            ? observation?.avalancheRisk?.max
+            : undefined);
+        bands[band as BandId] =
+          risk === undefined ? day : { ...day, avalancheRisk: risk };
         slotBands[band as BandId] = slots;
       }
       const leadDays = daysBetween(today, date);

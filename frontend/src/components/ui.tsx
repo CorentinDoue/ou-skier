@@ -1,4 +1,5 @@
 import {
+  AVALANCHE_LABEL,
   CONFIDENCE_LABEL,
   ORIGIN_LABEL,
   PRACTICES,
@@ -21,6 +22,7 @@ import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { formatAgo, formatTemp } from '../format';
 import {
+  AvalancheIcon,
   PracticeIcon,
   SkyIcon,
   SnowDepthIcon,
@@ -138,6 +140,27 @@ export const bandFor = (
     ? day.bands.nordic
     : (day.bands.high ?? day.bands.low ?? day.bands.nordic);
 
+/** Couleurs officielles de l'échelle européenne du risque d'avalanche. */
+const AVALANCHE_COLOR: Record<number, { background: string; color: string }> = {
+  1: { background: '#ccff66', color: '#1f2937' },
+  2: { background: '#ffff00', color: '#1f2937' },
+  3: { background: '#ff9900', color: '#1f2937' },
+  4: { background: '#ff0000', color: '#ffffff' },
+  5: { background: '#7a0000', color: '#ffffff' },
+};
+
+/** Risque d'avalanche sur 5, à la couleur de son niveau. */
+export const AvalancheTag = ({ risk }: { risk: number }) => (
+  <span
+    className="flex items-center gap-0.5 rounded px-1 font-semibold"
+    style={AVALANCHE_COLOR[risk]}
+    title={`Risque d’avalanche ${risk}/5 (${AVALANCHE_LABEL[risk] ?? ''})`}
+  >
+    <AvalancheIcon />
+    {risk}/5
+  </span>
+);
+
 /** Ciel, température, hauteur de neige et fraîche, d'un coup d'œil. */
 export const Conditions = ({
   band,
@@ -172,6 +195,9 @@ export const Conditions = ({
         <SnowflakeIcon />
         {Math.round(band.powderCm)} cm
       </span>
+      {band.avalancheRisk !== undefined && (
+        <AvalancheTag risk={band.avalancheRisk} />
+      )}
       <span className="text-slate-400">{band.altM} m</span>
     </div>
   );
