@@ -5,6 +5,8 @@ import {
   type Confidence,
   type Forecast,
   type Origin,
+  type Practice,
+  type SlotForecast,
 } from '@ski-planner/shared';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -33,6 +35,43 @@ export const ScoreBadge = ({
     {score ?? '–'}
   </span>
 );
+
+/** Notes d'une pratique sur les trois créneaux de la journée. */
+export const SlotStrip = ({
+  slots,
+  practice,
+}: {
+  slots: SlotForecast[] | undefined;
+  practice: Practice;
+}) => {
+  if (!slots || slots.length === 0) return null;
+  return (
+    <div className="mt-2 grid grid-cols-3 gap-1.5">
+      {slots.map((slot) => {
+        const score = slot.practices[practice]?.score;
+        return (
+          <div
+            key={slot.window[0]}
+            className="flex items-center justify-between gap-1 rounded-lg bg-slate-50 px-2 py-1"
+          >
+            <span className="text-xs text-slate-600">
+              {slot.window[0]} h–{slot.window[1]} h
+            </span>
+            <span
+              className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                score === undefined
+                  ? 'bg-slate-100 text-slate-400'
+                  : scoreColor(score)
+              }`}
+            >
+              {score ?? '–'}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 const CONFIDENCE_STYLE: Record<Confidence, string> = {
   high: 'bg-emerald-50 text-emerald-800',
@@ -111,6 +150,7 @@ export const Page = ({
   const { origin } = usePrefs();
   const weather = forecast?.sources['open-meteo'];
   const bulletin = forecast?.sources.skipass;
+  const posts = forecast?.sources['meteo-france-obs'];
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
       <header className="sticky top-0 z-10 bg-night px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
@@ -142,6 +182,8 @@ export const Page = ({
               {formatAgo(weather.fetchedAt)}.
               {bulletin &&
                 ` Bulletins Skipass lus ${formatAgo(bulletin.fetchedAt)}.`}
+              {posts &&
+                ` Relevés Météo-France lus ${formatAgo(posts.fetchedAt)}.`}
             </p>
           )}
           <p>

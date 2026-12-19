@@ -1,5 +1,6 @@
 import type { Station } from '../stations';
 import {
+  CLOUD_LAYER_LABEL,
   SURFACE_LABEL,
   type BandDay,
   type BandId,
@@ -114,9 +115,17 @@ const formatTemp = (tempC: number): string => {
 };
 
 const skyReason = (band: BandDay, kind: 'alpine' | 'nordic'): string => {
+  if (band.cloudLayer === 'in' || band.cloudLayer === 'above') {
+    return CLOUD_LAYER_LABEL[band.cloudLayer];
+  }
   if (band.sunFrac >= 0.7) return 'Grand soleil';
   const [from, to] = band.bestWindow[kind];
-  if (band.sunFrac >= 0.2) return `Éclaircies, plutôt ${from} h–${to} h`;
+  if (band.sunFrac >= 0.2) {
+    // Sur un créneau court, la fenêtre est le créneau lui-même : rien à préciser.
+    return to - from < 4
+      ? 'Éclaircies'
+      : `Éclaircies, plutôt ${from} h–${to} h`;
+  }
   return band.snowDayCm >= 1 ? 'Jour blanc' : 'Couvert';
 };
 

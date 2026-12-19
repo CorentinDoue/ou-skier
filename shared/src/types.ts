@@ -55,11 +55,46 @@ export interface HourlyInput {
   /** Rayonnement solaire reçu (W/m²) */
   swRadWm2: number;
   freezingLevelM: number | null;
+  /** Position par rapport à la couche nuageuse (prévision à courte échéance) */
+  cloudLayer?: CloudLayer;
+  /** Heure corrigée par un relevé réel d'un poste météo */
+  observed?: boolean;
   /** Valeur de chaque modèle, pour mesurer leur désaccord */
   members?: {
     sunshineS: (number | null)[];
     precipMm: (number | null)[];
   };
+}
+
+/**
+ * Où l'on se trouve par rapport aux nuages : ciel dégagé, dans la couche,
+ * au-dessus (mer de nuages) ou en dessous.
+ */
+export type CloudLayer = 'clear' | 'in' | 'above' | 'below';
+export const CLOUD_LAYER_LABEL: Record<CloudLayer, string> = {
+  clear: 'Ciel dégagé',
+  in: 'Dans les nuages',
+  above: 'Au-dessus des nuages',
+  below: 'Sous les nuages',
+};
+
+/** Relevé horaire d'un poste météo (heure de Paris). */
+export interface ObservedHour {
+  time: string;
+  tempC?: number;
+  humidityPct?: number;
+  precipMm?: number;
+  windKmh?: number;
+  gustKmh?: number;
+  snowDepthCm?: number;
+}
+
+/** Série de relevés d'un poste météo proche d'une station. */
+export interface WeatherPostSeries {
+  id: string;
+  name: string;
+  altM: number;
+  hours: ObservedHour[];
 }
 
 /** Fenêtre horaire `[début, fin[` en heures locales. */
@@ -98,6 +133,19 @@ export interface BandDay {
   bestWindow: { alpine: HourWindow; nordic: HourWindow };
   /** Les modèles météo divergent nettement sur cette journée */
   modelsDisagree: boolean;
+  /** Position dominante par rapport aux nuages, si elle est connue */
+  cloudLayer?: CloudLayer;
+}
+
+/** Un créneau de la journée : mêmes mesures qu'un jour, sur trois heures. */
+export interface BandSlot extends BandDay {
+  window: HourWindow;
+}
+
+export interface SlotForecast {
+  window: HourWindow;
+  practices: Partial<Record<Practice, PracticeScore>>;
+  bands: Partial<Record<BandId, BandSlot>>;
 }
 
 /** Relevé du jour publié pour une station (bulletin d'enneigement). */
@@ -135,11 +183,15 @@ export interface DayForecast {
   confidence: Confidence;
   bands: Partial<Record<BandId, BandDay>>;
   practices: Partial<Record<Practice, PracticeScore>>;
+  /** Détail matin / midi / après-midi, pour les trois prochains jours */
+  slots?: SlotForecast[];
 }
 
 export interface StationForecast {
   stationId: string;
   observation?: StationObservation;
+  /** Postes météo dont les relevés réels ont corrigé les derniers jours */
+  weatherPosts?: { name: string; altM: number; lastTime: string }[];
   days: DayForecast[];
 }
 

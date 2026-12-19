@@ -5,6 +5,7 @@ import {
   type Station,
   type StationBandWeather,
   type StationObservation,
+  type WeatherPostSeries,
 } from '@ski-planner/shared';
 import { isDue } from './schedule';
 import { SOURCES, type Source } from './sources/registry';
@@ -106,8 +107,11 @@ export const runCollect = async (args: {
   const observations = await refresh<Record<string, StationObservation>>(
     SOURCES.skipass,
   );
+  const posts = await refresh<Record<string, WeatherPostSeries[]>>(
+    SOURCES.meteoFranceObs,
+  );
 
-  // La météo est indispensable ; le bulletin d'enneigement l'affine.
+  // La météo est indispensable ; bulletin et relevés réels l'affinent.
   if (weather && result.refreshed.length > 0) {
     const forecast = buildForecast({
       stations,
@@ -115,6 +119,8 @@ export const runCollect = async (args: {
       weatherFetchedAt: weather.fetchedAt,
       observations: observations?.data,
       observationsFetchedAt: observations?.fetchedAt,
+      posts: posts?.data,
+      postsFetchedAt: posts?.fetchedAt,
       now,
     });
     await storage.put(KEYS.forecast, JSON.stringify(forecast), {

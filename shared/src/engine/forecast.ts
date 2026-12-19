@@ -10,10 +10,17 @@ import {
   type HourlyInput,
   type PracticeScore,
   type Practice,
+  type SlotForecast,
   type StationForecast,
   type StationObservation,
+  type WeatherPostSeries,
 } from '../types';
-import { buildBandDays, type ObservedDepth } from './daily';
+import {
+  buildBandDays,
+  type BandDayWithSlots,
+  type ObservedDepth,
+} from './daily';
+import { applyObservedWeather } from './observed';
 import { scorePractice } from './score';
 
 /** Météo horaire d'une station sur une tranche d'altitude. */
@@ -73,9 +80,11 @@ const buildStationForecast = (
   station: Station,
   weather: StationBandWeather[],
   observation: StationObservation | undefined,
+  posts: WeatherPostSeries[],
   today: string,
 ): StationForecast => {
-  const bandDays: Partial<Record<BandId, Record<string, BandDay>>> = {};
+  const bandDays: Partial<Record<BandId, Record<string, BandDayWithSlots>>> =
+    {};
   for (const band of Object.keys(stationBands(station)) as BandId[]) {
     const entry = weather.find(
       (item) => item.stationId === station.id && item.band === band,
@@ -83,7 +92,7 @@ const buildStationForecast = (
     if (entry) {
       bandDays[band] = buildBandDays(
         entry.altM,
-        entry.hours,
+        applyObservedWeather(entry.hours, posts, entry.altM),
         today,
         observedDepthAt(entry.altM, observation),
       );
@@ -94,13 +103,11 @@ const buildStationForecast = (
     ...new Set(Object.values(bandDays).flatMap((days) => Object.keys(days))),
   ].sort();
 
-  const days: DayForecast[] = dates.map((date) => {
-    const bands: Partial<Record<BandId, BandDay>> = {};
-    for (const [band, byDate] of Object.entries(bandDays)) {
-      const day = byDate[date];
-      if (day) bands[band as BandId] = day;
-    }
-    const leadDays = daysBetween(today, date);
+  const scoreAll = (
+    date: string,
+    leadDays: number,
+    bands: Partial<Record<BandId, BandDay>>,
+  ): Partial<Record<Practice, PracticeScore>> => {
     const practices: Partial<Record<Practice, PracticeScore>> = {};
     for (const practice of PRACTICES) {
       const score = scorePractice({
@@ -113,6 +120,39 @@ const buildStationForecast = (
       });
       if (score) practices[practice] = score;
     }
+    return practices;
+  };
+
+  const days: DayForecast[] = dates.map((date) => {
+    const bands: Partial<Record<BandId, BandDay>> = {};
+    const slotBands: Partial<Record<BandId, BandDayWithSlots['slots']>> = {};
+    for (const [band, byDate] of Object.entries(bandDays)) {
+      const entry = byDate[date];
+      if (!entry) continue;
+      const { slots, ...day } = entry;
+      bands[band as BandId] = day;
+      slotBands[band as BandId] = slots;
+    }
+    const leadDays = daysBetween(today, date);
+    const slotCount = Math.min(
+      ...Object.values(slotBands).map((slots) => slots?.length ?? 0),
+    );
+    const slots: SlotForecast[] = [];
+    for (let index = 0; index < slotCount; index += 1) {
+      const atSlot: SlotForecast['bands'] = {};
+      for (const [band, list] of Object.entries(slotBands)) {
+        const slot = list?.[index];
+        if (slot) atSlot[band as BandId] = slot;
+      }
+      const window = Object.values(atSlot)[0]?.window;
+      if (window) {
+        slots.push({
+          window,
+          bands: atSlot,
+          practices: scoreAll(date, leadDays, atSlot),
+        });
+      }
+    }
     const modelsDisagree = Object.values(bands).some(
       (band) => band.modelsDisagree,
     );
@@ -121,11 +161,24 @@ const buildStationForecast = (
       leadDays,
       confidence: confidenceFor(leadDays, modelsDisagree),
       bands,
-      practices,
+      practices: scoreAll(date, leadDays, bands),
+      ...(slots.length > 0 ? { slots } : {}),
     };
   });
 
-  return { stationId: station.id, observation, days };
+  const weatherPosts = posts.flatMap((post) => {
+    const last = post.hours[post.hours.length - 1];
+    return last
+      ? [{ name: post.name, altM: post.altM, lastTime: last.time }]
+      : [];
+  });
+
+  return {
+    stationId: station.id,
+    observation,
+    ...(weatherPosts.length > 0 ? { weatherPosts } : {}),
+    days,
+  };
 };
 
 export const buildForecast = (args: {
@@ -134,6 +187,9 @@ export const buildForecast = (args: {
   weatherFetchedAt: string;
   observations?: Record<string, StationObservation>;
   observationsFetchedAt?: string;
+  /** Relevés réels des postes météo, par station */
+  posts?: Record<string, WeatherPostSeries[]>;
+  postsFetchedAt?: string;
   now: Date;
 }): Forecast => {
   const today = parisDate(args.now);
@@ -142,6 +198,9 @@ export const buildForecast = (args: {
   };
   if (args.observationsFetchedAt) {
     sources.skipass = { fetchedAt: args.observationsFetchedAt };
+  }
+  if (args.postsFetchedAt) {
+    sources['meteo-france-obs'] = { fetchedAt: args.postsFetchedAt };
   }
   return {
     generatedAt: args.now.toISOString(),
@@ -152,6 +211,7 @@ export const buildForecast = (args: {
         station,
         args.weather,
         args.observations?.[station.id],
+        args.posts?.[station.id] ?? [],
         today,
       ),
     ),

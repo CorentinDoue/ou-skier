@@ -1,6 +1,8 @@
 import { STATIONS_BY_ID } from '@ski-planner/shared';
 import { describe, expect, it } from 'vitest';
 import { runCollect } from './run';
+import { gzipSync } from 'node:zlib';
+import { readPosts, toParisTime } from './sources/meteoFranceObs';
 import { MODELS } from './sources/openMeteo';
 import { parseSkipassSnowReport } from './sources/skipass';
 import { isDue, slotKey } from './schedule';
@@ -59,12 +61,27 @@ d&#039;avalanches est marqu&eacute; &agrave; fort (niveau 3 &agrave; 4 sur 5)</p
 <li class="snow-report-slopes"> Lac Achard <span class="fer">fermée</span></li>
 </ul>`;
 
+const OBS_CSV = [
+  'NUM_POSTE;NOM_USUEL;LAT;LON;ALTI;AAAAMMJJHH;RR1;FF;FXI;T;U;NEIGETOT',
+  '38567002;CHAMROUSSE;45.128;5.878;1730;2026120100;0.0;1.0;2.0;-9.0;80;20',
+  '38567002;CHAMROUSSE;45.128;5.878;1730;2026121904;1.2;9.7;16.8;0.7;76;29',
+  '38999999;AILLEURS;45.0;5.0;300;2026121904;0.0;1.0;2.0;5.0;80;',
+  '38005402;AIGLETON-NIVOSE;45.231;6.038;2240;2026121904;;2.9;6.8;-4.5;93;117',
+].join('\n');
+
 const fakeFetch = (calls: { meteo: number; skipass: number }): typeof fetch =>
   (async (input: string | URL | Request) => {
     const url = new URL(String(input));
     if (url.hostname.includes('skipass')) {
       calls.skipass += 1;
       return new Response(SKIPASS_PAGE);
+    }
+    if (url.hostname.includes('meteofrance')) {
+      return new Response(gzipSync(OBS_CSV));
+    }
+    // Profil des nuages : absent du modèle factice, la collecte doit s'en passer.
+    if (url.searchParams.get('hourly')?.includes('hPa')) {
+      return new Response('indisponible', { status: 400 });
     }
     calls.meteo += 1;
     const points = url.searchParams.get('latitude')!.split(',').length;
@@ -119,6 +136,43 @@ describe('parseSkipassSnowReport', () => {
   });
 });
 
+describe('relevés Météo-France', () => {
+  it('convertit l’heure UTC du fichier en heure de Paris', () => {
+    expect(toParisTime('2026121904')).toBe('2026-12-19T05:00');
+    expect(toParisTime('2026121823')).toBe('2026-12-19T00:00');
+    expect(toParisTime('2026070110')).toBe('2026-07-01T12:00');
+  });
+
+  it('ne garde que les postes et la période demandés', async () => {
+    async function* lines() {
+      yield* OBS_CSV.split('\n');
+    }
+    const posts = await readPosts(
+      lines(),
+      new Set(['38567002', '38005402']),
+      '2026120800',
+    );
+    expect([...posts.keys()]).toEqual(['38567002', '38005402']);
+    expect(posts.get('38567002')).toMatchObject({
+      name: 'CHAMROUSSE',
+      altM: 1730,
+      hours: [
+        {
+          time: '2026-12-19T05:00',
+          tempC: 0.7,
+          humidityPct: 76,
+          precipMm: 1.2,
+          windKmh: 35,
+          gustKmh: 60,
+          snowDepthCm: 29,
+        },
+      ],
+    });
+    // La Nivôse ne mesure pas les précipitations : le champ reste absent.
+    expect(posts.get('38005402')!.hours[0]!.precipMm).toBeUndefined();
+  });
+});
+
 describe('runCollect', () => {
   const stations = [STATIONS_BY_ID['chamrousse']!];
 
@@ -133,7 +187,14 @@ describe('runCollect', () => {
       fetchImpl,
       now: paris('2026-12-19', 11, 10),
     });
-    expect(first.refreshed).toEqual(['open-meteo', 'skipass']);
+    expect(first.refreshed).toEqual([
+      'open-meteo',
+      'skipass',
+      'meteo-france-obs',
+    ]);
+    expect(
+      JSON.parse(storage.files.get(KEYS.forecast)!).stations[0].weatherPosts,
+    ).toHaveLength(2);
     expect(first.published).toBe(true);
     const forecast = JSON.parse(storage.files.get(KEYS.forecast)!);
     expect(forecast.today).toBe('2026-12-19');
@@ -148,7 +209,11 @@ describe('runCollect', () => {
       fetchImpl,
       now: paris('2026-12-19', 12, 10),
     });
-    expect(second.skipped).toEqual(['open-meteo', 'skipass']);
+    expect(second.skipped).toEqual([
+      'open-meteo',
+      'skipass',
+      'meteo-france-obs',
+    ]);
     expect(second.published).toBe(false);
 
     // 17 h : la météo est relue, pas le bulletin, publié une fois par jour.
@@ -159,7 +224,7 @@ describe('runCollect', () => {
       now: paris('2026-12-19', 17, 10),
     });
     expect(third.refreshed).toEqual(['open-meteo']);
-    expect(third.skipped).toEqual(['skipass']);
+    expect(third.skipped).toEqual(['skipass', 'meteo-france-obs']);
     expect(calls).toEqual({ meteo: 2, skipass: 1 });
   });
 

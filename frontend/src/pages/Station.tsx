@@ -1,4 +1,5 @@
 import {
+  CLOUD_LAYER_LABEL,
   ORIGIN_LABEL,
   PRACTICES,
   PRACTICE_LABEL,
@@ -11,7 +12,13 @@ import {
   type StationObservation,
 } from '@ski-planner/shared';
 import { useParams } from '@tanstack/react-router';
-import { ConfidenceTag, Loading, Page, ScoreBadge } from '../components/ui';
+import {
+  ConfidenceTag,
+  Loading,
+  Page,
+  ScoreBadge,
+  SlotStrip,
+} from '../components/ui';
 import { useForecast } from '../data';
 import { formatDay, formatDrive, formatTemp } from '../format';
 
@@ -39,6 +46,8 @@ const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
       Nuit {formatTemp(band.tMinNightC)} · jour {formatTemp(band.tMaxDayC)} ·
       rafales {band.gustMaxKmh} km/h · soleil {Math.round(band.sunFrac * 100)} %
       {band.freezingLevelM !== null && ` · iso 0° ${band.freezingLevelM} m`}
+      {band.cloudLayer &&
+        ` · ${CLOUD_LAYER_LABEL[band.cloudLayer].toLowerCase()}`}
     </p>
     <p>
       Météo {id === 'nordic' ? band.weather.nordic : band.weather.alpine}/100 ·
@@ -116,6 +125,7 @@ const DayBlock = ({ day }: { day: DayForecast }) => (
               </span>{' '}
               · neige {result.snowScore} · météo {result.weatherScore}
             </p>
+            <SlotStrip slots={day.slots} practice={practice} />
             {result.warnings.map((warning) => (
               <p key={warning} className="text-amber-800">
                 {warning}
@@ -158,6 +168,15 @@ export const StationPage = () => {
       )}
       {stationForecast?.observation && (
         <ObservationCard observation={stationForecast.observation} />
+      )}
+      {stationForecast?.weatherPosts && (
+        <p className="px-1 text-xs text-slate-500">
+          Derniers jours corrigés avec les relevés réels Météo-France :{' '}
+          {stationForecast.weatherPosts
+            .map((post) => `${post.name} (${post.altM} m)`)
+            .join(', ')}
+          .
+        </p>
       )}
       {!days || days.length === 0 ? (
         <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">

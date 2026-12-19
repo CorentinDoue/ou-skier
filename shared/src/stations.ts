@@ -19,6 +19,11 @@ export interface Station {
    * Depuis Praz : estimations grossières, à affiner.
    */
   driveMin: Record<Origin, number>;
+  /**
+   * Postes Météo-France proches (numéro de poste et département), dont les
+   * relevés horaires réels remplacent le modèle pour les jours passés.
+   */
+  weatherPosts?: { id: string; dept: string }[];
   /** Identifiant de la station sur skipass.com (bulletin d'enneigement) */
   skipassSlug?: string;
   /** Date d'ouverture du domaine alpin si connue (YYYY-MM-DD) */
@@ -72,6 +77,11 @@ export const STATIONS: Station[] = [
     nordicAlt: 1600,
     coords: { lat: 45.125, lon: 5.875 },
     driveMin: { grenoble: 45, praz: 140 },
+    // Chamrousse (1 730 m) et la Nivôse de l'Aigleton (2 240 m, Belledonne).
+    weatherPosts: [
+      { id: '38567002', dept: '38' },
+      { id: '38005402', dept: '38' },
+    ],
     skipassSlug: 'chamrousse',
     opensOn: '2026-12-05',
     note: 'La plus proche des grandes stations. Fond sur le plateau de l’Arselle (~1 600 m), souvent le plus fiable des sites proches.',

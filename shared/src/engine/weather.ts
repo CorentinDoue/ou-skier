@@ -43,6 +43,9 @@ export const WEATHER = {
       [6, 0.5],
     ] as Curve,
   },
+  /** Lumière au-dessus de la mer de nuages, et dans la couche nuageuse. */
+  aboveCloudLight: 0.85,
+  inCloudLight: 0.12,
   /** Heures de ski prises en compte, et durée du meilleur créneau. */
   dayHours: [9, 16] as HourWindow,
   windowHours: 4,
@@ -59,7 +62,13 @@ export const lightIndex = (hour: HourlyInput): number => {
   const sun = Math.min(1, hour.sunshineS / 3600);
   let light = 0.25 + 0.75 * sun;
   light -= 0.17 * (hour.cloudLowPct / 100) * (1 - sun);
+  // Au-dessus de la mer de nuages, on est au soleil même si le modèle, calé
+  // sur le fond de vallée, annonce un ciel couvert.
+  if (hour.cloudLayer === 'above')
+    light = Math.max(light, WEATHER.aboveCloudLight);
   if (hour.precipMm > 0.1) light *= 1 - Math.min(0.5, hour.precipMm / 4);
+  // Dans la couche : brouillard, relief illisible.
+  if (hour.cloudLayer === 'in') light = Math.min(light, WEATHER.inCloudLight);
   return Math.max(0.05, light);
 };
 
@@ -90,8 +99,8 @@ const mean = (values: number[]): number =>
 export const dayWeather = (
   kind: WeatherKind,
   dayHours: HourlyInput[],
+  firstHour: number = WEATHER.dayHours[0],
 ): { score: number; bestWindow: HourWindow } => {
-  const [firstHour] = WEATHER.dayHours;
   const scores = dayHours.map((hour) => hourWeather(kind, hour));
   const size = Math.min(WEATHER.windowHours, scores.length);
   let best = -1;

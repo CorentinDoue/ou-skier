@@ -1,4 +1,11 @@
-import type { BandDay, HourlyInput, Surface } from '../types';
+import type {
+  BandDay,
+  BandSlot,
+  CloudLayer,
+  HourlyInput,
+  HourWindow,
+  Surface,
+} from '../types';
 import { SNOW_PARAMS, simulateSnowpack, type HourlySnow } from './snowpack';
 import { WEATHER, dayWeather } from './weather';
 
@@ -19,50 +26,61 @@ export interface ObservedDepth {
 export const DISAGREEMENT = { sunFrac: 0.35, precipMm: 8 };
 
 /**
- * Pluie pendant la journée de ski (mm) : en dessous du premier seuil elle est
- * ignorée, au-dessus du second c'est une journée de pluie. Entre les deux, la
- * neige est simplement humide.
+ * Pluie (mm par heure de ski, en moyenne) : en dessous du premier seuil elle
+ * est ignorée, au-dessus du second c'est de la pluie franche. Entre les deux,
+ * la neige est simplement humide. Sur une journée de 9 heures : 1 mm et 3 mm.
  */
-export const RAIN_DAY = { wetMm: 1, rainMm: 3 };
+export const RAIN = { wetMmPerHour: 1 / 9, rainMmPerHour: 3 / 9 };
 
 /** Neige récente (cm) à partir de laquelle la surface est « fraîche ». */
 const FRESH_SURFACE_CM = 5;
 
+/** Journée de ski, et ses trois créneaux détaillés à courte échéance. */
+export const SKI_DAY: HourWindow = [8, 17];
+export const SLOTS: HourWindow[] = [
+  [8, 11],
+  [11, 14],
+  [14, 17],
+];
+/** Nombre de jours (aujourd'hui compris) pour lesquels les créneaux sont détaillés. */
+export const SLOT_DAYS = 3;
+
 const pickSurface = (args: {
-  morning: HourlySnow;
-  midday: HourlySnow;
+  start: HourlySnow;
+  end: HourlySnow;
   powderCm: number;
-  rainDayMm: number;
+  rainMm: number;
+  hours: number;
 }): Surface => {
-  const { morning, midday, powderCm } = args;
-  if (args.rainDayMm >= RAIN_DAY.rainMm) return 'rain';
-  if (args.rainDayMm >= RAIN_DAY.wetMm) return 'wet';
+  const { start, end, powderCm } = args;
+  if (args.rainMm >= RAIN.rainMmPerHour * args.hours) return 'rain';
+  if (args.rainMm >= RAIN.wetMmPerHour * args.hours) return 'wet';
   if (powderCm >= 10) return 'powder';
   if (powderCm >= 3) return 'freshPacked';
-  if (midday.wetness >= SNOW_PARAMS.wetThreshold) {
-    // Regelée le matin puis ramollie : la neige de printemps. Sinon, pas de
-    // regel nocturne : humide dès le matin.
-    return morning.crust || morning.wetness === 0 ? 'spring' : 'wet';
+  if (end.wetness >= SNOW_PARAMS.wetThreshold) {
+    // Regelée au début puis ramollie : la neige de printemps. Sinon, pas de
+    // regel : humide d'emblée.
+    return start.crust || start.wetness === 0 ? 'spring' : 'wet';
   }
-  if (morning.wetness >= SNOW_PARAMS.wetThreshold) return 'wet';
+  if (start.wetness >= SNOW_PARAMS.wetThreshold) return 'wet';
   // Chute récente tombée humide : pas de la poudreuse, mais une neige fraîche.
-  if (morning.freshCm >= FRESH_SURFACE_CM) return 'freshPacked';
-  if (morning.crust || midday.crust) return 'hard';
+  if (start.freshCm >= FRESH_SURFACE_CM) return 'freshPacked';
+  if (start.crust || end.crust) return 'hard';
   return 'packed';
 };
 
-/** Plus grand écart entre modèles sur le total d'une variable dans la journée. */
+/** Plus grand écart entre modèles sur le total d'une variable. */
 const memberRange = (
-  dayHours: HourlyInput[],
+  hours: HourlyInput[],
   pick: (members: NonNullable<HourlyInput['members']>) => (number | null)[],
 ): number => {
   const count = Math.max(
     0,
-    ...dayHours.map((hour) => (hour.members ? pick(hour.members).length : 0)),
+    ...hours.map((hour) => (hour.members ? pick(hour.members).length : 0)),
   );
   const totals: number[] = [];
   for (let model = 0; model < count; model += 1) {
-    const values = dayHours.map((hour) =>
+    const values = hours.map((hour) =>
       hour.members ? (pick(hour.members)[model] ?? null) : null,
     );
     if (values.every((value) => value !== null)) {
@@ -72,79 +90,116 @@ const memberRange = (
   return totals.length < 2 ? 0 : Math.max(...totals) - Math.min(...totals);
 };
 
+/** Position la plus fréquente par rapport aux nuages sur une fenêtre. */
+const dominantCloudLayer = (hours: HourlyInput[]): CloudLayer | undefined => {
+  const counts = new Map<CloudLayer, number>();
+  for (const hour of hours) {
+    if (hour.cloudLayer) {
+      counts.set(hour.cloudLayer, (counts.get(hour.cloudLayer) ?? 0) + 1);
+    }
+  }
+  if (counts.size === 0) return undefined;
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+};
+
+export type BandDayWithSlots = BandDay & { slots?: BandSlot[] };
+
 /**
  * Résume chaque journée complète à partir de `fromDate` pour une tranche
- * d'altitude. L'historique avant `fromDate` sert à initialiser l'état de la
- * neige (chutes récentes, froid accumulé, regel).
+ * d'altitude, et détaille trois créneaux pour les premiers jours.
+ * L'historique avant `fromDate` sert à initialiser l'état de la neige
+ * (chutes récentes, froid accumulé, regel).
  */
 export const buildBandDays = (
   altM: number,
   hours: HourlyInput[],
   fromDate: string,
   observedDepth?: ObservedDepth,
-): Record<string, BandDay> => {
+): Record<string, BandDayWithSlots> => {
   const snow = simulateSnowpack(hours);
   const indexByTime = new Map(hours.map((hour, index) => [hour.time, index]));
-  const dates = [...new Set(hours.map((hour) => hour.time.slice(0, 10)))];
-  const days: Record<string, BandDay> = {};
-  const [firstHour, lastHour] = WEATHER.dayHours;
+  const dates = [
+    ...new Set(hours.map((hour) => hour.time.slice(0, 10))),
+  ].filter((date) => date >= fromDate);
+  const days: Record<string, BandDayWithSlots> = {};
 
   const observedIndex = observedDepth
     ? (indexByTime.get(`${observedDepth.date}T08:00`) ?? 0)
     : 0;
   const observedDelta = snow[observedIndex]?.depthDeltaCm ?? 0;
 
-  for (const date of dates) {
-    if (date < fromDate) continue;
-    const start = indexByTime.get(`${date}T00:00`);
-    if (start === undefined || start + 17 >= hours.length) continue;
-
+  /**
+   * Résume une fenêtre de ski : `weatherWindow` pour la météo, `window` pour
+   * la neige et la pluie.
+   */
+  const summarize = (
+    start: number,
+    window: HourWindow,
+    weatherWindow: HourWindow,
+  ): BandDay | undefined => {
     const slice = <T>(items: T[], fromHour: number, toHour: number): T[] =>
       items.slice(Math.max(0, start + fromHour), start + toHour);
-
-    const dayHours = slice(hours, firstHour, lastHour);
-    const skiSnow = slice(snow, 8, 17);
-    const morning = snow[start + 9];
-    const midday = snow[start + 13];
-    const atEight = snow[start + 8];
-    if (!morning || !midday || !atEight || dayHours.length === 0) continue;
+    const [from, to] = window;
+    const weatherHours = slice(hours, weatherWindow[0], weatherWindow[1]);
+    const windowSnow = slice(snow, from, to);
+    const stateStart = snow[start + weatherWindow[0]];
+    const stateEnd = snow[start + Math.min(to - 1, weatherWindow[0] + 4)];
+    const atEight = snow[start + SKI_DAY[0]];
+    if (!stateStart || !stateEnd || !atEight) return undefined;
+    if (weatherHours.length < weatherWindow[1] - weatherWindow[0]) {
+      return undefined;
+    }
 
     const sunFrac = Math.min(
       1,
-      sum(dayHours.map((hour) => hour.sunshineS)) / (dayHours.length * 3600),
+      sum(weatherHours.map((hour) => hour.sunshineS)) /
+        (weatherHours.length * 3600),
     );
-    const rainDayMm = sum(skiSnow.map((hour) => hour.rainMm));
-    const powderCm = Math.max(morning.powderCm, midday.powderCm);
-    const freezing = dayHours
+    const rainMm = sum(windowSnow.map((hour) => hour.rainMm));
+    const powderCm = Math.max(stateStart.powderCm, stateEnd.powderCm);
+    const freezing = weatherHours
       .map((hour) => hour.freezingLevelM)
       .filter((value): value is number => value !== null);
-    const alpine = dayWeather('alpine', dayHours);
-    const nordic = dayWeather('nordic', dayHours);
+    const alpine = dayWeather('alpine', weatherHours, weatherWindow[0]);
+    const nordic = dayWeather('nordic', weatherHours, weatherWindow[0]);
     const sunRange =
-      memberRange(dayHours, (members) => members.sunshineS) /
-      (dayHours.length * 3600);
-    const precipRange = memberRange(dayHours, (members) => members.precipMm);
+      memberRange(weatherHours, (members) => members.sunshineS) /
+      (weatherHours.length * 3600);
+    const precipRange = memberRange(
+      weatherHours,
+      (members) => members.precipMm,
+    );
+    const cloudLayer = dominantCloudLayer(weatherHours);
 
-    days[date] = {
+    return {
       altM,
-      surface: pickSurface({ morning, midday, powderCm, rainDayMm }),
+      surface: pickSurface({
+        start: stateStart,
+        end: stateEnd,
+        powderCm,
+        rainMm,
+        hours: to - from,
+      }),
       powderCm: round1(powderCm),
-      drift: round2(Math.max(morning.drift, midday.drift)),
-      wetness: round2(midday.wetness),
+      drift: round2(Math.max(stateStart.drift, stateEnd.drift)),
+      wetness: round2(stateEnd.wetness),
       snow24hCm: round1(sum(slice(snow, -16, 8).map((hour) => hour.snowCm))),
       snow72hCm: round1(sum(slice(snow, -64, 8).map((hour) => hour.snowCm))),
-      snowDayCm: round1(sum(skiSnow.map((hour) => hour.snowCm))),
-      rainDayMm: round1(rainDayMm),
-      precipDayMm: round1(
-        sum(slice(hours, 8, 17).map((hour) => hour.precipMm)),
+      // Neige tombée depuis le damage du matin jusqu'à la fin de la fenêtre.
+      snowDayCm: round1(
+        sum(slice(snow, SKI_DAY[0], to).map((hour) => hour.snowCm)),
       ),
+      rainDayMm: round1(rainMm),
+      precipDayMm: round1(sum(slice(hours, from, to).map((h) => h.precipMm))),
       tMinNightC: round1(
         Math.min(...slice(hours, 0, 9).map((hour) => hour.tempC)),
       ),
-      tMaxDayC: round1(Math.max(...dayHours.map((hour) => hour.tempC))),
-      tMeanDayC: round1(mean(dayHours.map((hour) => hour.tempC))),
-      gustMaxKmh: Math.round(Math.max(...dayHours.map((hour) => hour.gustKmh))),
-      windMeanKmh: Math.round(mean(dayHours.map((hour) => hour.windKmh))),
+      tMaxDayC: round1(Math.max(...weatherHours.map((hour) => hour.tempC))),
+      tMeanDayC: round1(mean(weatherHours.map((hour) => hour.tempC))),
+      gustMaxKmh: Math.round(
+        Math.max(...weatherHours.map((hour) => hour.gustKmh)),
+      ),
+      windMeanKmh: Math.round(mean(weatherHours.map((hour) => hour.windKmh))),
       sunFrac: round2(sunFrac),
       depthCm: observedDepth
         ? Math.max(
@@ -159,7 +214,22 @@ export const buildBandDays = (
       modelsDisagree:
         sunRange >= DISAGREEMENT.sunFrac ||
         precipRange >= DISAGREEMENT.precipMm,
+      ...(cloudLayer ? { cloudLayer } : {}),
     };
-  }
+  };
+
+  dates.forEach((date, dayIndex) => {
+    const start = indexByTime.get(`${date}T00:00`);
+    if (start === undefined || start + SKI_DAY[1] >= hours.length) return;
+    const day = summarize(start, SKI_DAY, WEATHER.dayHours);
+    if (!day) return;
+    days[date] = day;
+    if (dayIndex >= SLOT_DAYS) return;
+    const slots = SLOTS.flatMap((window): BandSlot[] => {
+      const slot = summarize(start, window, window);
+      return slot ? [{ ...slot, window }] : [];
+    });
+    if (slots.length === SLOTS.length) days[date] = { ...day, slots };
+  });
   return days;
 };

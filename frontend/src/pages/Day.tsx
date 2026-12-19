@@ -16,6 +16,7 @@ import {
   Loading,
   Page,
   ScoreBadge,
+  SlotStrip,
   Tabs,
 } from '../components/ui';
 import { useForecast } from '../data';
@@ -49,6 +50,7 @@ const StationRow = ({
       <p className="mt-2 text-sm text-slate-700">
         {entry.result.reasons.join(' · ')}
       </p>
+      <SlotStrip slots={entry.day.slots} practice={entry.practice} />
       <p className="mt-1 text-xs text-slate-500">
         Neige {entry.result.snowScore} · Météo {entry.result.weatherScore}
       </p>

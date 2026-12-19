@@ -15,6 +15,7 @@ import {
   Loading,
   Page,
   ScoreBadge,
+  SlotStrip,
   Tabs,
 } from '../components/ui';
 import { useForecast } from '../data';
@@ -55,6 +56,11 @@ const DayCard = ({ plan }: { plan: DayPlan }) => {
               {best.result.reasons.join(' · ')}
             </p>
           </div>
+        </div>
+      )}
+      {best && worthIt && (
+        <div className="px-4 pb-3">
+          <SlotStrip slots={best.day.slots} practice={best.practice} />
         </div>
       )}
 

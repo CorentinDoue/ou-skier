@@ -1,4 +1,5 @@
 import type { Station } from '@ski-planner/shared';
+import { fetchMeteoFranceObs } from './meteoFranceObs';
 import { fetchOpenMeteo } from './openMeteo';
 import { fetchSkipass } from './skipass';
 
@@ -37,6 +38,16 @@ export const SOURCES = {
     id: 'skipass',
     refreshAtHours: [8, 11],
     fetch: fetchSkipass,
+  },
+  /**
+   * Relevés horaires réels des postes Météo-France (open data, sans clé).
+   * Les fichiers ne sont régénérés qu'une fois par jour, tôt le matin : une
+   * seule lecture, d'autant qu'ils pèsent une vingtaine de Mo par département.
+   */
+  meteoFranceObs: {
+    id: 'meteo-france-obs',
+    refreshAtHours: [8],
+    fetch: fetchMeteoFranceObs,
   },
   // À venir : bulletin d'avalanche Météo-France, publié vers 16 h → [17]
 } satisfies Record<string, Source>;

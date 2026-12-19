@@ -20,7 +20,13 @@ En bref :
   navigateur.
 - Chaque source a ses propres créneaux de lecture
   (`src/functions/collect/sources/registry.ts`) : Open-Meteo quatre fois par
-  jour, le bulletin Skipass deux fois le matin.
+  jour, le bulletin Skipass deux fois le matin, les relevés horaires réels
+  de Météo-France (open data) une fois le matin.
+- Pour les trois prochains jours, chaque journée est détaillée en trois
+  créneaux (8 h–11 h, 11 h–14 h, 14 h–17 h), et le profil vertical des nuages
+  de Météo-France dit si l'on skie dans la couche, au-dessus ou en dessous.
+- Les jours déjà écoulés sont rejoués avec les relevés réels des postes
+  météo proches (`weatherPosts` dans le catalogue), pas avec le modèle.
 - Le calcul est fait de fonctions pures dans `shared/src/engine` :
   1. `snowpack.ts` fait évoluer la surface de neige heure par heure par un
      bilan d'énergie simplifié (température humide, soleil absorbé,
