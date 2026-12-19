@@ -1,17 +1,19 @@
 {
   "gridSize": 40,
   "nodes": {
-    "bulletin": { "cx": 4, "cy": 14, "w": 6, "h": 3, "borderColor": "orange" },
+    "bulletin": { "cx": 4, "cy": 21, "w": 6, "h": 3, "borderColor": "orange" },
+    "carte": { "cx": 55, "cy": 17, "w": 6, "h": 3, "borderColor": "green" },
     "ciel": { "cx": 24, "cy": 9, "w": 6, "h": 3, "borderColor": "purple" },
     "classement": { "cx": 55, "cy": 9, "w": 6, "h": 3, "borderColor": "green" },
-    "hauteur": { "cx": 24, "cy": 14, "w": 6, "h": 3, "borderColor": "purple" },
+    "hauteur": { "cx": 24, "cy": 17, "w": 7, "h": 3, "borderColor": "purple" },
     "jour": { "cx": 34, "cy": 9, "w": 6, "h": 3, "borderColor": "purple" },
-    "meteo": { "cx": 4, "cy": 4, "w": 6, "h": 3, "borderColor": "orange" },
-    "moyenne": { "cx": 14, "cy": 4, "w": 6, "h": 3, "borderColor": "purple" },
-    "neige": { "cx": 24, "cy": 4, "w": 6, "h": 3, "borderColor": "purple" },
-    "nordique": { "cx": 44, "cy": 4, "w": 6, "h": 3, "borderColor": "blue" },
+    "meteo": { "cx": 4, "cy": 3, "w": 6, "h": 3, "borderColor": "orange" },
+    "moyenne": { "cx": 14, "cy": 3, "w": 6, "h": 3, "borderColor": "purple" },
+    "neige": { "cx": 24, "cy": 3, "w": 6, "h": 4, "borderColor": "purple" },
+    "nordique": { "cx": 44, "cy": 3, "w": 6, "h": 3, "borderColor": "blue" },
+    "nuages": { "cx": 4, "cy": 9, "w": 6, "h": 3, "borderColor": "orange" },
     "piste": { "cx": 44, "cy": 9, "w": 6, "h": 3, "borderColor": "blue" },
-    "poudreuse": { "cx": 44, "cy": 14, "w": 6, "h": 3, "borderColor": "blue" },
+    "poudreuse": { "cx": 44, "cy": 15, "w": 6, "h": 3, "borderColor": "blue" },
     "reco": {
       "cx": 65,
       "cy": 9,
@@ -19,12 +21,14 @@
       "h": 3,
       "borderColor": "green",
       "fillColor": "green"
-    }
+    },
+    "releves": { "cx": 4, "cy": 15, "w": 6, "h": 3, "borderColor": "orange" }
   },
   "edges": {
     "bulletin->hauteur": { "sourceSide": "E", "targetSide": "W" },
     "ciel->jour": { "sourceSide": "E", "targetSide": "W" },
     "classement->reco": { "sourceSide": "E", "targetSide": "W" },
+    "hauteur->carte": { "sourceSide": "E", "targetSide": "W" },
     "hauteur->jour": { "sourceSide": "E", "targetSide": "S" },
     "jour->nordique": { "sourceSide": "E", "targetSide": "W" },
     "jour->piste": { "sourceSide": "E", "targetSide": "W" },
@@ -39,8 +43,11 @@
     },
     "neige->jour": { "sourceSide": "E", "targetSide": "N" },
     "nordique->classement": { "sourceSide": "E", "targetSide": "N" },
+    "nuages->ciel": { "sourceSide": "E", "targetSide": "W" },
     "piste->classement": { "sourceSide": "E", "targetSide": "W" },
-    "poudreuse->classement": { "sourceSide": "E", "targetSide": "S" }
+    "poudreuse->classement": { "sourceSide": "E", "targetSide": "S" },
+    "releves->hauteur": { "sourceSide": "E", "targetSide": "W" },
+    "releves->neige": { "sourceSide": "E", "targetSide": "W" }
   },
   "areas": {
     "Moteur": { "borderColor": "purple", "fillColor": "purple" },

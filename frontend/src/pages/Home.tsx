@@ -11,8 +11,10 @@ import {
 } from '@ski-planner/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import {
+  Conditions,
   ConfidenceTag,
   Loading,
+  bandFor,
   Page,
   ScoreBadge,
   SlotStrip,
@@ -52,7 +54,10 @@ const DayCard = ({ plan }: { plan: DayPlan }) => {
                 Rien de convaincant ce jour-là
               </p>
             )}
-            <p className="mt-0.5 text-sm text-slate-600">
+            <div className="mt-1">
+              <Conditions band={bandFor(best.day, best.practice)} />
+            </div>
+            <p className="mt-1 text-sm text-slate-600">
               {best.result.reasons.join(' · ')}
             </p>
           </div>
@@ -86,6 +91,11 @@ const DayCard = ({ plan }: { plan: DayPlan }) => {
                         ? `${top.station.name} · ${formatDrive(top.driveMin)}`
                         : 'Aucune station intégrée'}
                     </p>
+                    {top && (
+                      <div className="mt-1">
+                        <Conditions band={bandFor(top.day, practice)} />
+                      </div>
+                    )}
                   </div>
                   <span aria-hidden className="text-slate-300">
                     ›

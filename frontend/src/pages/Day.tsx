@@ -12,8 +12,10 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import {
+  Conditions,
   ConfidenceTag,
   Loading,
+  bandFor,
   Page,
   ScoreBadge,
   SlotStrip,
@@ -46,6 +48,9 @@ const StationRow = ({
             {entry.station.massif} · {formatDrive(entry.driveMin)}
           </p>
         </div>
+      </div>
+      <div className="mt-2">
+        <Conditions band={bandFor(entry.day, entry.practice)} />
       </div>
       <p className="mt-2 text-sm text-slate-700">
         {entry.result.reasons.join(' · ')}

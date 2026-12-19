@@ -4,13 +4,22 @@ import {
   STATIONS,
   type Confidence,
   type Forecast,
+  skyOf,
+  type BandDay,
+  type DayForecast,
   type Origin,
   type Practice,
   type SlotForecast,
 } from '@ski-planner/shared';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { formatAgo } from '../format';
+import { formatAgo, formatTemp } from '../format';
+import {
+  SkyIcon,
+  SnowDepthIcon,
+  SnowflakeIcon,
+  ThermometerIcon,
+} from './icons';
 import { usePrefs } from '../prefs';
 
 const scoreColor = (score: number): string => {
@@ -35,6 +44,54 @@ export const ScoreBadge = ({
     {score ?? '–'}
   </span>
 );
+
+/** Tranche d'altitude qui représente une pratique : le fond, sinon le haut. */
+export const bandFor = (
+  day: Pick<DayForecast, 'bands'>,
+  practice?: Practice,
+): BandDay | undefined =>
+  practice === 'nordic'
+    ? day.bands.nordic
+    : (day.bands.high ?? day.bands.low ?? day.bands.nordic);
+
+/** Ciel, température, hauteur de neige et fraîche, d'un coup d'œil. */
+export const Conditions = ({
+  band,
+  showSky = true,
+}: {
+  band: BandDay | undefined;
+  showSky?: boolean;
+}) => {
+  if (!band) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-slate-700">
+      {showSky && <SkyIcon kind={skyOf(band)} size={22} />}
+      <span
+        className="flex items-center gap-0.5"
+        title="Température en journée"
+      >
+        <ThermometerIcon />
+        {formatTemp(band.tMeanDayC)}
+      </span>
+      {band.depthCm !== null && (
+        <span className="flex items-center gap-1" title="Neige au sol">
+          <SnowDepthIcon />
+          {band.depthCm} cm
+        </span>
+      )}
+      <span
+        className={`flex items-center gap-0.5 ${
+          band.powderCm >= 5 ? 'font-semibold text-sky-700' : 'text-slate-500'
+        }`}
+        title="Neige fraîche encore skiable"
+      >
+        <SnowflakeIcon />
+        {Math.round(band.powderCm)} cm
+      </span>
+      <span className="text-slate-400">{band.altM} m</span>
+    </div>
+  );
+};
 
 /** Notes d'une pratique sur les trois créneaux de la journée. */
 export const SlotStrip = ({
@@ -136,15 +193,24 @@ const OriginSwitch = () => {
   );
 };
 
+const NAV = [
+  { to: '/', label: 'Planning' },
+  { to: '/carte', label: 'Carte' },
+  { to: '/stations', label: 'Stations' },
+] as const;
+
 export const Page = ({
   title,
   back,
   forecast,
+  flush = false,
   children,
 }: {
   title: string;
   back?: boolean;
   forecast?: Forecast;
+  /** Contenu bord à bord, sans marges (carte) */
+  flush?: boolean;
   children: ReactNode;
 }) => {
   const { origin } = usePrefs();
@@ -173,9 +239,11 @@ export const Page = ({
           Au départ de {ORIGIN_LABEL[origin]}
         </p>
       </header>
-      <main className="flex-1 space-y-4 px-4 py-4">{children}</main>
-      {forecast && (
-        <footer className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-xs text-slate-500">
+      <main className={`flex-1 ${flush ? '' : 'space-y-4 px-4 py-4'}`}>
+        {children}
+      </main>
+      {forecast && !flush && (
+        <footer className="px-4 pb-4 text-xs text-slate-500">
           {weather && (
             <p>
               Météo Open-Meteo (moyenne de trois modèles) lue{' '}
@@ -193,6 +261,21 @@ export const Page = ({
           </p>
         </footer>
       )}
+      <nav className="sticky bottom-0 z-[1000] grid grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] text-xs font-medium">
+        {NAV.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            activeOptions={{ exact: item.to === '/' }}
+            className="py-3 text-center text-slate-500"
+            activeProps={{
+              className: 'py-3 text-center text-night font-semibold',
+            }}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 };

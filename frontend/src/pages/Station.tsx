@@ -5,21 +5,33 @@ import {
   PRACTICE_LABEL,
   STATIONS_BY_ID,
   SURFACE_LABEL,
+  parisParts,
+  skyOf,
   type BandDay,
   type BandId,
   type DayForecast,
+  type DetailSeries,
   type Origin,
+  type PostDetail,
+  type Station,
+  type StationDetail,
   type StationObservation,
 } from '@ski-planner/shared';
 import { useParams } from '@tanstack/react-router';
+import { useState, type ReactNode } from 'react';
+import { SERIES, TimeChart } from '../components/charts';
+import { SkyIcon } from '../components/icons';
 import {
+  Conditions,
   ConfidenceTag,
   Loading,
   Page,
   ScoreBadge,
   SlotStrip,
+  Tabs,
+  bandFor,
 } from '../components/ui';
-import { useForecast } from '../data';
+import { useForecast, useStationDetail } from '../data';
 import { formatDay, formatDrive, formatTemp } from '../format';
 
 const BAND_LABEL: Record<BandId, string> = {
@@ -60,6 +72,331 @@ const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
   </div>
 );
 
+const Card = ({ title, children }: { title?: string; children: ReactNode }) => (
+  <section className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
+    {title && <h2 className="mb-2 font-semibold">{title}</h2>}
+    {children}
+  </section>
+);
+
+const ExternalLink = ({ href, label }: { href: string; label: string }) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noreferrer"
+    className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-night active:bg-slate-200"
+  >
+    {label} ↗
+  </a>
+);
+
+const Links = ({ station }: { station: Station }) => {
+  const { links, skipassSlug } = station;
+  if (!links && !skipassSlug) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {links?.webcams && <ExternalLink href={links.webcams} label="Webcams" />}
+      {links && <ExternalLink href={links.site} label="Site de la station" />}
+      {skipassSlug && (
+        <>
+          <ExternalLink
+            href={`https://www.skipass.com/neige/${skipassSlug}.html`}
+            label="Bulletin Skipass"
+          />
+          <ExternalLink
+            href={`https://www.skipass.com/meteo/${skipassSlug}.html`}
+            label="Météo Skipass"
+          />
+        </>
+      )}
+    </div>
+  );
+};
+
+const HOUR_MS = 3_600_000;
+const toMs = (time: string): number => Date.parse(`${time}:00Z`);
+const timeAt = (start: string, index: number): string =>
+  new Date(toMs(start) + index * HOUR_MS).toISOString().slice(0, 16);
+const hourLabel = (time: string): string =>
+  `${formatDay(time.slice(0, 10))}, ${Number(time.slice(11, 13))} h`;
+
+/** Indice de l'heure courante (heure de Paris) dans une série. */
+const nowIndexOf = (series: DetailSeries): number => {
+  const { date, hour } = parisParts(new Date());
+  const now = `${date}T${String(hour).padStart(2, '0')}:00`;
+  return Math.round((toMs(now) - toMs(series.start)) / HOUR_MS);
+};
+
+const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+const shortDay = (date: string): string =>
+  SHORT_DAY.format(new Date(`${date}T00:00:00Z`));
+
+/** Ce qu'on sait à l'instant : relevés des postes, puis modèle par altitude. */
+const NowCard = ({ detail }: { detail: StationDetail }) => (
+  <Card title="Maintenant">
+    <ul className="space-y-1.5 text-xs text-slate-700">
+      {detail.posts.map((post) => {
+        const { latest } = post;
+        if (!latest) return null;
+        const parts = [
+          latest.tempC !== undefined && formatTemp(latest.tempC),
+          latest.windKmh !== undefined &&
+            `vent ${latest.windKmh} km/h${latest.gustKmh === undefined ? '' : ` (rafales ${latest.gustKmh})`}`,
+          latest.snowDepthCm !== undefined &&
+            `${latest.snowDepthCm} cm de neige au sol`,
+        ].filter(Boolean);
+        return (
+          <li key={post.name}>
+            <span className="font-medium text-slate-900">
+              Relevé {post.name} · {post.altM} m
+            </span>{' '}
+            ({hourLabel(latest.time).toLowerCase()}) : {parts.join(' · ')}
+          </li>
+        );
+      })}
+      {BAND_ORDER.map((id) => {
+        const series = detail.series[id];
+        if (!series) return null;
+        const index = nowIndexOf(series);
+        const temp = series.tempC[index];
+        if (temp === undefined) return null;
+        const layer = series.cloudLayer[index];
+        const depth = series.depthCm[index];
+        return (
+          <li key={id}>
+            <span className="font-medium text-slate-900">
+              Modèle {BAND_LABEL[id].toLowerCase()} · {series.altM} m
+            </span>{' '}
+            : {formatTemp(temp)} · rafales {series.gustKmh[index]} km/h · soleil{' '}
+            {series.sunPct[index]} %
+            {layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''}
+            {depth !== null && depth !== undefined
+              ? ` · ≈ ${depth} cm au sol, dont ${series.powderCm[index]} cm de fraîche`
+              : ''}
+          </li>
+        );
+      })}
+    </ul>
+  </Card>
+);
+
+/** Par pas de trois heures, pour des barres lisibles sur un petit écran. */
+const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
+  const available = BAND_ORDER.filter((id) => detail.series[id]);
+  const [picked, setPicked] = useState<BandId>();
+  const [hover, setHover] = useState<number | null>(null);
+  const band = picked ?? available[0];
+  const series = band ? detail.series[band] : undefined;
+  if (!band || !series) return null;
+
+  const hours = series.tempC.length;
+  const dayStarts = Array.from({ length: Math.ceil(hours / 24) }, (_, day) => ({
+    index: day * 24,
+    label: shortDay(timeAt(series.start, day * 24).slice(0, 10)),
+  }));
+  const shared = {
+    hours,
+    dayStarts,
+    nowIndex: nowIndexOf(series),
+    observedHours: series.observedHours,
+    hover,
+    onHover: setHover,
+  };
+  const hasRain = series.rainMm.some((value) => value > 0);
+  const hasDepth = series.depthCm.some((value) => value !== null);
+  const layer = hover === null ? '' : series.cloudLayer[hover];
+
+  return (
+    <Card title="Heure par heure">
+      {available.length > 1 && (
+        <div className="mb-2">
+          <Tabs<BandId>
+            options={available.map((id) => ({
+              id,
+              label: `${BAND_LABEL[id]} · ${detail.series[id]?.altM} m`,
+            }))}
+            value={band}
+            onChange={setPicked}
+          />
+        </div>
+      )}
+      <p className="mb-2 min-h-8 text-xs text-slate-500">
+        {hover === null
+          ? 'Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs.'
+          : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
+      </p>
+      <div className="space-y-3">
+        <TimeChart
+          {...shared}
+          title="Température"
+          unit="°C"
+          includeZero
+          series={[
+            {
+              label: 'Température',
+              color: SERIES.blue,
+              values: series.tempC,
+              kind: 'line',
+            },
+          ]}
+        />
+        <TimeChart
+          {...shared}
+          title="Chutes de neige"
+          unit="cm par heure"
+          series={[
+            {
+              label: 'Neige',
+              color: SERIES.blue,
+              values: series.snowCm,
+              kind: 'bar',
+            },
+          ]}
+        />
+        {hasRain && (
+          <TimeChart
+            {...shared}
+            title="Pluie"
+            unit="mm par heure"
+            series={[
+              {
+                label: 'Pluie',
+                color: SERIES.orange,
+                values: series.rainMm,
+                kind: 'bar',
+              },
+            ]}
+          />
+        )}
+        {hasDepth && (
+          <TimeChart
+            {...shared}
+            title="Neige au sol estimée"
+            unit="cm"
+            includeZero
+            series={[
+              {
+                label: 'Totale',
+                color: SERIES.blue,
+                values: series.depthCm,
+                kind: 'line',
+              },
+              {
+                label: 'Fraîche',
+                color: SERIES.aqua,
+                values: series.powderCm,
+                kind: 'line',
+              },
+            ]}
+          />
+        )}
+        <TimeChart
+          {...shared}
+          title="Vent"
+          unit="km/h"
+          includeZero
+          series={[
+            {
+              label: 'Moyen',
+              color: SERIES.blue,
+              values: series.windKmh,
+              kind: 'line',
+            },
+            {
+              label: 'Rafales',
+              color: SERIES.orange,
+              values: series.gustKmh,
+              kind: 'line',
+            },
+          ]}
+        />
+      </div>
+    </Card>
+  );
+};
+
+const PostTable = ({ post }: { post: PostDetail }) => (
+  <div className="overflow-x-auto">
+    <p className="mb-1 text-xs font-medium text-slate-900">
+      {post.name} · {post.altM} m
+    </p>
+    <table className="w-full text-left text-xs tabular-nums text-slate-700">
+      <thead className="text-slate-500">
+        <tr>
+          <th className="py-1 pr-2 font-normal">Jour</th>
+          <th className="py-1 pr-2 font-normal">Min / max</th>
+          <th className="py-1 pr-2 font-normal">Précip.</th>
+          <th className="py-1 pr-2 font-normal">Rafales</th>
+          <th className="py-1 font-normal">Neige au sol</th>
+        </tr>
+      </thead>
+      <tbody>
+        {post.days.map((day) => (
+          <tr key={day.date} className="border-t border-slate-100">
+            <td className="py-1 pr-2">{shortDay(day.date)}</td>
+            <td className="py-1 pr-2">
+              {day.tMinC === undefined || day.tMaxC === undefined
+                ? '–'
+                : `${formatTemp(day.tMinC)} / ${formatTemp(day.tMaxC)}`}
+            </td>
+            <td className="py-1 pr-2">
+              {day.precipMm === undefined ? '–' : `${day.precipMm} mm`}
+            </td>
+            <td className="py-1 pr-2">
+              {day.gustMaxKmh === undefined ? '–' : `${day.gustMaxKmh} km/h`}
+            </td>
+            <td className="py-1">
+              {day.snowDepthCm === undefined ? '–' : `${day.snowDepthCm} cm`}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+
+const HistoryCard = ({ detail }: { detail: StationDetail }) => (
+  <Card title="Derniers jours">
+    <ul className="divide-y divide-slate-100">
+      {detail.history.map((day) => {
+        const band = bandFor(day);
+        if (!band) return null;
+        return (
+          <li key={day.date} className="flex items-center gap-3 py-2">
+            <SkyIcon kind={skyOf(band)} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-slate-900">
+                {formatDay(day.date)} · {SURFACE_LABEL[band.surface]}
+              </p>
+              <Conditions band={band} showSky={false} />
+              <p className="text-xs text-slate-500">
+                +{Math.round(band.snow24hCm + band.snowDayCm)} cm de neige
+                {band.rainDayMm >= 0.5 && ` · pluie ${band.rainDayMm} mm`} ·
+                nuit {formatTemp(band.tMinNightC)} · rafales {band.gustMaxKmh}{' '}
+                km/h
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+    {detail.posts.length > 0 && (
+      <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+        <p className="text-xs text-slate-500">
+          Relevés réels des postes Météo-France voisins :
+        </p>
+        {detail.posts.map((post) => (
+          <PostTable key={post.name} post={post} />
+        ))}
+      </div>
+    )}
+  </Card>
+);
+
 const ObservationCard = ({
   observation,
 }: {
@@ -92,6 +429,9 @@ const DayBlock = ({ day }: { day: DayForecast }) => (
     <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{formatDay(day.date)}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <Conditions band={bandFor(day)} />
+        </div>
         <div className="mt-1">
           <ConfidenceTag confidence={day.confidence} />
         </div>
@@ -141,6 +481,7 @@ const DayBlock = ({ day }: { day: DayForecast }) => (
 export const StationPage = () => {
   const { id } = useParams({ from: '/station/$id' });
   const { data: forecast, isPending } = useForecast();
+  const { data: detail } = useStationDetail(id);
   const station = STATIONS_BY_ID[id];
   const title = station?.name ?? 'Station inconnue';
 
@@ -153,7 +494,7 @@ export const StationPage = () => {
   return (
     <Page title={title} back forecast={forecast}>
       {station && (
-        <section className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
+        <Card>
           <p className="font-medium">
             {station.massif} · {station.alt.low}–{station.alt.high} m
           </p>
@@ -164,26 +505,32 @@ export const StationPage = () => {
                 `${ORIGIN_LABEL[origin]} : ${formatDrive(station.driveMin[origin])}`,
             ).join(' · ')}
           </p>
-        </section>
+          <Links station={station} />
+        </Card>
       )}
       {stationForecast?.observation && (
         <ObservationCard observation={stationForecast.observation} />
       )}
-      {stationForecast?.weatherPosts && (
-        <p className="px-1 text-xs text-slate-500">
-          Derniers jours corrigés avec les relevés réels Météo-France :{' '}
-          {stationForecast.weatherPosts
-            .map((post) => `${post.name} (${post.altM} m)`)
-            .join(', ')}
-          .
+      {stationForecast?.depthSource === 'posts' && (
+        <p className="px-1 text-xs text-amber-800">
+          Le bulletin de la station ne donne pas de hauteur de neige : elle est
+          estimée d’après les postes de mesure voisins.
         </p>
       )}
+      {detail && <NowCard detail={detail} />}
+      {detail && <SeriesCharts detail={detail} />}
+      {detail && detail.history.length > 0 && <HistoryCard detail={detail} />}
       {!days || days.length === 0 ? (
         <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
           Cette station n’est pas encore intégrée.
         </p>
       ) : (
-        days.map((day) => <DayBlock key={day.date} day={day} />)
+        <>
+          <h2 className="px-1 pt-1 font-semibold">Jours à venir</h2>
+          {days.map((day) => (
+            <DayBlock key={day.date} day={day} />
+          ))}
+        </>
       )}
     </Page>
   );

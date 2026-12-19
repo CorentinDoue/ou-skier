@@ -1,18 +1,20 @@
 # Architecture technique de ski-planner
-openmeteo: "<b>Open-Meteo</b><br><small>3 modèles météo<br>5 h, 11 h, 17 h, 21 h</small>"
+openmeteo: "<b>Open-Meteo</b><br><small>3 modèles + profil des nuages<br>5 h, 11 h, 17 h, 21 h<br>grille de la carte : 6 h, 17 h</small>"
+meteofrance: "<b>Météo-France</b><br><small>relevés réels des postes<br>(open data) · 8 h</small>"
 skipass: "<b>Skipass</b><br><small>bulletin d'enneigement<br>8 h, 11 h</small>"
 scheduler: "<b>EventBridge</b><br><small>réveil horaire</small>"
 collect: "<b>Lambda collect</b><br><small>lit les sources échues<br>calcule les notes</small>"
 priv: "<b>S3 privé</b><br><small>raw/ · latest/ · state/</small>" { shape: cylinder }
-pub: "<b>S3 public</b><br><small>data/forecast.json</small>" { shape: cylinder }
+pub: "<b>S3 public</b><br><small>data/forecast.json<br>data/map.json<br>data/stations/*.json</small>" { shape: cylinder }
 site: "<b>S3 site</b><br><small>page statique</small>" { shape: cylinder }
 cdn: "<b>CloudFront</b><br><small>/data/* et site</small>"
-pwa: "<b>PWA mobile</b><br><small>classement fait<br>dans le navigateur</small>"
+pwa: "<b>PWA mobile</b><br><small>planning, carte, stations<br>classement dans le navigateur</small>"
 user: Skieur { shape: person }
 
 scheduler -> collect: "toutes les heures"
 collect -> openmeteo: "lit"
 collect -> skipass: "lit"
+collect -> meteofrance: "lit"
 collect -> priv: "lectures, état"
 collect -> pub: "publie"
 cdn -> pub
@@ -23,6 +25,7 @@ user -> pwa
 Sources: "Sources externes" {
   openmeteo
   skipass
+  meteofrance
 }
 AWS: "AWS (eu-west-3) — aucune API, aucun calcul déclenché par la page" {
   scheduler

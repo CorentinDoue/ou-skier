@@ -5,16 +5,26 @@ poudreuse), au départ de Saint-Martin-d'Hères ou de Praz-sur-Arly.
 
 ## Principe
 
-Schémas (éditables avec [Épure](https://www.npmjs.com/package/@theodo-group/epure),
-`npx -y @theodo-group/epure docs/diagrams/<nom>.epr.d2`) :
+### Architecture technique
 
-- `docs/diagrams/architecture.epr.d2` : l'architecture technique ;
-- `docs/diagrams/fonctionnel.epr.d2` : du relevé à la recommandation.
+![Architecture technique](docs/diagrams/architecture.png)
+
+### Du relevé à la recommandation
+
+![Du relevé à la recommandation](docs/diagrams/fonctionnel.png)
+
+Les schémas sont éditables avec
+[Épure](https://www.npmjs.com/package/@theodo-group/epure)
+(`npx -y @theodo-group/epure docs/diagrams/<nom>.epr.d2`). Après une
+modification, régénérer l'image :
+`npx -y @theodo-group/epure export docs/diagrams/<nom>.epr.d2 -o docs/diagrams/<nom>.png`.
 
 En bref :
 
 - Un réveil horaire lance la Lambda `collect`, qui lit les sources arrivées à
-  échéance, calcule les notes et publie `data/forecast.json` sur S3.
+  échéance, calcule les notes et publie sur S3 `data/forecast.json` (notes),
+  `data/stations/<id>.json` (fiche détaillée : séries horaires, jours écoulés,
+  relevés) et `data/map.json` (couches de la carte).
 - La page ne charge que des fichiers statiques via CloudFront. Il n'y a ni
   API ni URL de fonction : rien de coûteux ne peut être déclenché depuis le
   navigateur.
@@ -27,6 +37,13 @@ En bref :
   de Météo-France dit si l'on skie dans la couche, au-dessus ou en dessous.
 - Les jours déjà écoulés sont rejoués avec les relevés réels des postes
   météo proches (`weatherPosts` dans le catalogue), pas avec le modèle.
+- La carte (`snowMap.ts`) a trois couches sur une grille d'environ 6 km :
+  neige au sol (estimée d'après les hauteurs mesurées par les postes
+  Météo-France et les bulletins, selon l'altitude), neige fraîche sur trois
+  jours et ciel du jour (modèle Open-Meteo). Le fond de carte vient des tuiles
+  OpenStreetMap, chargées directement par le navigateur.
+- Quand le bulletin d'une station ne donne pas de hauteur de neige, elle est
+  estimée de la même façon d'après les postes voisins.
 - Le calcul est fait de fonctions pures dans `shared/src/engine` :
   1. `snowpack.ts` fait évoluer la surface de neige heure par heure par un
      bilan d'énergie simplifié (température humide, soleil absorbé,

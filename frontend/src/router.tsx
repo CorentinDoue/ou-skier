@@ -11,7 +11,9 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { DayPage } from './pages/Day';
+import { lazy } from 'react';
 import { HomePage } from './pages/Home';
+import { StationsPage } from './pages/Stations';
 import { StationPage } from './pages/Station';
 
 const rootRoute = createRootRoute({ component: Outlet });
@@ -40,8 +42,27 @@ const stationRoute = createRoute({
   component: StationPage,
 });
 
+const stationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/stations',
+  component: StationsPage,
+});
+
+// La carte embarque Leaflet : chargée seulement quand on l'ouvre.
+const mapRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/carte',
+  component: lazy(() => import('./pages/Map')),
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([homeRoute, dayRoute, stationRoute]),
+  routeTree: rootRoute.addChildren([
+    homeRoute,
+    dayRoute,
+    stationRoute,
+    stationsRoute,
+    mapRoute,
+  ]),
   scrollRestoration: true,
 });
 
