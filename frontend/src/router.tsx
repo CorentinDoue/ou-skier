@@ -38,12 +38,7 @@ const dayRoute = createRoute({
 });
 
 /** Onglets de la fiche d'une station. */
-export const STATION_VIEWS = [
-  'maintenant',
-  'passe',
-  'evolution',
-  'avenir',
-] as const;
+export const STATION_VIEWS = ['maintenant', 'evolution', 'avenir'] as const;
 export type StationView = (typeof STATION_VIEWS)[number];
 
 const stationRoute = createRoute({

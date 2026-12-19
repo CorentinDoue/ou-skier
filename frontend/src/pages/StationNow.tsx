@@ -22,6 +22,7 @@ import {
 } from '../components/icons';
 import { AVALANCHE_COLOR } from '../components/ui';
 import { formatDay, formatTemp } from '../format';
+import { hourSky } from '../hourSky';
 
 /** Onglet « Maintenant » d'une station : ouverture, fiche, relevés, avalanche. */
 
@@ -508,16 +509,6 @@ const nowIndexOf = (series: DetailSeries): number => {
 const tempClass = (tempC: number): string =>
   tempC < 0 ? 'text-sky-700' : tempC > 3 ? 'text-orange-600' : 'text-slate-900';
 
-const skyAt = (series: DetailSeries, index: number): SkyKind => {
-  const layer = series.cloudLayer[index];
-  if (layer === 'in') return 'fog';
-  if (layer === 'above') return 'above';
-  if ((series.snowCm[index] ?? 0) >= 0.3) return 'snow';
-  if ((series.rainMm[index] ?? 0) >= 0.3) return 'rain';
-  const sun = series.sunPct[index] ?? 0;
-  return sun >= 70 ? 'sun' : sun >= 25 ? 'partly' : 'cloud';
-};
-
 const Reading = ({
   title,
   sub,
@@ -610,7 +601,7 @@ const NowCard = ({ detail }: { detail: StationDetail }) => {
                   key={id}
                   title={BAND_LABEL[id]}
                   sub={`${series.altM} m`}
-                  sky={skyAt(series, index)}
+                  sky={hourSky(series, index)}
                   tempC={series.tempC[index]}
                   lines={[
                     <>

@@ -87,6 +87,12 @@ const WIDTH = 360;
 const HEIGHT = 96;
 const PAD = { left: 30, right: 6, top: 8, bottom: 16 };
 
+/** Marges de la zone tracée, en % de la largeur : pour aligner un bandeau HTML. */
+export const PLOT_INSET = {
+  left: (100 * PAD.left) / WIDTH,
+  right: (100 * PAD.right) / WIDTH,
+};
+
 const niceStep = (range: number): number => {
   const rough = range / 3;
   const power = 10 ** Math.floor(Math.log10(rough));

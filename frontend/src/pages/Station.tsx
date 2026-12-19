@@ -27,6 +27,8 @@ import {
   type ColorSteps,
 } from '../components/charts';
 import { SkyIcon } from '../components/icons';
+import { WeatherStrip, type StripDay } from '../components/WeatherStrip';
+import { hourSky } from '../hourSky';
 import {
   Conditions,
   ConfidenceTag,
@@ -169,6 +171,18 @@ const SNOW_LEGEND = [
   { color: SNOW_INTENSITY(3), label: 'forte (> 2 cm/h)' },
 ];
 
+/** Intensité de la pluie (mm par heure) : faible < 2, modérée 2–7, forte > 7. */
+const RAIN_INTENSITY = gradientColor([
+  [0.2, '#fed7aa'],
+  [2, '#f97316'],
+  [7, '#9a3412'],
+]);
+const RAIN_LEGEND = [
+  { color: RAIN_INTENSITY(0.5), label: 'faible (< 2 mm/h)' },
+  { color: RAIN_INTENSITY(3), label: 'modérée (2–7 mm/h)' },
+  { color: RAIN_INTENSITY(7), label: 'forte (> 7 mm/h)' },
+];
+
 /** Neige au sol : juste, correcte, abondante. */
 const DEPTH_STEPS: ColorSteps = [
   { from: -Infinity, color: '#d97706' },
@@ -228,7 +242,17 @@ const WIND_ZONES: ChartZone[] = [
   },
 ];
 
-const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
+const sum = (values: number[], from: number, to: number): number =>
+  values.slice(from, to).reduce((total, value) => total + value, 0);
+
+const SeriesCharts = ({
+  detail,
+  days,
+}: {
+  detail: StationDetail;
+  /** Jours passés puis à venir, pour le ciel et l'état de la neige du jour */
+  days: { date: string; bands: Partial<Record<BandId, BandDay>> }[];
+}) => {
   const available = BAND_ORDER.filter((id) => detail.series[id]);
   const [picked, setPicked] = useState<BandId>();
   const [hover, setHover] = useState<number | null>(null);
@@ -252,6 +276,19 @@ const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
   const hasRain = series.rainMm.some((value) => value > 0);
   const hasDepth = series.depthCm.some((value) => value !== null);
   const layer = hover === null ? '' : series.cloudLayer[hover];
+  const bandsByDate = new Map(days.map((day) => [day.date, day.bands]));
+  const stripDays: StripDay[] = dayStarts.map(({ index }) => {
+    const day = bandsByDate.get(timeAt(series.start, index).slice(0, 10))?.[
+      band
+    ];
+    return {
+      index,
+      sky: day ? skyOf(day) : undefined,
+      surface: day?.surface,
+      snowCm: sum(series.snowCm, index, index + 24),
+      rainMm: sum(series.rainMm, index, index + 24),
+    };
+  });
 
   return (
     <Card title="Heure par heure">
@@ -272,7 +309,12 @@ const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
           ? 'Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs.'
           : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
       </p>
-      <div className="space-y-5">
+      <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
+        <WeatherStrip
+          {...shared}
+          hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
+          days={stripDays}
+        />
         <TimeChart
           {...shared}
           title="Température"
@@ -316,9 +358,12 @@ const SeriesCharts = ({ detail }: { detail: StationDetail }) => {
                 color: SERIES.orange,
                 values: series.rainMm,
                 kind: 'bar',
+                barColor: RAIN_INTENSITY,
               },
             ]}
-          />
+          >
+            <ChartLegend items={RAIN_LEGEND} />
+          </TimeChart>
         )}
         {hasDepth && (
           <TimeChart
@@ -417,42 +462,48 @@ const PostTable = ({ post }: { post: PostDetail }) => (
   </div>
 );
 
+/** Détail des derniers jours et relevés bruts, replié sous les graphiques. */
 const HistoryCard = ({ detail }: { detail: StationDetail }) => (
-  <Card title="Derniers jours">
-    <ul className="divide-y divide-slate-100">
-      {detail.history.map((day) => {
-        const band = bandFor(day);
-        if (!band) return null;
-        return (
-          <li key={day.date} className="flex items-center gap-3 py-2">
-            <SkyIcon kind={skyOf(band)} />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-slate-900">
-                {formatDay(day.date)} · {SURFACE_LABEL[band.surface]}
-              </p>
-              <Conditions band={band} showSky={false} />
-              <p className="text-xs text-slate-500">
-                +{Math.round(band.snow24hCm + band.snowDayCm)} cm de neige
-                {band.rainDayMm >= 0.5 && ` · pluie ${band.rainDayMm} mm`} ·
-                nuit {formatTemp(band.tMinNightC)} · rafales {band.gustMaxKmh}{' '}
-                km/h
-              </p>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-    {detail.posts.length > 0 && (
-      <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
-        <p className="text-xs text-slate-500">
-          Relevés réels des postes Météo-France voisins :
-        </p>
-        {detail.posts.map((post) => (
-          <PostTable key={post.name} post={post} />
-        ))}
-      </div>
-    )}
-  </Card>
+  <details className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
+    <summary className="cursor-pointer font-semibold">
+      Pour en savoir plus : derniers jours et relevés des postes
+    </summary>
+    <div className="mt-3">
+      <ul className="divide-y divide-slate-100">
+        {detail.history.map((day) => {
+          const band = bandFor(day);
+          if (!band) return null;
+          return (
+            <li key={day.date} className="flex items-center gap-3 py-2">
+              <SkyIcon kind={skyOf(band)} />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-slate-900">
+                  {formatDay(day.date)} · {SURFACE_LABEL[band.surface]}
+                </p>
+                <Conditions band={band} showSky={false} />
+                <p className="text-xs text-slate-500">
+                  +{Math.round(band.snow24hCm + band.snowDayCm)} cm de neige
+                  {band.rainDayMm >= 0.5 && ` · pluie ${band.rainDayMm} mm`} ·
+                  nuit {formatTemp(band.tMinNightC)} · rafales {band.gustMaxKmh}{' '}
+                  km/h
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {detail.posts.length > 0 && (
+        <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+          <p className="text-xs text-slate-500">
+            Relevés réels des postes Météo-France voisins :
+          </p>
+          {detail.posts.map((post) => (
+            <PostTable key={post.name} post={post} />
+          ))}
+        </div>
+      )}
+    </div>
+  </details>
 );
 
 const DayBlock = ({ day }: { day: DayForecast }) => (
@@ -511,7 +562,7 @@ const DayBlock = ({ day }: { day: DayForecast }) => (
 
 const VIEWS: { id: StationView; label: string }[] = [
   { id: 'maintenant', label: 'Maintenant' },
-  { id: 'passe', label: 'Derniers jours' },
+
   { id: 'evolution', label: 'Évolution' },
   { id: 'avenir', label: 'Jours à venir' },
 ];
@@ -614,16 +665,15 @@ export const StationPage = () => {
         />
       )}
 
-      {view === 'passe' &&
-        (detail && detail.history.length > 0 ? (
-          <HistoryCard detail={detail} />
-        ) : (
-          <Empty>Pas encore d’historique pour cette station.</Empty>
-        ))}
-
       {view === 'evolution' &&
         (detail ? (
-          <SeriesCharts detail={detail} />
+          <div className="space-y-3">
+            <SeriesCharts
+              detail={detail}
+              days={[...detail.history, ...(days ?? [])]}
+            />
+            {detail.history.length > 0 && <HistoryCard detail={detail} />}
+          </div>
         ) : (
           <Empty>Pas encore de séries horaires pour cette station.</Empty>
         ))}
