@@ -432,7 +432,7 @@ export const STATIONS: Station[] = [
     },
     skiradarId: 'alpe-d-huez',
     skipassSlug: 'alpe-d-huez',
-    note: 'Très grand domaine qui monte à 3 330 m, neige fiable en altitude ; le plus haut des grands domaines proches de Grenoble.',
+    note: 'Très grand domaine qui monte à 3 330 m, neige fiable en altitude, à environ 1 h 20 de Grenoble.',
     enabled: true,
   },
   {
