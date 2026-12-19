@@ -22,11 +22,12 @@ export interface Station {
   /** Coordonnées approximatives, servent à choisir la maille météo */
   coords: { lat: number; lon: number };
   /**
-   * Temps de route en minutes. Depuis Grenoble : fournis par l'utilisateur.
-   * Depuis Praz : estimations grossières, à affiner.
+   * Temps de route en minutes des deux départs proposés d'emblée, repris de
+   * la table calculée (`pnpm origins`). Depuis Grenoble, ceux fournis par
+   * l'utilisateur sont gardés tels quels.
    */
   driveMin: Record<Origin, number>;
-  /** Temps de route estimés à la main : la table calculée prime sur eux */
+  /** Temps depuis Grenoble non fourni par l'utilisateur : la table le calcule */
   driveEstimated?: boolean;
   /**
    * Postes Météo-France proches (numéro de poste et département), dont les
@@ -66,7 +67,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1300, high: 1400 },
     nordicAlt: 1330,
     coords: { lat: 45.29, lon: 5.767 },
-    driveMin: { grenoble: 30, praz: 150 },
+    driveMin: { grenoble: 30, praz: 105 },
     // Nivôse du col de Porte (1 325 m) et Saint-Pierre – Les Égaux (950 m).
     weatherPosts: [
       { id: '38472403', dept: '38' },
@@ -93,7 +94,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1020, high: 1800 },
     nordicAlt: 1250,
     coords: { lat: 45.115, lon: 5.6 },
-    driveMin: { grenoble: 40, praz: 150 },
+    driveMin: { grenoble: 40, praz: 135 },
     // Villard-de-Lans (1 027 m) et la Nivôse du Gua (1 646 m).
     weatherPosts: [
       { id: '38548001', dept: '38' },
@@ -122,7 +123,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1650, high: 2250 },
     nordicAlt: 1600,
     coords: { lat: 45.125, lon: 5.875 },
-    driveMin: { grenoble: 45, praz: 140 },
+    driveMin: { grenoble: 45, praz: 115 },
     // Chamrousse (1 730 m) et la Nivôse de l'Aigleton (2 240 m, Belledonne).
     weatherPosts: [
       { id: '38567002', dept: '38' },
@@ -150,7 +151,7 @@ export const STATIONS: Station[] = [
     alt: { low: 900, high: 1300 },
     nordicAlt: 1000,
     coords: { lat: 45.342, lon: 5.815 },
-    driveMin: { grenoble: 45, praz: 130 },
+    driveMin: { grenoble: 45, praz: 110 },
     // Saint-Pierre – Les Égaux (950 m) et la Nivôse du col de Porte (1 325 m).
     weatherPosts: [
       { id: '38442008', dept: '38' },
@@ -177,7 +178,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1050, high: 2050 },
     nordicAlt: 1250,
     coords: { lat: 45.045, lon: 5.555 },
-    driveMin: { grenoble: 50, praz: 160 },
+    driveMin: { grenoble: 50, praz: 145 },
     // Villard-de-Lans (1 027 m) et la Nivôse du Gua (1 646 m).
     weatherPosts: [
       { id: '38548001', dept: '38' },
@@ -206,7 +207,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1000, high: 1700 },
     nordicAlt: 1200,
     coords: { lat: 45.175, lon: 5.542 },
-    driveMin: { grenoble: 50, praz: 155 },
+    driveMin: { grenoble: 50, praz: 140 },
     // Autrans (1 069 m) et Villard-de-Lans (1 027 m, hauteur de neige).
     weatherPosts: [
       { id: '38021001', dept: '38' },
@@ -232,7 +233,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1350, high: 2400 },
     coords: { lat: 45.257, lon: 5.993 },
-    driveMin: { grenoble: 60, praz: 110 },
+    driveMin: { grenoble: 60, praz: 90 },
     // Pipay (1 578 m) et la Nivôse de l'Aigleton (2 240 m).
     weatherPosts: [
       { id: '38504002', dept: '38' },
@@ -259,7 +260,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1450, high: 2100 },
     coords: { lat: 45.393, lon: 6.117 },
-    driveMin: { grenoble: 60, praz: 100 },
+    driveMin: { grenoble: 60, praz: 105 },
     // Pipay (1 578 m, à 16 km) et la Nivôse de l'Aigleton (2 240 m).
     weatherPosts: [
       { id: '38504002', dept: '38' },
@@ -287,7 +288,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1367, high: 2184 },
     nordicAlt: 1400,
     coords: { lat: 45.026, lon: 5.861 },
-    driveMin: { grenoble: 60, praz: 165 },
+    driveMin: { grenoble: 60, praz: 130 },
     // Chamrousse (1 730 m, à 11 km) et Lavaldens (1 070 m).
     weatherPosts: [
       { id: '38567002', dept: '38' },
@@ -315,7 +316,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1250, high: 1750 },
     coords: { lat: 44.895, lon: 5.553 },
-    driveMin: { grenoble: 60, praz: 175 },
+    driveMin: { grenoble: 60, praz: 130 },
     // Gresse (1 220 m) et la Nivôse du Gua (1 646 m).
     weatherPosts: [
       { id: '38186001', dept: '38' },
@@ -342,7 +343,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1000, high: 1300 },
     nordicAlt: 1150,
     coords: { lat: 45.432, lon: 5.853 },
-    driveMin: { grenoble: 60, praz: 110 },
+    driveMin: { grenoble: 60, praz: 115 },
     // Entremont-le-Vieux (1 059 m) et la Nivôse du col de Porte (1 325 m).
     weatherPosts: [
       { id: '73107001', dept: '73' },
@@ -369,7 +370,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1050, high: 1400 },
     nordicAlt: 1300,
     coords: { lat: 45.325, lon: 6.04 },
-    driveMin: { grenoble: 60, praz: 115 },
+    driveMin: { grenoble: 60, praz: 120 },
     // Pipay (1 578 m) et la Nivôse de l'Aigleton (2 240 m).
     weatherPosts: [
       { id: '38504002', dept: '38' },
@@ -392,7 +393,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 3600 },
     coords: { lat: 45.007, lon: 6.122 },
-    driveMin: { grenoble: 75, praz: 175 },
+    driveMin: { grenoble: 75, praz: 160 },
     // Alpe d'Huez (1 860 m, à 9 km) et la Nivôse des Écrins (2 970 m).
     weatherPosts: [
       { id: '38191002', dept: '38' },
@@ -418,7 +419,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 3330 },
     coords: { lat: 45.092, lon: 6.068 },
-    driveMin: { grenoble: 80, praz: 175 },
+    driveMin: { grenoble: 80, praz: 155 },
     // Alpe d'Huez (1 860 m) et la Nivôse des Écrins (2 970 m, à 25 km).
     weatherPosts: [
       { id: '38191002', dept: '38' },
@@ -444,7 +445,7 @@ export const STATIONS: Station[] = [
     practices: ['powder'],
     alt: { low: 1450, high: 3550 },
     coords: { lat: 45.045, lon: 6.306 },
-    driveMin: { grenoble: 90, praz: 195 },
+    driveMin: { grenoble: 90, praz: 165 },
     // Villar-d'Arène (1 665 m) et la Nivôse de la Meije (3 093 m).
     weatherPosts: [
       { id: '05181002', dept: '05' },
@@ -469,7 +470,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1150, high: 2070 },
     nordicAlt: 1650,
     coords: { lat: 45.758, lon: 6.537 },
-    driveMin: { grenoble: 105, praz: 35 },
+    driveMin: { grenoble: 105, praz: 25 },
     // Col des Saisies (1 614 m) et la Nivôse de la Grande Parei (2 260 m).
     weatherPosts: [
       { id: '73132003', dept: '73' },
@@ -523,7 +524,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1200, high: 2800 },
     coords: { lat: 44.933, lon: 6.585 },
-    driveMin: { grenoble: 120, praz: 215 },
+    driveMin: { grenoble: 120, praz: 165 },
     // Villar-Saint-Pancrace (1 310 m) et la Nivôse du Galibier (2 559 m).
     weatherPosts: [
       { id: '05183001', dept: '05' },
@@ -549,7 +550,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1450, high: 3230 },
     coords: { lat: 45.298, lon: 6.58 },
-    driveMin: { grenoble: 120, praz: 110 },
+    driveMin: { grenoble: 120, praz: 100 },
     // Val Thorens (2 277 m).
     weatherPosts: [{ id: '73257005', dept: '73' }],
     bera: { id: 10, name: 'Vanoise' },
@@ -571,7 +572,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1200, high: 3250 },
     coords: { lat: 45.572, lon: 6.79 },
-    driveMin: { grenoble: 120, praz: 85 },
+    driveMin: { grenoble: 120, praz: 110 },
     // La Plagne (2 120 m) et la Nivôse de la Grande Parei (2 260 m).
     weatherPosts: [
       { id: '73150004', dept: '73' },
@@ -598,7 +599,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1600, high: 1800 },
     nordicAlt: 1650,
     coords: { lat: 45.019, lon: 6.605 },
-    driveMin: { grenoble: 120, praz: 215 },
+    driveMin: { grenoble: 120, praz: 180 },
     // Cervières (1 614 m, à 19 km) et la Nivôse du Galibier (2 559 m).
     weatherPosts: [
       { id: '05027001', dept: '05' },
@@ -618,7 +619,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1000, high: 2100 },
     nordicAlt: 1100,
     coords: { lat: 45.972, lon: 6.455 },
-    driveMin: { grenoble: 120, praz: 50 },
+    driveMin: { grenoble: 120, praz: 55 },
     // Le Grand-Bornand (1 430 m) et Flaine (1 611 m).
     weatherPosts: [
       { id: '74136005', dept: '74' },
@@ -646,7 +647,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1860, high: 2700 },
     nordicAlt: 1860,
     coords: { lat: 44.931, lon: 6.724 },
-    driveMin: { grenoble: 150, praz: 195 },
+    driveMin: { grenoble: 150, praz: 145 },
     // Cervières (1 614 m) et Arvieux (1 825 m).
     weatherPosts: [
       { id: '05027001', dept: '05' },
@@ -672,7 +673,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1550, high: 3450 },
     coords: { lat: 45.468, lon: 6.906 },
-    driveMin: { grenoble: 150, praz: 120 },
+    driveMin: { grenoble: 150, praz: 110 },
     // Tignes (2 084 m) et la Nivôse du Chevril (2 559 m).
     weatherPosts: [
       { id: '73296005', dept: '73' },
@@ -699,7 +700,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1750, high: 1800 },
     nordicAlt: 1750,
     coords: { lat: 45.32, lon: 6.994 },
-    driveMin: { grenoble: 155, praz: 170 },
+    driveMin: { grenoble: 155, praz: 130 },
     // Bessans (1 731 m) et Val-d'Isère (1 850 m).
     weatherPosts: [
       { id: '73040005', dept: '73' },
@@ -723,7 +724,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 3000 },
     coords: { lat: 45.372, lon: 7.047 },
-    driveMin: { grenoble: 160, praz: 175 },
+    driveMin: { grenoble: 160, praz: 140 },
     // Bessans (1 731 m) et la Nivôse de Bonneval (2 741 m).
     weatherPosts: [
       { id: '73040005', dept: '73' },
@@ -750,7 +751,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1100, high: 2600 },
     nordicAlt: 1450,
     coords: { lat: 45.904, lon: 6.424 },
-    driveMin: { grenoble: 105, praz: 40 },
+    driveMin: { grenoble: 105, praz: 35 },
     driveEstimated: true,
     // Le Grand-Bornand (1 430 m, à 9 km) et Flaine (1 611 m).
     weatherPosts: [
@@ -777,7 +778,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 2350 },
     coords: { lat: 45.857, lon: 6.617 },
-    driveMin: { grenoble: 110, praz: 10 },
+    driveMin: { grenoble: 90, praz: 10 },
     driveEstimated: true,
     // Combloux (1 183 m) et le Mont d'Arbois (1 833 m).
     weatherPosts: [
@@ -805,7 +806,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1035, high: 3275 },
     coords: { lat: 45.924, lon: 6.87 },
-    driveMin: { grenoble: 125, praz: 40 },
+    driveMin: { grenoble: 125, praz: 45 },
     driveEstimated: true,
     // Chamonix (1 042 m) et la Nivôse des Aiguilles Rouges (2 365 m).
     weatherPosts: [
@@ -832,7 +833,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1164, high: 2487 },
     nordicAlt: 1200,
     coords: { lat: 45.822, lon: 6.727 },
-    driveMin: { grenoble: 125, praz: 30 },
+    driveMin: { grenoble: 110, praz: 30 },
     driveEstimated: true,
     // Combloux (1 183 m) et le Mont d'Arbois (1 833 m).
     weatherPosts: [
@@ -861,7 +862,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 2480 },
     coords: { lat: 46.006, lon: 6.69 },
-    driveMin: { grenoble: 135, praz: 60 },
+    driveMin: { grenoble: 145, praz: 70 },
     driveEstimated: true,
     // Flaine (1 611 m) et Les Carroz (1 151 m).
     weatherPosts: [
@@ -888,7 +889,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1000, high: 2275 },
     coords: { lat: 46.19, lon: 6.775 },
-    driveMin: { grenoble: 165, praz: 85 },
+    driveMin: { grenoble: 170, praz: 100 },
     driveEstimated: true,
     // Châtel (1 155 m) et Samoëns (785 m).
     weatherPosts: [
@@ -915,7 +916,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 2738 },
     coords: { lat: 45.415, lon: 6.634 },
-    driveMin: { grenoble: 110, praz: 90 },
+    driveMin: { grenoble: 100, praz: 80 },
     driveEstimated: true,
     // La Plagne (2 120 m, à 10 km) et Val Thorens (2 277 m).
     weatherPosts: [
@@ -942,7 +943,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1400, high: 2950 },
     coords: { lat: 45.397, lon: 6.566 },
-    driveMin: { grenoble: 105, praz: 85 },
+    driveMin: { grenoble: 95, praz: 75 },
     driveEstimated: true,
     // Saint-Martin-de-Belleville (1 443 m) et Val Thorens (2 277 m).
     weatherPosts: [
@@ -969,7 +970,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1175, high: 2800 },
     coords: { lat: 45.627, lon: 6.85 },
-    driveMin: { grenoble: 140, praz: 105 },
+    driveMin: { grenoble: 125, praz: 105 },
     driveEstimated: true,
     // Peisey-Nancroix (1 557 m) et la Nivôse de la Grande Parei (2 260 m).
     weatherPosts: [
@@ -994,7 +995,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1430, high: 2600 },
     coords: { lat: 45.165, lon: 6.43 },
-    driveMin: { grenoble: 120, praz: 135 },
+    driveMin: { grenoble: 100, praz: 105 },
     driveEstimated: true,
     // Albiez-Montrond (1 633 m) et la Nivôse des Rochilles (2 444 m).
     weatherPosts: [
@@ -1021,7 +1022,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 2620 },
     coords: { lat: 45.25, lon: 6.26 },
-    driveMin: { grenoble: 100, praz: 115 },
+    driveMin: { grenoble: 95, praz: 95 },
     driveEstimated: true,
     // Saint-Sorlin-d'Arves (1 694 m) et Saint-Jean-d'Arves (1 573 m).
     weatherPosts: [
@@ -1074,7 +1075,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1080, high: 2300 },
     coords: { lat: 45.687, lon: 6.568 },
-    driveMin: { grenoble: 105, praz: 50 },
+    driveMin: { grenoble: 90, praz: 60 },
     driveEstimated: true,
     // Beaufort (1 036 m) et le col des Saisies (1 614 m).
     weatherPosts: [
@@ -1102,7 +1103,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1650, high: 2750 },
     coords: { lat: 44.575, lon: 6.68 },
-    driveMin: { grenoble: 190, praz: 260 },
+    driveMin: { grenoble: 200, praz: 225 },
     driveEstimated: true,
     // Les Orres (1 457 m) et la Nivôse du Parpaillon (2 545 m).
     weatherPosts: [
@@ -1129,7 +1130,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1850, high: 2725 },
     coords: { lat: 44.695, lon: 6.325 },
-    driveMin: { grenoble: 135, praz: 250 },
+    driveMin: { grenoble: 145, praz: 220 },
     driveEstimated: true,
     // Saint-Jean-Saint-Nicolas (1 210 m) et la Nivôse d'Orcières (2 280 m).
     weatherPosts: [
@@ -1155,7 +1156,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1400, high: 2750 },
     coords: { lat: 44.82, lon: 6.485 },
-    driveMin: { grenoble: 150, praz: 240 },
+    driveMin: { grenoble: 170, praz: 195 },
     driveEstimated: true,
     // Puy-Saint-Vincent (1 388 m) et la Nivôse d'Orcières (2 280 m, à 16 km).
     weatherPosts: [
@@ -1181,7 +1182,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1500, high: 2500 },
     coords: { lat: 44.675, lon: 5.93 },
-    driveMin: { grenoble: 100, praz: 215 },
+    driveMin: { grenoble: 110, praz: 185 },
     driveEstimated: true,
     // Agnières-en-Dévoluy (1 244 m) et La Motte – Molines (1 250 m).
     weatherPosts: [
@@ -1207,7 +1208,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1300, high: 1550 },
     nordicAlt: 1350,
     coords: { lat: 45.643, lon: 5.985 },
-    driveMin: { grenoble: 60, praz: 75 },
+    driveMin: { grenoble: 70, praz: 95 },
     driveEstimated: true,
     // La Féclaz (1 328 m) et la Nivôse d'Allant (1 684 m).
     weatherPosts: [
@@ -1234,7 +1235,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1400, high: 1500 },
     nordicAlt: 1430,
     coords: { lat: 45.965, lon: 6.33 },
-    driveMin: { grenoble: 100, praz: 60 },
+    driveMin: { grenoble: 115, praz: 100 },
     driveEstimated: true,
     // Le Grand-Bornand (1 430 m, à 11 km) et Le Reposoir (975 m).
     weatherPosts: [
@@ -1259,7 +1260,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1000, high: 1300 },
     nordicAlt: 1150,
     coords: { lat: 46.039, lon: 5.701 },
-    driveMin: { grenoble: 115, praz: 110 },
+    driveMin: { grenoble: 135, praz: 125 },
     driveEstimated: true,
     // Sutrieu (878 m) et La Balme-sur-Cerdon (596 m) : postes bas, à défaut de mieux.
     weatherPosts: [
