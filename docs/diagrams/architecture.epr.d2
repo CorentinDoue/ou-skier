@@ -1,0 +1,34 @@
+# Architecture technique de ski-planner
+openmeteo: "<b>Open-Meteo</b><br><small>3 modèles météo<br>5 h, 11 h, 17 h, 21 h</small>"
+skipass: "<b>Skipass</b><br><small>bulletin d'enneigement<br>8 h, 11 h</small>"
+scheduler: "<b>EventBridge</b><br><small>réveil horaire</small>"
+collect: "<b>Lambda collect</b><br><small>lit les sources échues<br>calcule les notes</small>"
+priv: "<b>S3 privé</b><br><small>raw/ · latest/ · state/</small>" { shape: cylinder }
+pub: "<b>S3 public</b><br><small>data/forecast.json</small>" { shape: cylinder }
+site: "<b>S3 site</b><br><small>page statique</small>" { shape: cylinder }
+cdn: "<b>CloudFront</b><br><small>/data/* et site</small>"
+pwa: "<b>PWA mobile</b><br><small>classement fait<br>dans le navigateur</small>"
+user: Skieur { shape: person }
+
+scheduler -> collect: "toutes les heures"
+collect -> openmeteo: "lit"
+collect -> skipass: "lit"
+collect -> priv: "lectures, état"
+collect -> pub: "publie"
+cdn -> pub
+cdn -> site
+pwa -> cdn: "fichiers statiques"
+user -> pwa
+
+Sources: "Sources externes" {
+  openmeteo
+  skipass
+}
+AWS: "AWS (eu-west-3) — aucune API, aucun calcul déclenché par la page" {
+  scheduler
+  collect
+  priv
+  pub
+  site
+  cdn
+}

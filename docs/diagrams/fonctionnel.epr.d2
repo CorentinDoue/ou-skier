@@ -1,0 +1,48 @@
+# Du relevé à la recommandation : comment une note est calculée
+meteo: "<b>Météo horaire</b><br><small>3 modèles, par altitude<br>10 jours passés + 16 à venir</small>"
+bulletin: "<b>Bulletin station</b><br><small>hauteurs, ouverture,<br>risque d'avalanche</small>"
+moyenne: "<b>Moyenne des modèles</b><br><small>et mesure de leur désaccord</small>"
+neige: "<b>Surface de neige</b><br><small>heure par heure : chutes,<br>dégel, regel, vent</small>"
+ciel: "<b>Météo du jour</b><br><small>lumière, vent, froid<br>meilleur créneau</small>"
+hauteur: "<b>Hauteur de neige</b><br><small>mesure du bulletin<br>+ évolution prévue</small>"
+jour: "<b>Résumé du jour</b><br><small>par tranche d'altitude<br>bas, haut, fond</small>"
+nordique: "<b>Note nordique</b><br><small>neige damée froide,<br>peu sensible au ciel</small>"
+piste: "<b>Note piste</b><br><small>neige + visibilité,<br>domaine ouvert</small>"
+poudreuse: "<b>Note poudreuse</b><br><small>fraîche sèche, vent,<br>risque d'avalanche</small>"
+classement: "<b>Classement</b><br><small>selon le départ<br>et l'horizon</small>"
+reco: "<b>Chaque jour</b><br><small>la meilleure pratique<br>et où aller</small>"
+
+meteo -> moyenne
+moyenne -> neige
+moyenne -> ciel
+bulletin -> hauteur
+neige -> hauteur
+neige -> jour
+ciel -> jour
+hauteur -> jour
+jour -> nordique
+jour -> piste
+jour -> poudreuse
+nordique -> classement
+piste -> classement
+poudreuse -> classement
+classement -> reco
+
+Sources: "Sources, lues chacune à son rythme" {
+  meteo
+  bulletin
+}
+Moteur: "Moteur de calcul (Lambda, fonctions pures)" {
+  moyenne
+  neige
+  ciel
+  hauteur
+  jour
+  nordique
+  piste
+  poudreuse
+}
+Navigateur: "Dans le navigateur" {
+  classement
+  reco
+}

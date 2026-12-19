@@ -1,0 +1,50 @@
+{
+  "gridSize": 40,
+  "nodes": {
+    "bulletin": { "cx": 4, "cy": 14, "w": 6, "h": 3, "borderColor": "orange" },
+    "ciel": { "cx": 24, "cy": 9, "w": 6, "h": 3, "borderColor": "purple" },
+    "classement": { "cx": 55, "cy": 9, "w": 6, "h": 3, "borderColor": "green" },
+    "hauteur": { "cx": 24, "cy": 14, "w": 6, "h": 3, "borderColor": "purple" },
+    "jour": { "cx": 34, "cy": 9, "w": 6, "h": 3, "borderColor": "purple" },
+    "meteo": { "cx": 4, "cy": 4, "w": 6, "h": 3, "borderColor": "orange" },
+    "moyenne": { "cx": 14, "cy": 4, "w": 6, "h": 3, "borderColor": "purple" },
+    "neige": { "cx": 24, "cy": 4, "w": 6, "h": 3, "borderColor": "purple" },
+    "nordique": { "cx": 44, "cy": 4, "w": 6, "h": 3, "borderColor": "blue" },
+    "piste": { "cx": 44, "cy": 9, "w": 6, "h": 3, "borderColor": "blue" },
+    "poudreuse": { "cx": 44, "cy": 14, "w": 6, "h": 3, "borderColor": "blue" },
+    "reco": {
+      "cx": 65,
+      "cy": 9,
+      "w": 6,
+      "h": 3,
+      "borderColor": "green",
+      "fillColor": "green"
+    }
+  },
+  "edges": {
+    "bulletin->hauteur": { "sourceSide": "E", "targetSide": "W" },
+    "ciel->jour": { "sourceSide": "E", "targetSide": "W" },
+    "classement->reco": { "sourceSide": "E", "targetSide": "W" },
+    "hauteur->jour": { "sourceSide": "E", "targetSide": "S" },
+    "jour->nordique": { "sourceSide": "E", "targetSide": "W" },
+    "jour->piste": { "sourceSide": "E", "targetSide": "W" },
+    "jour->poudreuse": { "sourceSide": "E", "targetSide": "W" },
+    "meteo->moyenne": { "sourceSide": "E", "targetSide": "W" },
+    "moyenne->ciel": { "sourceSide": "S", "targetSide": "W" },
+    "moyenne->neige": { "sourceSide": "E", "targetSide": "W" },
+    "neige->hauteur": {
+      "sourceSide": "W",
+      "targetSide": "W",
+      "lineStyle": "dashed"
+    },
+    "neige->jour": { "sourceSide": "E", "targetSide": "N" },
+    "nordique->classement": { "sourceSide": "E", "targetSide": "N" },
+    "piste->classement": { "sourceSide": "E", "targetSide": "W" },
+    "poudreuse->classement": { "sourceSide": "E", "targetSide": "S" }
+  },
+  "areas": {
+    "Moteur": { "borderColor": "purple", "fillColor": "purple" },
+    "Navigateur": { "borderColor": "green", "fillColor": "green" },
+    "Sources": { "borderColor": "orange", "fillColor": "orange" }
+  }
+}
