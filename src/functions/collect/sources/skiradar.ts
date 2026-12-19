@@ -166,20 +166,10 @@ export const toFacts = (entry: SkiradarStation): StationFacts | undefined => {
   }
   const lifts = positive(entry.pistes?.remontees);
   if (lifts) facts.lifts = lifts;
-  const nordicKm = positive(entry.nordique?.km);
-  const trails = positive(entry.nordique?.itineraires);
-  const longest = (entry.nordique?.plusLongs ?? []).flatMap((trail) =>
-    trail.nom && positive(trail.km)
-      ? [{ name: trail.nom, km: trail.km as number }]
-      : [],
-  );
-  if (nordicKm || trails || longest.length > 0) {
-    facts.nordic = {
-      ...(nordicKm ? { km: Math.round(nordicKm) } : {}),
-      ...(trails ? { trails } : {}),
-      ...(longest.length > 0 ? { longest } : {}),
-    };
-  }
+  // Le fond de SkiRadar (`nordique`) n'est pas repris : ce sont les pistes
+  // tracées sur OpenStreetMap autour de la station, souvent incomplètes
+  // (Chamrousse : 1 km, l'Arselle manque) ou hors sujet (Chamonix : boucles
+  // italiennes). Le fond ouvert vient du bulletin de la station.
   const pass = entry.forfaits;
   const dayAdult = positive(pass?.jourAdulte);
   if (pass && dayAdult) {

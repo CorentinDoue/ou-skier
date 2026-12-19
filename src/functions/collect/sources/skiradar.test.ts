@@ -156,11 +156,7 @@ describe('bulletin SkiRadar', () => {
       slopesKm: 74,
       linked: { name: 'Espace Diamant', km: 192 },
       lifts: 30,
-      nordic: {
-        km: 104,
-        trails: 13,
-        longest: [{ name: 'Endurance', km: 16.9 }],
-      },
+
       pass: {
         dayAdult: 52,
         dayChild: 41.6,

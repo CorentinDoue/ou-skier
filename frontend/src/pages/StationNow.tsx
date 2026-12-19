@@ -2,6 +2,7 @@ import {
   AVALANCHE_LABEL,
   CLOUD_LAYER_LABEL,
   SLOPE_LEVELS,
+  STATIONS_BY_ID,
   parisParts,
   type BandId,
   type DetailSeries,
@@ -400,8 +401,20 @@ const prettyName = (name: string): string =>
     )
     .join(' ');
 
-const FactsCard = ({ facts }: { facts: StationFacts }) => {
-  const { nordic, pass, linked, skiableDays, skiSchool } = facts;
+const FactsCard = ({
+  facts,
+  stationName,
+}: {
+  facts: StationFacts;
+  stationName: string;
+}) => {
+  const { pass, skiableDays, skiSchool } = facts;
+  // Un « domaine relié » du nom de la station elle-même n'apprend rien.
+  const linked =
+    facts.linked &&
+    !stationName.toLowerCase().includes(facts.linked.name.toLowerCase())
+      ? facts.linked
+      : undefined;
   return (
     <Card title="La station">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -416,14 +429,7 @@ const FactsCard = ({ facts }: { facts: StationFacts }) => {
         {facts.lifts !== undefined && (
           <Tile tone="slate" value={facts.lifts} label="remontées" />
         )}
-        {nordic?.km !== undefined && (
-          <Tile
-            tone="teal"
-            value={formatKm(nordic.km)}
-            label="de pistes de fond"
-            sub={nordic.trails !== undefined && `${nordic.trails} itinéraires`}
-          />
-        )}
+
         {pass?.dayAdult !== undefined && (
           <Tile
             tone="amber"
@@ -453,26 +459,6 @@ const FactsCard = ({ facts }: { facts: StationFacts }) => {
           />
         )}
       </div>
-      {nordic?.longest && (
-        <div>
-          <p className="mb-1 text-xs font-medium text-slate-600">
-            Plus longues boucles de fond
-          </p>
-          <ul className="flex flex-wrap gap-1.5">
-            {nordic.longest.map((trail) => (
-              <li
-                key={trail.name}
-                className="rounded-full bg-teal-50 px-2.5 py-1 text-xs text-teal-900"
-              >
-                {trail.name}{' '}
-                <span className="font-semibold tabular-nums">
-                  {formatKm(trail.km)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {(facts.trailMapUrl || skiSchool?.url || pass?.url) && (
         <div className="flex flex-wrap gap-2">
           {facts.trailMapUrl && (
@@ -856,7 +842,15 @@ export const NowView = ({
           vient du bulletin Météo-France du massif.
         </p>
       )}
-      {detail?.facts && <FactsCard facts={detail.facts} />}
+      {detail?.facts && stationForecast && (
+        <FactsCard
+          facts={detail.facts}
+          stationName={
+            STATIONS_BY_ID[stationForecast.stationId]?.name ??
+            stationForecast.stationId
+          }
+        />
+      )}
     </div>
     <div className="space-y-3">
       {detail && <NowCard detail={detail} />}

@@ -262,11 +262,7 @@ export interface StationFacts {
   /** Domaine relié et ses km de pistes */
   linked?: { name: string; km: number };
   lifts?: number;
-  nordic?: {
-    km?: number;
-    trails?: number;
-    longest?: { name: string; km: number }[];
-  };
+
   pass?: {
     season?: string;
     name?: string;
