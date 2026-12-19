@@ -15,7 +15,14 @@
     "nuages": { "cx": 4, "cy": 9, "w": 7, "h": 3, "borderColor": "orange" },
     "piste": { "cx": 44, "cy": 9, "w": 6, "h": 3, "borderColor": "blue" },
     "poudreuse": { "cx": 44, "cy": 15, "w": 6, "h": 3, "borderColor": "blue" },
-    "reco": { "cx": 65, "cy": 9, "w": 6, "h": 3, "borderColor": "green", "fillColor": "green" },
+    "reco": {
+      "cx": 65,
+      "cy": 9,
+      "w": 6,
+      "h": 3,
+      "borderColor": "green",
+      "fillColor": "green"
+    },
     "releves": { "cx": 4, "cy": 15, "w": 7, "h": 3, "borderColor": "orange" },
     "routes": { "cx": 55, "cy": 3, "w": 7, "h": 4, "borderColor": "orange" }
   },
@@ -30,11 +37,19 @@
     "jour->poudreuse": { "sourceSide": "E", "targetSide": "W" },
     "massif->hauteur": { "sourceSide": "E", "targetSide": "W" },
     "massif->neige": { "sourceSide": "E", "targetSide": "W" },
-    "meteo->carte": { "sourceSide": "S", "targetSide": "W", "lineStyle": "dashed" },
+    "meteo->carte": {
+      "sourceSide": "S",
+      "targetSide": "W",
+      "lineStyle": "dashed"
+    },
     "meteo->moyenne": { "sourceSide": "E", "targetSide": "W" },
     "moyenne->ciel": { "sourceSide": "S", "targetSide": "W" },
     "moyenne->neige": { "sourceSide": "E", "targetSide": "W" },
-    "neige->hauteur": { "sourceSide": "W", "targetSide": "W", "lineStyle": "dashed" },
+    "neige->hauteur": {
+      "sourceSide": "W",
+      "targetSide": "W",
+      "lineStyle": "dashed"
+    },
     "neige->jour": { "sourceSide": "E", "targetSide": "N" },
     "nordique->classement": { "sourceSide": "E", "targetSide": "W" },
     "nuages->ciel": { "sourceSide": "E", "targetSide": "W" },

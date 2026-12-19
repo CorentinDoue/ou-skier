@@ -2,15 +2,42 @@
   "gridSize": 40,
   "nodes": {
     "cdn": { "cx": 35, "cy": 14, "w": 6, "h": 2, "borderColor": "blue" },
-    "collect": { "cx": 15, "cy": 9, "w": 6, "h": 3, "borderColor": "purple", "icon": "aws/compute/lambda" },
-    "meteofrance": { "cx": 4, "cy": 19, "w": 7, "h": 4, "borderColor": "orange" },
+    "collect": {
+      "cx": 15,
+      "cy": 9,
+      "w": 6,
+      "h": 3,
+      "borderColor": "purple",
+      "icon": "aws/compute/lambda"
+    },
+    "meteofrance": {
+      "cx": 4,
+      "cy": 19,
+      "w": 7,
+      "h": 4,
+      "borderColor": "orange"
+    },
     "openmeteo": { "cx": 4, "cy": 4, "w": 7, "h": 4, "borderColor": "orange" },
-    "origins": { "cx": 15, "cy": 26, "w": 7, "h": 3, "borderColor": "gray", "borderStyle": "dashed" },
+    "origins": {
+      "cx": 15,
+      "cy": 26,
+      "w": 7,
+      "h": 3,
+      "borderColor": "gray",
+      "borderStyle": "dashed"
+    },
     "priv": { "cx": 25, "cy": 5, "w": 7, "h": 3, "borderColor": "teal" },
     "pub": { "cx": 25, "cy": 11, "w": 7, "h": 4, "borderColor": "teal" },
     "pwa": { "cx": 46, "cy": 14, "w": 7, "h": 4, "borderColor": "green" },
     "routes": { "cx": 4, "cy": 26, "w": 7, "h": 3, "borderColor": "orange" },
-    "scheduler": { "cx": 15, "cy": 3, "w": 6, "h": 2, "borderColor": "purple", "icon": "aws/integration/eventbridge" },
+    "scheduler": {
+      "cx": 15,
+      "cy": 3,
+      "w": 6,
+      "h": 2,
+      "borderColor": "purple",
+      "icon": "aws/integration/eventbridge"
+    },
     "site": { "cx": 25, "cy": 18, "w": 7, "h": 3, "borderColor": "teal" },
     "skipass": { "cx": 4, "cy": 10, "w": 7, "h": 3, "borderColor": "orange" },
     "skiradar": { "cx": 4, "cy": 14, "w": 7, "h": 3, "borderColor": "orange" },
@@ -20,16 +47,51 @@
   "edges": {
     "cdn->pub": { "sourceSide": "W", "targetSide": "E", "color": "blue" },
     "cdn->site": { "sourceSide": "W", "targetSide": "E", "color": "blue" },
-    "collect->meteofrance": { "sourceSide": "W", "targetSide": "E", "color": "orange", "lineStyle": "dashed" },
-    "collect->openmeteo": { "sourceSide": "W", "targetSide": "E", "color": "orange", "lineStyle": "dashed" },
+    "collect->meteofrance": {
+      "sourceSide": "W",
+      "targetSide": "E",
+      "color": "orange",
+      "lineStyle": "dashed"
+    },
+    "collect->openmeteo": {
+      "sourceSide": "W",
+      "targetSide": "E",
+      "color": "orange",
+      "lineStyle": "dashed"
+    },
     "collect->priv": { "sourceSide": "E", "targetSide": "W" },
     "collect->pub": { "sourceSide": "E", "targetSide": "W" },
-    "collect->skipass": { "sourceSide": "W", "targetSide": "E", "color": "orange", "lineStyle": "dashed" },
-    "collect->skiradar": { "sourceSide": "W", "targetSide": "E", "color": "orange", "lineStyle": "dashed" },
-    "origins->routes": { "sourceSide": "W", "targetSide": "E", "color": "orange", "lineStyle": "dashed" },
-    "origins->site": { "sourceSide": "E", "targetSide": "S", "color": "gray", "lineStyle": "dashed" },
+    "collect->skipass": {
+      "sourceSide": "W",
+      "targetSide": "E",
+      "color": "orange",
+      "lineStyle": "dashed"
+    },
+    "collect->skiradar": {
+      "sourceSide": "W",
+      "targetSide": "E",
+      "color": "orange",
+      "lineStyle": "dashed"
+    },
+    "origins->routes": {
+      "sourceSide": "W",
+      "targetSide": "E",
+      "color": "orange",
+      "lineStyle": "dashed"
+    },
+    "origins->site": {
+      "sourceSide": "E",
+      "targetSide": "S",
+      "color": "gray",
+      "lineStyle": "dashed"
+    },
     "pwa->cdn": { "sourceSide": "W", "targetSide": "E", "color": "green" },
-    "pwa->tuiles": { "sourceSide": "S", "targetSide": "N", "color": "orange", "lineStyle": "dashed" },
+    "pwa->tuiles": {
+      "sourceSide": "S",
+      "targetSide": "N",
+      "color": "orange",
+      "lineStyle": "dashed"
+    },
     "scheduler->collect": { "sourceSide": "S", "targetSide": "N" },
     "user->pwa": { "sourceSide": "W", "targetSide": "E" }
   },
