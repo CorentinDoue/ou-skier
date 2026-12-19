@@ -716,7 +716,8 @@ const SIX_HOURS_MS = 6 * 3_600_000;
 
 /**
  * Iso 0 °C, limite pluie-neige et vent du bulletin, toutes les six heures,
- * en graphiques : la semaine écoulée puis la prévision, l'étage skiable de
+ * en graphiques : d'aujourd'hui à la fin de la prévision (le passé est dans
+ * l'onglet Évolution), l'étage skiable de
  * la station en fond.
  */
 const MassifWeatherCharts = ({
@@ -753,7 +754,7 @@ const MassifWeatherCharts = ({
       <p className="min-h-4 text-xs text-slate-500">
         {hovered
           ? `${shortDay(hovered.time.slice(0, 10))} ${hourOf(hovered.time)}`
-          : 'Toutes les six heures. Fond gris : passé. Trait pointillé : maintenant.'}
+          : 'Prévision toutes les six heures. Trait pointillé : maintenant.'}
       </p>
       <TimeChart
         {...shared}
@@ -835,6 +836,11 @@ const MassifCard = ({
   domain?: { low: number; high: number };
 }) => {
   const { risk } = bulletin;
+  // Comme l'ancien tableau : d'aujourd'hui 0 h à la fin de la prévision.
+  const today = parisParts(new Date()).date;
+  const upcoming = bulletin.weather.filter(
+    (step) => step.time.slice(0, 10) >= today,
+  );
   return (
     <Card title={`Avalanche · massif ${bulletin.massif}`}>
       <p className="-mt-2 text-xs text-slate-500">
@@ -892,8 +898,8 @@ const MassifCard = ({
           <FreshBars fresh={bulletin.fresh} altM={bulletin.freshAltM ?? 1800} />
         )}
       </div>
-      {bulletin.weather.length > 1 && (
-        <MassifWeatherCharts weather={bulletin.weather} domain={domain} />
+      {upcoming.length > 1 && (
+        <MassifWeatherCharts weather={upcoming} domain={domain} />
       )}
       {bulletin.summary && (
         <details className="text-xs text-slate-600">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { segmentsOf, stepColor } from './charts';
+import { niceStep, segmentsOf, stepColor } from './charts';
 
 describe('graphiques', () => {
   it('coupe une ligne là où il manque des valeurs', () => {
@@ -15,6 +15,13 @@ describe('graphiques', () => {
       ],
     ]);
     expect(segmentsOf([null, null])).toEqual([]);
+  });
+
+  it('choisit un pas de graduation rond, sans traits serrés', () => {
+    // 1 300 m d'écart : de 500 en 500 m, plus de 200 en 200 m.
+    expect(niceStep(1300)).toBe(500);
+    expect(niceStep(16)).toBe(5);
+    expect(niceStep(60)).toBe(20);
   });
 
   it('colore une valeur selon son palier', () => {

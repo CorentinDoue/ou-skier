@@ -113,11 +113,12 @@ const WIDTH = 360;
 const HEIGHT = 96;
 const PAD = { left: 30, right: 6, top: 8, bottom: 16 };
 
-const niceStep = (range: number): number => {
+/** Pas de graduation « rond » (1, 2, 5 × 10ⁿ), pour trois ou quatre traits. */
+export const niceStep = (range: number): number => {
   const rough = range / 3;
   const power = 10 ** Math.floor(Math.log10(rough));
   const ratio = rough / power;
-  return (ratio >= 5 ? 5 : ratio >= 2 ? 2 : 1) * power;
+  return (ratio >= 7 ? 10 : ratio >= 3.5 ? 5 : ratio >= 1.5 ? 2 : 1) * power;
 };
 
 /**
