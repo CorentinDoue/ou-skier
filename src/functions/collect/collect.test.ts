@@ -1,6 +1,8 @@
 import { STATIONS_BY_ID } from '@ski-planner/shared';
 import { describe, expect, it } from 'vitest';
 import { runCollect } from './run';
+import { MODELS } from './sources/openMeteo';
+import { parseSkipassSnowReport } from './sources/skipass';
 import { isDue, slotKey } from './schedule';
 import { KEYS, type Storage } from './storage';
 
@@ -43,42 +45,87 @@ const memoryStorage = (): Storage & { files: Map<string, string> } => {
   };
 };
 
-const fakeOpenMeteo = (calls: { count: number }): typeof fetch =>
+const SKIPASS_PAGE = `
+<p>La hauteur de neige en haut des pistes &agrave; Chamrousse est de 85 cm.
+60% &agrave; 70% du domaine skiable est ouvert. Faites attention, le risque
+d&#039;avalanches est marqu&eacute; &agrave; fort (niveau 3 &agrave; 4 sur 5)</p>
+<div class="snow-height-value"> 85<span class="unit"> cm</span> </div>
+<div class="altitude altitude-top">à 2250m</div>
+<div class="snow-height-value"> 35<span class="unit"> cm</span> </div>
+<div class="altitude">à 1420m</div>
+<h4>Neige</h4> <span>Dure</span> dernière chute le 19 décembre 2026 (5cm)
+<h3>Pistes</h3> <strong>Nordique</strong> <ul>
+<li class="snow-report-slopes"> Arselle <span class="ouv">ouverte</span></li>
+<li class="snow-report-slopes"> Lac Achard <span class="fer">fermée</span></li>
+</ul>`;
+
+const fakeFetch = (calls: { meteo: number; skipass: number }): typeof fetch =>
   (async (input: string | URL | Request) => {
-    calls.count += 1;
-    const points = new URL(String(input)).searchParams
-      .get('latitude')!
-      .split(',').length;
+    const url = new URL(String(input));
+    if (url.hostname.includes('skipass')) {
+      calls.skipass += 1;
+      return new Response(SKIPASS_PAGE);
+    }
+    calls.meteo += 1;
+    const points = url.searchParams.get('latitude')!.split(',').length;
     const time = Array.from({ length: 5 * 24 }, (_, index) => {
       const day = String(17 + Math.floor(index / 24)).padStart(2, '0');
       return `2026-12-${day}T${String(index % 24).padStart(2, '0')}:00`;
     });
-    const series = (value: number): number[] => time.map(() => value);
-    const location = {
-      elevation: 1800,
-      hourly: {
-        time,
-        temperature_2m: series(-4),
-        precipitation: series(0),
-        snow_depth: series(0.8),
-        freezing_level_height: series(1200),
-        cloud_cover: series(10),
-        wind_speed_10m: series(10),
-        wind_gusts_10m: series(20),
-        sunshine_duration: series(3600),
-      },
+    const values: Record<string, number> = {
+      temperature_2m: -4,
+      wet_bulb_temperature_2m: -5,
+      precipitation: 0,
+      freezing_level_height: 1200,
+      cloud_cover: 10,
+      cloud_cover_low: 0,
+      wind_speed_10m: 10,
+      wind_gusts_10m: 20,
+      sunshine_duration: 3600,
+      shortwave_radiation: 200,
     };
-    const body = points === 1 ? location : Array(points).fill(location);
+    const hourly: Record<string, unknown> = { time };
+    for (const model of MODELS) {
+      for (const [variable, value] of Object.entries(values)) {
+        hourly[`${variable}_${model}`] = time.map(() => value);
+      }
+    }
+    const body = points === 1 ? { hourly } : Array(points).fill({ hourly });
     return new Response(JSON.stringify(body));
   }) as typeof fetch;
+
+describe('parseSkipassSnowReport', () => {
+  it('lit hauteurs, ouverture, risque et pistes de fond', () => {
+    const report = parseSkipassSnowReport(
+      SKIPASS_PAGE,
+      paris('2026-12-19', 11),
+    );
+    expect(report).toMatchObject({
+      date: '2026-12-19',
+      depthTopCm: 85,
+      altTopM: 2250,
+      depthBottomCm: 35,
+      altBottomM: 1420,
+      openPct: 65,
+      avalancheRisk: { min: 3, max: 4 },
+      nordicSlopes: { open: 1, total: 2 },
+    });
+  });
+
+  it('laisse vides les champs absents de la page', () => {
+    const report = parseSkipassSnowReport('<p>rien</p>', new Date());
+    expect(report.depthTopCm).toBeUndefined();
+    expect(report.openPct).toBeUndefined();
+  });
+});
 
 describe('runCollect', () => {
   const stations = [STATIONS_BY_ID['chamrousse']!];
 
-  it('publie les prévisions puis ne refait rien avant le créneau suivant', async () => {
+  it('lit chaque source à son rythme et ne refait rien entre deux créneaux', async () => {
     const storage = memoryStorage();
-    const calls = { count: 0 };
-    const fetchImpl = fakeOpenMeteo(calls);
+    const calls = { meteo: 0, skipass: 0 };
+    const fetchImpl = fakeFetch(calls);
 
     const first = await runCollect({
       storage,
@@ -86,13 +133,14 @@ describe('runCollect', () => {
       fetchImpl,
       now: paris('2026-12-19', 11, 10),
     });
-    expect(first.refreshed).toEqual(['open-meteo']);
+    expect(first.refreshed).toEqual(['open-meteo', 'skipass']);
     expect(first.published).toBe(true);
     const forecast = JSON.parse(storage.files.get(KEYS.forecast)!);
     expect(forecast.today).toBe('2026-12-19');
-    expect(forecast.stations[0].days[0].practices.piste.score).toBeGreaterThan(
-      80,
-    );
+    expect(forecast.stations[0].observation.depthTopCm).toBe(85);
+    const today = forecast.stations[0].days[0];
+    expect(today.bands.high.depthCm).toBeGreaterThan(60);
+    expect(today.practices.piste.score).toBeGreaterThan(75);
 
     const second = await runCollect({
       storage,
@@ -100,10 +148,10 @@ describe('runCollect', () => {
       fetchImpl,
       now: paris('2026-12-19', 12, 10),
     });
-    expect(second.skipped).toEqual(['open-meteo']);
+    expect(second.skipped).toEqual(['open-meteo', 'skipass']);
     expect(second.published).toBe(false);
-    expect(calls.count).toBe(1);
 
+    // 17 h : la météo est relue, pas le bulletin, publié une fois par jour.
     const third = await runCollect({
       storage,
       stations,
@@ -111,13 +159,13 @@ describe('runCollect', () => {
       now: paris('2026-12-19', 17, 10),
     });
     expect(third.refreshed).toEqual(['open-meteo']);
-    expect(calls.count).toBe(2);
+    expect(third.skipped).toEqual(['skipass']);
+    expect(calls).toEqual({ meteo: 2, skipass: 1 });
   });
 
   it('relit tout de suite quand une station est ajoutée', async () => {
     const storage = memoryStorage();
-    const calls = { count: 0 };
-    const fetchImpl = fakeOpenMeteo(calls);
+    const fetchImpl = fakeFetch({ meteo: 0, skipass: 0 });
     const now = paris('2026-12-19', 11, 10);
     await runCollect({ storage, stations, fetchImpl, now });
     const more = [...stations, STATIONS_BY_ID['bessans']!];
@@ -127,13 +175,32 @@ describe('runCollect', () => {
       fetchImpl,
       now,
     });
-    expect(result.refreshed).toEqual(['open-meteo']);
+    expect(result.refreshed).toContain('open-meteo');
     expect(JSON.parse(storage.files.get(KEYS.forecast)!).stations).toHaveLength(
       2,
     );
   });
 
-  it('garde les dernières prévisions quand la source échoue', async () => {
+  it('publie quand même si seul le bulletin échoue', async () => {
+    const storage = memoryStorage();
+    const meteo = fakeFetch({ meteo: 0, skipass: 0 });
+    const fetchImpl = (async (input: string | URL | Request) =>
+      String(input).includes('skipass')
+        ? new Response('boom', { status: 503 })
+        : meteo(input)) as typeof fetch;
+    const result = await runCollect({
+      storage,
+      stations,
+      fetchImpl,
+      now: paris('2026-12-19', 11, 10),
+    });
+    expect(result.failed.skipass).toContain('503');
+    expect(result.published).toBe(true);
+    const forecast = JSON.parse(storage.files.get(KEYS.forecast)!);
+    expect(forecast.stations[0].days[0].bands.high.depthCm).toBeNull();
+  });
+
+  it('ne publie rien quand la météo échoue', async () => {
     const storage = memoryStorage();
     const failing = (async () =>
       new Response('boom', { status: 500 })) as typeof fetch;

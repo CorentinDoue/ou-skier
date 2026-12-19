@@ -4,9 +4,10 @@ import {
   parisParts,
   type Station,
   type StationBandWeather,
+  type StationObservation,
 } from '@ski-planner/shared';
 import { isDue } from './schedule';
-import { SOURCES } from './sources/registry';
+import { SOURCES, type Source } from './sources/registry';
 import { KEYS, type Storage } from './storage';
 
 interface SourceState {
@@ -58,49 +59,62 @@ export const runCollect = async (args: {
     published: false,
   };
 
-  const source = SOURCES.openMeteo;
-  const sourceState = (state[source.id] ??= {});
-  const latestRaw = await storage.get(KEYS.latest(source.id));
-  let latest = latestRaw
-    ? (JSON.parse(latestRaw) as Stored<StationBandWeather[]>)
-    : undefined;
-  // Une station ajoutée au catalogue doit être lue sans attendre le prochain créneau.
-  const catalogChanged = !latest || !sameStations(latest.stationIds, stations);
+  /** Lit une source si elle est à échéance, sinon renvoie sa dernière lecture. */
+  const refresh = async <T>(
+    source: Source<T>,
+  ): Promise<Stored<T> | undefined> => {
+    const sourceState = (state[source.id] ??= {});
+    const latestRaw = await storage.get(KEYS.latest(source.id));
+    const latest = latestRaw ? (JSON.parse(latestRaw) as Stored<T>) : undefined;
+    // Une station ajoutée au catalogue doit être lue sans attendre le prochain créneau.
+    const catalogChanged =
+      !latest || !sameStations(latest.stationIds, stations);
+    const due =
+      force ||
+      catalogChanged ||
+      isDue(source.refreshAtHours, now, sourceState.lastSuccessAt);
+    if (!due) {
+      result.skipped.push(source.id);
+      return latest;
+    }
 
-  if (
-    force ||
-    catalogChanged ||
-    isDue(source.refreshAtHours, now, sourceState.lastSuccessAt)
-  ) {
     sourceState.lastAttemptAt = now.toISOString();
     try {
-      const data = await source.fetch(stations, fetchImpl);
-      latest = {
+      const fresh: Stored<T> = {
         fetchedAt: now.toISOString(),
         stationIds: stations.map((station) => station.id),
-        data,
+        data: await source.fetch(stations, fetchImpl, now),
       };
-      const body = JSON.stringify(latest);
+      const body = JSON.stringify(fresh);
       const { date, hour } = parisParts(now);
       await storage.put(KEYS.raw(source.id, date, hour), body);
       await storage.put(KEYS.latest(source.id), body);
       sourceState.lastSuccessAt = now.toISOString();
       delete sourceState.lastError;
       result.refreshed.push(source.id);
+      return fresh;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       sourceState.lastError = message;
       result.failed[source.id] = message;
+      // On garde la dernière lecture réussie plutôt que de ne rien publier.
+      return latest;
     }
-  } else {
-    result.skipped.push(source.id);
-  }
+  };
 
-  if (latest && result.refreshed.length > 0) {
+  const weather = await refresh<StationBandWeather[]>(SOURCES.openMeteo);
+  const observations = await refresh<Record<string, StationObservation>>(
+    SOURCES.skipass,
+  );
+
+  // La météo est indispensable ; le bulletin d'enneigement l'affine.
+  if (weather && result.refreshed.length > 0) {
     const forecast = buildForecast({
       stations,
-      weather: latest.data,
-      weatherFetchedAt: latest.fetchedAt,
+      weather: weather.data,
+      weatherFetchedAt: weather.fetchedAt,
+      observations: observations?.data,
+      observationsFetchedAt: observations?.fetchedAt,
       now,
     });
     await storage.put(KEYS.forecast, JSON.stringify(forecast), {

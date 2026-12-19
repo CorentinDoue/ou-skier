@@ -16,18 +16,10 @@ export const ORIGIN_LABEL: Record<Origin, string> = {
 export type BandId = 'low' | 'high' | 'nordic';
 
 export type Surface =
-  | 'powder'
-  | 'windPacked'
-  | 'freshPacked'
-  | 'packed'
-  | 'spring'
-  | 'hard'
-  | 'wet'
-  | 'rain';
+  'powder' | 'freshPacked' | 'packed' | 'spring' | 'hard' | 'wet' | 'rain';
 
 export const SURFACE_LABEL: Record<Surface, string> = {
   powder: 'Poudreuse',
-  windPacked: 'Fraîche ventée',
   freshPacked: 'Fine couche fraîche',
   packed: 'Froide tassée',
   spring: 'Transformée (regel puis dégel)',
@@ -44,27 +36,45 @@ export const CONFIDENCE_LABEL: Record<Confidence, string> = {
   trend: 'Tendance',
 };
 
-/** Une heure de météo à une altitude donnée (heure locale Europe/Paris). */
+/**
+ * Une heure de météo à une altitude donnée (heure locale Europe/Paris),
+ * moyenne de plusieurs modèles météo.
+ */
 export interface HourlyInput {
   /** `YYYY-MM-DDTHH:00`, heure de Paris */
   time: string;
   tempC: number;
+  /** Température humide : tient compte de l'air sec, qui refroidit la neige */
+  wetBulbC: number;
   precipMm: number;
   windKmh: number;
   gustKmh: number;
   cloudPct: number;
+  cloudLowPct: number;
   sunshineS: number;
-  snowDepthM: number | null;
+  /** Rayonnement solaire reçu (W/m²) */
+  swRadWm2: number;
   freezingLevelM: number | null;
+  /** Valeur de chaque modèle, pour mesurer leur désaccord */
+  members?: {
+    sunshineS: (number | null)[];
+    precipMm: (number | null)[];
+  };
 }
+
+/** Fenêtre horaire `[début, fin[` en heures locales. */
+export type HourWindow = [fromHour: number, toHour: number];
 
 /** Résumé d'une journée sur une tranche d'altitude. */
 export interface BandDay {
   altM: number;
   surface: Surface;
-  /** Neige fraîche sèche encore skiable en poudreuse (cm) */
+  /** Neige fraîche restée sèche et froide, skiable en poudreuse (cm) */
   powderCm: number;
-  windAffected: boolean;
+  /** Neige fraîche travaillée par le vent, de 0 (intacte) à 1 */
+  drift: number;
+  /** Humidité de la surface en début d'après-midi, de 0 (sèche) à 1 */
+  wetness: number;
   /** Cumul de neige de 8 h la veille à 8 h le jour même (cm) */
   snow24hCm: number;
   snow72hCm: number;
@@ -79,9 +89,32 @@ export interface BandDay {
   windMeanKmh: number;
   /** Part d'ensoleillement entre 9 h et 16 h, de 0 à 1 */
   sunFrac: number;
-  /** Hauteur de neige du modèle météo (maille large, peu fiable) */
-  modelSnowDepthCm: number | null;
+  /** Hauteur de neige estimée : mesure du bulletin + évolution prévue (cm) */
+  depthCm: number | null;
   freezingLevelM: number | null;
+  /** Note météo de 0 à 100, selon que l'on skie en alpin ou en nordique */
+  weather: { alpine: number; nordic: number };
+  /** Meilleur créneau de la journée */
+  bestWindow: { alpine: HourWindow; nordic: HourWindow };
+  /** Les modèles météo divergent nettement sur cette journée */
+  modelsDisagree: boolean;
+}
+
+/** Relevé du jour publié pour une station (bulletin d'enneigement). */
+export interface StationObservation {
+  source: string;
+  fetchedAt: string;
+  /** Date du relevé (YYYY-MM-DD, heure de Paris) */
+  date: string;
+  depthTopCm?: number;
+  depthBottomCm?: number;
+  altTopM?: number;
+  altBottomM?: number;
+  /** Part du domaine alpin ouverte, de 0 à 100 */
+  openPct?: number;
+  avalancheRisk?: { min: number; max: number };
+  snowLabel?: string;
+  nordicSlopes?: { open: number; total: number };
 }
 
 export interface PracticeScore {
@@ -106,6 +139,7 @@ export interface DayForecast {
 
 export interface StationForecast {
   stationId: string;
+  observation?: StationObservation;
   days: DayForecast[];
 }
 

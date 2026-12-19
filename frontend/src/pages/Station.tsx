@@ -8,6 +8,7 @@ import {
   type BandId,
   type DayForecast,
   type Origin,
+  type StationObservation,
 } from '@ski-planner/shared';
 import { useParams } from '@tanstack/react-router';
 import { ConfidenceTag, Loading, Page, ScoreBadge } from '../components/ui';
@@ -28,17 +29,54 @@ const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
       {BAND_LABEL[id]} · {band.altM} m · {SURFACE_LABEL[band.surface]}
     </p>
     <p className="mt-0.5">
-      Fraîche {Math.round(band.powderCm)} cm · 24 h +
+      {band.depthCm !== null && `Hauteur ~${band.depthCm} cm · `}
+      fraîche {Math.round(band.powderCm)} cm · 24 h +
       {Math.round(band.snow24hCm)} cm · 72 h +{Math.round(band.snow72hCm)} cm
       {band.rainDayMm >= 0.5 && ` · pluie ${band.rainDayMm} mm`}
+      {band.drift >= 0.3 && ' · ventée'}
     </p>
     <p>
       Nuit {formatTemp(band.tMinNightC)} · jour {formatTemp(band.tMaxDayC)} ·
       rafales {band.gustMaxKmh} km/h · soleil {Math.round(band.sunFrac * 100)} %
       {band.freezingLevelM !== null && ` · iso 0° ${band.freezingLevelM} m`}
     </p>
+    <p>
+      Météo {id === 'nordic' ? band.weather.nordic : band.weather.alpine}/100 ·
+      meilleur créneau{' '}
+      {(id === 'nordic' ? band.bestWindow.nordic : band.bestWindow.alpine).join(
+        ' h–',
+      )}{' '}
+      h
+    </p>
   </div>
 );
+
+const ObservationCard = ({
+  observation,
+}: {
+  observation: StationObservation;
+}) => {
+  const { avalancheRisk: risk, nordicSlopes: nordic } = observation;
+  const lines = [
+    observation.depthTopCm !== undefined &&
+      `${observation.depthTopCm} cm à ${observation.altTopM} m`,
+    observation.depthBottomCm !== undefined &&
+      `${observation.depthBottomCm} cm à ${observation.altBottomM} m`,
+    observation.snowLabel && `neige ${observation.snowLabel.toLowerCase()}`,
+    observation.openPct !== undefined &&
+      `domaine ouvert à ${observation.openPct} %`,
+    nordic && `fond : ${nordic.open}/${nordic.total} pistes ouvertes`,
+    risk &&
+      `avalanche ${risk.min === risk.max ? risk.max : `${risk.min}-${risk.max}`}/5`,
+  ].filter(Boolean);
+  return (
+    <section className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
+      <p className="font-medium">Bulletin du {formatDay(observation.date)}</p>
+      <p className="mt-1 text-slate-600">{lines.join(' · ')}</p>
+      <p className="mt-2 text-xs text-slate-500">Source : Skipass</p>
+    </section>
+  );
+};
 
 const DayBlock = ({ day }: { day: DayForecast }) => (
   <details className="group rounded-2xl bg-white ring-1 ring-slate-200">
@@ -98,7 +136,10 @@ export const StationPage = () => {
 
   if (!forecast) return <Loading isPending={isPending} title={title} />;
 
-  const days = forecast.stations.find((item) => item.stationId === id)?.days;
+  const stationForecast = forecast.stations.find(
+    (item) => item.stationId === id,
+  );
+  const days = stationForecast?.days;
   return (
     <Page title={title} back forecast={forecast}>
       {station && (
@@ -114,6 +155,9 @@ export const StationPage = () => {
             ).join(' · ')}
           </p>
         </section>
+      )}
+      {stationForecast?.observation && (
+        <ObservationCard observation={stationForecast.observation} />
       )}
       {!days || days.length === 0 ? (
         <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">

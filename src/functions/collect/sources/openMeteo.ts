@@ -9,24 +9,35 @@ import {
 const ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 const HOURLY_VARIABLES = [
   'temperature_2m',
+  'wet_bulb_temperature_2m',
   'precipitation',
-  'snow_depth',
   'freezing_level_height',
   'cloud_cover',
+  'cloud_cover_low',
   'wind_speed_10m',
   'wind_gusts_10m',
   'sunshine_duration',
+  'shortwave_radiation',
+] as const;
+/**
+ * Modèles moyennés heure par heure. Aucun n'est fiable seul en montagne :
+ * Météo-France (AROME/ARPEGE) est le plus fin mais s'arrête à 4 jours, ICON
+ * à 7 jours, le modèle européen va jusqu'à 15 jours.
+ */
+export const MODELS = [
+  'meteofrance_seamless',
+  'icon_seamless',
+  'ecmwf_ifs025',
 ] as const;
 /** Jours passés récupérés pour initialiser l'état de la neige. */
 const PAST_DAYS = 10;
 const FORECAST_DAYS = 16;
-const MAX_POINTS_PER_REQUEST = 40;
+const MAX_POINTS_PER_REQUEST = 20;
 
 type Variable = (typeof HOURLY_VARIABLES)[number];
 
 interface OpenMeteoLocation {
-  elevation: number;
-  hourly: { time: string[] } & Record<Variable, (number | null)[]>;
+  hourly: { time: string[] } & Record<string, (number | null)[]>;
 }
 
 interface Point {
@@ -55,6 +66,7 @@ export const buildUrl = (points: Point[]): string => {
     // L'altitude demandée sert à corriger la température de la maille du modèle.
     elevation: points.map((point) => point.altM).join(','),
     hourly: HOURLY_VARIABLES.join(','),
+    models: MODELS.join(','),
     past_days: String(PAST_DAYS),
     forecast_days: String(FORECAST_DAYS),
     timezone: 'Europe/Paris',
@@ -63,24 +75,47 @@ export const buildUrl = (points: Point[]): string => {
   return `${ENDPOINT}?${params.toString()}`;
 };
 
+const round = (value: number, digits: number): number => {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+};
+
 export const toHourlyInputs = (location: OpenMeteoLocation): HourlyInput[] => {
   const { hourly } = location;
+  /** Valeur de chaque modèle pour une variable à une heure donnée. */
+  const members = (variable: Variable, index: number): (number | null)[] =>
+    MODELS.map((model) => hourly[`${variable}_${model}`]?.[index] ?? null);
+  const mean = (variable: Variable, index: number): number | null => {
+    const values = members(variable, index).filter(
+      (value): value is number => value !== null,
+    );
+    if (values.length === 0) return null;
+    return values.reduce((total, value) => total + value, 0) / values.length;
+  };
+
   return hourly.time.flatMap((time, index): HourlyInput[] => {
-    const tempC = hourly.temperature_2m[index];
-    // Au-delà de l'horizon d'un modèle, les valeurs sont nulles : on s'arrête là.
-    if (tempC === null || tempC === undefined) return [];
-    const windKmh = hourly.wind_speed_10m[index] ?? 0;
+    const tempC = mean('temperature_2m', index);
+    // Au-delà de l'horizon de tous les modèles, on s'arrête là.
+    if (tempC === null) return [];
+    const windKmh = mean('wind_speed_10m', index) ?? 0;
+    const freezing = mean('freezing_level_height', index);
     return [
       {
         time,
-        tempC,
-        precipMm: hourly.precipitation[index] ?? 0,
-        windKmh,
-        gustKmh: hourly.wind_gusts_10m[index] ?? windKmh * 1.6,
-        cloudPct: hourly.cloud_cover[index] ?? 0,
-        sunshineS: hourly.sunshine_duration[index] ?? 0,
-        snowDepthM: hourly.snow_depth[index] ?? null,
-        freezingLevelM: hourly.freezing_level_height[index] ?? null,
+        tempC: round(tempC, 1),
+        wetBulbC: round(mean('wet_bulb_temperature_2m', index) ?? tempC, 1),
+        precipMm: round(mean('precipitation', index) ?? 0, 2),
+        windKmh: round(windKmh, 0),
+        gustKmh: round(mean('wind_gusts_10m', index) ?? windKmh * 1.6, 0),
+        cloudPct: round(mean('cloud_cover', index) ?? 0, 0),
+        cloudLowPct: round(mean('cloud_cover_low', index) ?? 0, 0),
+        sunshineS: round(mean('sunshine_duration', index) ?? 0, 0),
+        swRadWm2: round(mean('shortwave_radiation', index) ?? 0, 0),
+        freezingLevelM: freezing === null ? null : round(freezing, 0),
+        members: {
+          sunshineS: members('sunshine_duration', index),
+          precipMm: members('precipitation', index),
+        },
       },
     ];
   });

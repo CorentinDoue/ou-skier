@@ -19,6 +19,8 @@ export interface Station {
    * Depuis Praz : estimations grossières, à affiner.
    */
   driveMin: Record<Origin, number>;
+  /** Identifiant de la station sur skipass.com (bulletin d'enneigement) */
+  skipassSlug?: string;
   /** Date d'ouverture du domaine alpin si connue (YYYY-MM-DD) */
   opensOn?: string;
   note: string;
@@ -70,6 +72,7 @@ export const STATIONS: Station[] = [
     nordicAlt: 1600,
     coords: { lat: 45.125, lon: 5.875 },
     driveMin: { grenoble: 45, praz: 140 },
+    skipassSlug: 'chamrousse',
     opensOn: '2026-12-05',
     note: 'La plus proche des grandes stations. Fond sur le plateau de l’Arselle (~1 600 m), souvent le plus fiable des sites proches.',
     enabled: true,

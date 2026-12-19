@@ -110,6 +110,7 @@ export const Page = ({
 }) => {
   const { origin } = usePrefs();
   const weather = forecast?.sources['open-meteo'];
+  const bulletin = forecast?.sources.skipass;
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
       <header className="sticky top-0 z-10 bg-night px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
@@ -136,14 +137,17 @@ export const Page = ({
       {forecast && (
         <footer className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-xs text-slate-500">
           {weather && (
-            <p>Météo Open-Meteo lue {formatAgo(weather.fetchedAt)}.</p>
+            <p>
+              Météo Open-Meteo (moyenne de trois modèles) lue{' '}
+              {formatAgo(weather.fetchedAt)}.
+              {bulletin &&
+                ` Bulletins Skipass lus ${formatAgo(bulletin.fetchedAt)}.`}
+            </p>
           )}
           <p>
             {forecast.stations.length} station
             {forecast.stations.length > 1 ? 's' : ''} intégrée
             {forecast.stations.length > 1 ? 's' : ''} sur {STATIONS.length}.
-            Bulletins des stations et risque d’avalanche pas encore pris en
-            compte.
           </p>
         </footer>
       )}

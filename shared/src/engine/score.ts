@@ -5,25 +5,10 @@ import {
   type BandId,
   type Practice,
   type PracticeScore,
+  type StationObservation,
   type Surface,
 } from '../types';
-
-type Curve = [x: number, y: number][];
-
-/** Interpolation linéaire par morceaux, bornée aux extrémités. */
-export const curve = (x: number, points: Curve): number => {
-  const first = points[0];
-  const last = points[points.length - 1];
-  if (!first || !last) return 0;
-  if (x <= first[0]) return first[1];
-  if (x >= last[0]) return last[1];
-  for (let i = 1; i < points.length; i += 1) {
-    const [x0, y0] = points[i - 1] as [number, number];
-    const [x1, y1] = points[i] as [number, number];
-    if (x <= x1) return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
-  }
-  return last[1];
-};
+import { curve, type Curve } from './curve';
 
 /**
  * Barèmes par pratique. Tout ce qui distingue nordique, piste et poudreuse
@@ -34,124 +19,93 @@ export const SCORING = {
   surface: {
     nordic: {
       packed: 100,
-      freshPacked: 95,
-      powder: 75,
-      windPacked: 75,
+      freshPacked: 100,
+      powder: 85,
       spring: 60,
-      hard: 40,
-      wet: 35,
-      rain: 10,
+      hard: 55,
+      // Sans regel, les traces s'effondrent : le fond souffre plus que l'alpin.
+      wet: 25,
+      rain: 5,
     },
     piste: {
       freshPacked: 100,
-      packed: 90,
-      powder: 90,
-      windPacked: 80,
-      spring: 70,
-      hard: 45,
-      wet: 40,
-      rain: 10,
+      packed: 92,
+      // Sur piste, une grosse couche fraîche se bosselle vite : très bon,
+      // mais c'est en poudreuse qu'elle donne le meilleur.
+      powder: 88,
+      spring: 72,
+      hard: 60,
+      wet: 45,
+      rain: 5,
     },
   } satisfies Record<'nordic' | 'piste', Record<Surface, number>>,
   /** Poudreuse : note selon l'épaisseur de neige fraîche sèche (cm). */
   powderDepth: [
     [3, 0],
-    [10, 40],
-    [20, 80],
-    [30, 100],
+    [10, 45],
+    [18, 80],
+    [25, 100],
   ] as Curve,
-  powderWindFactor: 0.6,
-  /** Poids neige / météo dans la note. */
-  snowWeight: { nordic: 0.6, piste: 0.55, powder: 0.7 },
+  /** Part de la neige fraîche perdue pour la poudreuse quand le vent l'a travaillée. */
+  powderDriftLoss: 0.6,
+  /** Nordique : la neige qui tombe en journée recouvre le damage (cm → facteur). */
+  nordicDaySnow: [
+    [3, 1],
+    [15, 0.6],
+  ] as Curve,
+  /**
+   * Poids de la neige dans la note (le reste : la météo). La note est un
+   * produit pondéré : une neige ou une météo très mauvaise suffit à la plomber.
+   */
+  snowWeight: { nordic: 0.6, piste: 0.5, powder: 0.65 },
   /** Poids des tranches basse et haute pour l'alpin. */
   bandWeight: {
     piste: { low: 0.35, high: 0.65 },
     powder: { low: 0.3, high: 0.7 },
   },
-  /** Poids visibilité / vent / température dans la note météo. */
-  weatherWeight: {
-    nordic: { visibility: 0.35, wind: 0.25, temp: 0.4 },
-    piste: { visibility: 0.5, wind: 0.3, temp: 0.2 },
-    powder: { visibility: 0.55, wind: 0.3, temp: 0.15 },
-  },
-  wind: {
-    alpine: [
-      [30, 1],
-      [100, 0],
-    ] as Curve,
-    nordic: [
-      [40, 1],
-      [110, 0.2],
-    ] as Curve,
-  },
-  temp: {
-    alpine: [
-      [-18, 0.3],
-      [-12, 1],
-      [3, 1],
-      [8, 0.5],
-    ] as Curve,
-    nordic: [
-      [-18, 0.3],
-      [-10, 1],
-      [0, 1],
-      [5, 0.4],
-    ] as Curve,
-  },
-  /**
-   * Enneigement de base d'après la hauteur de neige du modèle (cm → facteur).
-   * Provisoire : sera remplacé par les hauteurs des bulletins de station.
-   */
+  /** Enneigement de base : hauteur de neige estimée (cm) → facteur. */
   base: {
     nordic: [
-      [5, 0.3],
-      [20, 1],
+      [5, 0.1],
+      [15, 0.6],
+      [30, 1],
     ] as Curve,
     piste: [
-      [10, 0.6],
-      [40, 1],
-    ] as Curve,
-    powder: [
-      [15, 0.4],
+      [10, 0.4],
+      [30, 0.85],
       [50, 1],
     ] as Curve,
+    powder: [
+      [30, 0.2],
+      [60, 0.75],
+      [90, 1],
+    ] as Curve,
   },
-  rainCap: 25,
+  /** Part de la note de piste qui dépend de l'ouverture du domaine. */
+  openDomainWeight: 0.25,
+  /** Les relevés du bulletin ne valent que pour aujourd'hui et demain. */
+  observationMaxLeadDays: 1,
+  /** Risque d'avalanche (sur 5) : alerte, puis forte baisse de la note. */
+  avalancheWarnLevel: 3,
+  avalancheHighLevel: 4,
+  avalancheHighFactor: 0.6,
   /** Rafales (km/h) : alerte, puis fermeture probable des remontées. */
   liftWarnGustKmh: 70,
   liftClosedGustKmh: 90,
   liftClosedCap: 20,
-};
-
-const visibility = (band: BandDay): number =>
-  Math.max(
-    0,
-    Math.min(1, 0.35 + 0.65 * band.sunFrac) -
-      0.25 * Math.min(1, band.precipDayMm / 5),
-  );
-
-const weatherScore = (practice: Practice, band: BandDay): number => {
-  const kind = practice === 'nordic' ? 'nordic' : 'alpine';
-  const weights = SCORING.weatherWeight[practice];
-  return (
-    100 *
-    (weights.visibility * visibility(band) +
-      weights.wind * curve(band.gustMaxKmh, SCORING.wind[kind]) +
-      weights.temp * curve(band.tMeanDayC, SCORING.temp[kind]))
-  );
+  nordicClosedCap: 10,
 };
 
 const snowScore = (practice: Practice, band: BandDay): number => {
-  if (practice !== 'powder') return SCORING.surface[practice][band.surface];
-  if (band.surface === 'rain' || band.surface === 'wet') return 0;
-  const depthScore = curve(band.powderCm, SCORING.powderDepth);
-  return band.windAffected ? depthScore * SCORING.powderWindFactor : depthScore;
-};
-
-const skyReason = (band: BandDay): string => {
-  if (band.sunFrac >= 0.7) return 'Grand soleil';
-  if (band.sunFrac >= 0.35) return 'Éclaircies';
-  return 'Couvert';
+  if (practice === 'powder') {
+    if (band.surface === 'rain' || band.surface === 'wet') return 0;
+    const skiable = band.powderCm * (1 - SCORING.powderDriftLoss * band.drift);
+    return curve(skiable, SCORING.powderDepth);
+  }
+  const surface = SCORING.surface[practice][band.surface];
+  return practice === 'nordic'
+    ? surface * curve(band.snowDayCm, SCORING.nordicDaySnow)
+    : surface;
 };
 
 const formatTemp = (tempC: number): string => {
@@ -159,18 +113,26 @@ const formatTemp = (tempC: number): string => {
   return `${rounded > 0 ? '+' : ''}${rounded} °C`.replace('-', '−');
 };
 
-const buildReasons = (band: BandDay): string[] => {
+const skyReason = (band: BandDay, kind: 'alpine' | 'nordic'): string => {
+  if (band.sunFrac >= 0.7) return 'Grand soleil';
+  const [from, to] = band.bestWindow[kind];
+  if (band.sunFrac >= 0.2) return `Éclaircies, plutôt ${from} h–${to} h`;
+  return band.snowDayCm >= 1 ? 'Jour blanc' : 'Couvert';
+};
+
+const buildReasons = (band: BandDay, kind: 'alpine' | 'nordic'): string[] => {
   const reasons: string[] = [SURFACE_LABEL[band.surface]];
   if (band.powderCm >= 3) {
     reasons.push(`${Math.round(band.powderCm)} cm de fraîche à ${band.altM} m`);
   }
+  if (band.drift >= 0.3) reasons.push('Neige travaillée par le vent');
   if (band.snow24hCm >= 2) {
     reasons.push(`+${Math.round(band.snow24hCm)} cm en 24 h`);
   }
   if (band.snowDayCm >= 2) {
     reasons.push(`Neige en journée (${Math.round(band.snowDayCm)} cm)`);
   }
-  reasons.push(skyReason(band));
+  reasons.push(skyReason(band, kind));
   if (band.gustMaxKmh >= 40) reasons.push(`Rafales ${band.gustMaxKmh} km/h`);
   reasons.push(formatTemp(band.tMeanDayC));
   return reasons;
@@ -181,6 +143,18 @@ const formatDate = (date: string): string => {
   return `${day}/${month}`;
 };
 
+/** Moyenne pondérée qui ignore les valeurs absentes. */
+const blend = (
+  parts: { value: number | null; weight: number }[],
+): number | null => {
+  const known = parts.filter(
+    (part): part is { value: number; weight: number } => part.value !== null,
+  );
+  const total = known.reduce((acc, part) => acc + part.weight, 0);
+  if (total === 0) return null;
+  return known.reduce((acc, part) => acc + part.value * part.weight, 0) / total;
+};
+
 /**
  * Note une pratique pour une station et un jour donnés. Renvoie `undefined`
  * si la station ne propose pas la pratique ou si la météo manque.
@@ -189,19 +163,26 @@ export const scorePractice = (args: {
   practice: Practice;
   station: Station;
   date: string;
+  leadDays: number;
   bands: Partial<Record<BandId, BandDay>>;
+  observation?: StationObservation;
 }): PracticeScore | undefined => {
-  const { practice, station, date, bands } = args;
+  const { practice, station, date, leadDays, bands } = args;
   if (!station.practices.includes(practice)) return undefined;
+  const observation =
+    leadDays <= SCORING.observationMaxLeadDays ? args.observation : undefined;
 
   let snow: number;
   let weather: number;
+  let depth: number | null;
   let reference: BandDay;
+  const kind = practice === 'nordic' ? 'nordic' : 'alpine';
   if (practice === 'nordic') {
     if (!bands.nordic) return undefined;
     reference = bands.nordic;
     snow = snowScore(practice, reference);
-    weather = weatherScore(practice, reference);
+    weather = reference.weather.nordic;
+    depth = reference.depthCm;
   } else {
     const { low, high } = bands;
     if (!low || !high) return undefined;
@@ -211,40 +192,61 @@ export const scorePractice = (args: {
       weights.low * snowScore(practice, low) +
       weights.high * snowScore(practice, high);
     weather =
-      weights.low * weatherScore(practice, low) +
-      weights.high * weatherScore(practice, high);
+      weights.low * low.weather.alpine + weights.high * high.weather.alpine;
+    depth =
+      practice === 'powder'
+        ? high.depthCm
+        : blend([
+            { value: low.depthCm, weight: weights.low },
+            { value: high.depthCm, weight: weights.high },
+          ]);
   }
 
   const warnings: string[] = [];
-  // La hauteur du modèle varie beaucoup d'une lecture à l'autre : on retient
-  // la plus favorable des tranches de la station.
-  const depths = Object.values(bands)
-    .map((band) => band.modelSnowDepthCm)
-    .filter((value): value is number => value !== null);
-  const depth = depths.length === 0 ? null : Math.max(...depths);
-  const baseFactor = depth === null ? 1 : curve(depth, SCORING.base[practice]);
-  if (depth !== null && baseFactor < 0.8) {
+  let baseFactor = 1;
+  if (depth === null) {
     warnings.push(
-      `Enneigement peut-être insuffisant (${depth} cm selon le modèle météo, peu fiable)`,
+      'Hauteur de neige inconnue : pas de bulletin pour cette station',
     );
+  } else {
+    baseFactor = curve(depth, SCORING.base[practice]);
+    if (baseFactor < 0.8) {
+      warnings.push(`Enneigement limité : environ ${Math.round(depth)} cm`);
+    }
   }
 
   const snowWeight = SCORING.snowWeight[practice];
-  let score = baseFactor * (snowWeight * snow + (1 - snowWeight) * weather);
+  let score =
+    100 *
+    baseFactor *
+    (snow / 100) ** snowWeight *
+    (weather / 100) ** (1 - snowWeight);
 
-  // En poudreuse, pas de neige fraîche = pas de sortie, quelle que soit la météo.
-  if (practice === 'powder')
-    score *= curve(snow, [
-      [0, 0.15],
-      [40, 1],
-    ]);
-
-  if (reference.surface === 'rain') {
-    score = Math.min(score, SCORING.rainCap);
-    warnings.push(`Pluie à ${reference.altM} m (${reference.rainDayMm} mm)`);
+  if (reference.rainDayMm >= 1) {
+    warnings.push(
+      `${reference.surface === 'rain' ? 'Pluie' : 'Faible pluie'} à ${reference.altM} m (${reference.rainDayMm} mm)`,
+    );
+  }
+  if (reference.modelsDisagree) {
+    warnings.push('Modèles météo en désaccord sur cette journée');
   }
 
-  if (practice !== 'nordic') {
+  if (practice === 'nordic') {
+    const slopes = observation?.nordicSlopes;
+    if (leadDays === 0 && slopes && slopes.total > 0 && slopes.open === 0) {
+      score = Math.min(score, SCORING.nordicClosedCap);
+      warnings.push('Pistes de fond fermées d’après le bulletin');
+    }
+  } else {
+    if (practice === 'piste' && observation?.openPct !== undefined) {
+      score *=
+        1 -
+        SCORING.openDomainWeight +
+        (SCORING.openDomainWeight * observation.openPct) / 100;
+      if (observation.openPct < 60) {
+        warnings.push(`Domaine ouvert à ${observation.openPct} %`);
+      }
+    }
     if (reference.gustMaxKmh >= SCORING.liftClosedGustKmh) {
       score = Math.min(score, SCORING.liftClosedCap);
       warnings.push(
@@ -261,8 +263,20 @@ export const scorePractice = (args: {
         `Domaine fermé, ouverture le ${formatDate(station.opensOn)}`,
       );
     }
-    if (practice === 'powder' && score >= 40) {
-      warnings.push('Risque d’avalanche non pris en compte : consulter le BRA');
+    if (practice === 'powder') {
+      const risk = observation?.avalancheRisk?.max;
+      if (risk !== undefined && risk >= SCORING.avalancheHighLevel) {
+        score *= SCORING.avalancheHighFactor;
+        warnings.push(
+          `Risque d’avalanche fort (${risk}/5) : hors-piste déconseillé`,
+        );
+      } else if (risk !== undefined && risk >= SCORING.avalancheWarnLevel) {
+        warnings.push(`Risque d’avalanche marqué (${risk}/5)`);
+      } else if (risk === undefined && score >= 40) {
+        warnings.push(
+          'Risque d’avalanche non connu à cette échéance : consulter le BRA',
+        );
+      }
     }
   }
 
@@ -272,7 +286,7 @@ export const scorePractice = (args: {
     weatherScore: Math.round(weather),
     baseFactor: Math.round(baseFactor * 100) / 100,
     surface: reference.surface,
-    reasons: buildReasons(reference),
+    reasons: buildReasons(reference, kind),
     warnings,
   };
 };

@@ -6,8 +6,7 @@ export default $config({
     removal: input.stage === 'prod' ? 'retain' : 'remove',
     protect: input.stage === 'prod',
     home: 'aws',
-    // Le profil AWS est pris dans l'environnement (AWS_PROFILE).
-    providers: { aws: { region: 'eu-west-3' } },
+    providers: { aws: { profile: 'ski-planner', region: 'eu-west-3' } },
   }),
   async run() {
     $transform(sst.aws.Function, (args) => {

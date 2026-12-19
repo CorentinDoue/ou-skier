@@ -35,7 +35,7 @@ pnpm collect:local          # lit les sources échues, écrit frontend/public/da
 pnpm collect:local --force  # relit tout
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
-AWS_PROFILE=… pnpm deploy   # déploiement (stage prod)
+pnpm deploy                 # déploiement (stage prod, profil AWS ski-planner)
 ```
 
 ## Intégrer une station
