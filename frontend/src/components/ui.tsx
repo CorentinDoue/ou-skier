@@ -1,10 +1,11 @@
 import {
   AVALANCHE_LABEL,
   CONFIDENCE_LABEL,
-  ORIGIN_LABEL,
   PRACTICES,
   PRACTICE_LABEL,
   STATIONS,
+  toDeparture,
+  type Departure,
   SURFACE_LABEL,
   type PracticeScore,
   type SkyKind,
@@ -13,13 +14,13 @@ import {
   skyOf,
   type BandDay,
   type DayForecast,
-  type Origin,
   type Practice,
   type SlotForecast,
 } from '@ski-planner/shared';
 import { Link } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useOrigins } from '../data';
 import { formatAgo, formatTemp } from '../format';
 import {
   AvalancheIcon,
@@ -312,23 +313,97 @@ export const PracticeTabs = () => {
   );
 };
 
-const OriginSwitch = () => {
-  const { origin, setOrigin } = usePrefs();
-  const origins: Origin[] = ['grenoble', 'praz'];
+/** Compare des noms sans tenir compte des accents, tirets ni majuscules. */
+const normalize = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/** Nombre de résultats affichés dans la recherche d'un départ. */
+const MAX_RESULTS = 8;
+
+/**
+ * Choix du point de départ : derniers départs utilisés, ou recherche parmi
+ * les villes et stations de la table des temps de route.
+ */
+const DeparturePicker = ({ onClose }: { onClose: () => void }) => {
+  const { origin, setOrigin, recent } = usePrefs();
+  const { data: table, isPending, isError } = useOrigins(true);
+  const [query, setQuery] = useState('');
+  const wanted = normalize(query);
+  const results =
+    table && wanted
+      ? table.origins
+          .filter((item) => normalize(item.name).includes(wanted))
+          .sort(
+            (a, b) =>
+              Number(normalize(b.name).startsWith(wanted)) -
+              Number(normalize(a.name).startsWith(wanted)),
+          )
+          .slice(0, MAX_RESULTS)
+      : [];
+  const choose = (next: Departure): void => {
+    setOrigin(next);
+    onClose();
+  };
   return (
-    <div className="flex rounded-full bg-white/10 p-0.5 text-xs font-medium">
-      {origins.map((id) => (
-        <button
-          key={id}
-          type="button"
-          onClick={() => setOrigin(id)}
-          className={`rounded-full px-3 py-1.5 ${
-            origin === id ? 'bg-white text-night' : 'text-white/80'
-          }`}
-        >
-          {id === 'grenoble' ? 'Grenoble' : 'Praz'}
-        </button>
-      ))}
+    <div className="mt-3 space-y-2 rounded-xl bg-white p-3 text-slate-900">
+      <input
+        autoFocus
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Ville ou station de départ"
+        aria-label="Chercher un point de départ"
+        className="w-full rounded-lg bg-slate-100 px-3 py-2 text-sm outline-none ring-night focus:ring-2"
+      />
+      {wanted ? (
+        <ul className="divide-y divide-slate-100">
+          {results.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => table && choose(toDeparture(table, item))}
+                className="flex w-full items-baseline justify-between gap-2 py-2 text-left text-sm active:bg-slate-50"
+              >
+                <span className="font-medium">{item.name}</span>
+                <span className="text-xs text-slate-500">
+                  {item.kind === 'station' ? 'station' : (item.dept ?? '')}
+                </span>
+              </button>
+            </li>
+          ))}
+          {results.length === 0 && (
+            <li className="py-2 text-sm text-slate-500">
+              {isPending
+                ? 'Chargement des départs…'
+                : isError
+                  ? 'Liste des départs indisponible.'
+                  : 'Aucun départ à ce nom : essayez la ville la plus proche.'}
+            </li>
+          )}
+        </ul>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {recent.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => choose(item)}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium ${
+                item.id === origin.id
+                  ? 'bg-night text-white'
+                  : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -356,6 +431,7 @@ export const Page = ({
   children: ReactNode;
 }) => {
   const { origin } = usePrefs();
+  const [picking, setPicking] = useState(false);
   const weather = forecast?.sources['open-meteo'];
   const bulletin = forecast?.sources.skipass;
   const posts = forecast?.sources['meteo-france-obs'];
@@ -378,11 +454,20 @@ export const Page = ({
             )}
             <h1 className="truncate text-lg font-semibold">{title}</h1>
           </div>
-          <OriginSwitch />
+          <button
+            type="button"
+            onClick={() => setPicking(!picking)}
+            aria-expanded={picking}
+            className="flex min-w-0 max-w-[55%] items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium"
+          >
+            <span className="shrink-0 text-white/60">Départ :</span>
+            <span className="truncate">{origin.name}</span>
+            <span aria-hidden className="text-white/60">
+              {picking ? '▴' : '▾'}
+            </span>
+          </button>
         </div>
-        <p className="mt-1 text-xs text-white/60">
-          Au départ de {ORIGIN_LABEL[origin]}
-        </p>
+        {picking && <DeparturePicker onClose={() => setPicking(false)} />}
         <nav className="-mb-3 mt-2 flex gap-5 text-sm font-medium">
           {NAV.map((item) => (
             <Link

@@ -351,6 +351,11 @@ export interface MassifBulletin {
   };
   /** Risque maximal annoncé pour le lendemain du jour couvert */
   nextDay?: { date: string; max: number };
+  /**
+   * Risque du bulletin précédent : le bulletin de l'après-midi couvre le
+   * lendemain, celui de la veille reste valable pour la journée en cours.
+   */
+  previous?: { date: string; risk: MassifBulletin['risk'] };
   summary?: string;
   stability?: string;
   /** Qualité de la neige, en clair */

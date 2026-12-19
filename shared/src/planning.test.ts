@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { pickBest, planDay, planningDates, rankingScore } from './planning';
+import {
+  DEFAULT_DEPARTURES,
+  pickBest,
+  planDay,
+  planningDates,
+  rankingScore,
+  toDeparture,
+} from './planning';
 import { STATIONS_BY_ID } from './stations';
 import type { Forecast, PracticeScore } from './types';
 
@@ -11,6 +18,11 @@ describe('planningDates', () => {
     expect(dates[15]).toBe('2027-01-03');
   });
 });
+
+const [GRENOBLE, PRAZ] = DEFAULT_DEPARTURES as [
+  (typeof DEFAULT_DEPARTURES)[number],
+  (typeof DEFAULT_DEPARTURES)[number],
+];
 
 const result = (score: number): PracticeScore => ({
   score,
@@ -69,7 +81,7 @@ describe('planDay', () => {
   });
 
   it('depuis Grenoble, on ne fait la route que si elle paie', () => {
-    const plan = planDay(forecast, '2026-12-19', 'grenoble');
+    const plan = planDay(forecast, '2026-12-19', GRENOBLE);
     // Piste : 74 aux Saisies contre 70 à Chamrousse, une heure plus près.
     expect(plan.byPractice.piste?.station.id).toBe('chamrousse');
     // Nordique : 85 contre 60, la route se justifie.
@@ -82,14 +94,14 @@ describe('planDay', () => {
   });
 
   it('restreint à une pratique sur demande', () => {
-    const plan = planDay(forecast, '2026-12-19', 'grenoble', 'piste');
+    const plan = planDay(forecast, '2026-12-19', GRENOBLE, 'piste');
     expect(plan.best?.station.id).toBe('chamrousse');
     expect(Object.keys(plan.byPractice)).toEqual(['piste']);
     expect(plan.closer).toBeUndefined();
   });
 
   it('depuis Praz, Les Saisies passent devant partout', () => {
-    const plan = planDay(forecast, '2026-12-19', 'praz');
+    const plan = planDay(forecast, '2026-12-19', PRAZ);
     expect(plan.byPractice.piste?.station.id).toBe('les-saisies');
   });
 });
@@ -118,5 +130,22 @@ describe('pickBest', () => {
     expect(pickBest([candidate(60, 45), candidate(72, 105)])?.driveMin).toBe(
       105,
     );
+  });
+});
+
+describe('table des temps de route', () => {
+  it('donne les minutes par station et ignore les trajets sans itinéraire', () => {
+    const table = {
+      generatedAt: '2026-12-19T00:00:00.000Z',
+      stations: ['chamrousse', 'les-saisies'],
+      origins: [
+        { id: '69123', name: 'Lyon', kind: 'city' as const, min: [95, -1] },
+      ],
+    };
+    const lyon = toDeparture(table, table.origins[0]!);
+    expect(lyon.min).toEqual({ chamrousse: 95 });
+    // Les Saisies, sans itinéraire, ne sont pas proposées.
+    const plan = planDay(forecast, '2026-12-19', lyon);
+    expect(plan.byPractice.nordic?.station.id).toBe('chamrousse');
   });
 });

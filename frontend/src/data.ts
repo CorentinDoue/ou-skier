@@ -1,4 +1,9 @@
-import type { Forecast, SnowMap, StationDetail } from '@ski-planner/shared';
+import type {
+  Forecast,
+  OriginsTable,
+  SnowMap,
+  StationDetail,
+} from '@ski-planner/shared';
 import { useQuery } from '@tanstack/react-query';
 
 /**
@@ -39,5 +44,18 @@ export const useSnowMap = () =>
     queryKey: ['map'],
     queryFn: () => fetchJson<SnowMap>('/data/map.json'),
     staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+/**
+ * Table des temps de route depuis les départs proposés. Chargée seulement à
+ * l'ouverture du choix du départ : le départ en cours est gardé avec ses temps.
+ */
+export const useOrigins = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['origins'],
+    queryFn: () => fetchJson<OriginsTable>('/origins.json'),
+    staleTime: Infinity,
+    enabled,
     retry: false,
   });

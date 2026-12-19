@@ -105,7 +105,11 @@ export const StationsPage = () => {
         ? [{ station, today: item.days[0], days: item.days.slice(0, 10) }]
         : [];
     })
-    .sort((a, b) => a.station.driveMin[origin] - b.station.driveMin[origin]);
+    .sort(
+      (a, b) =>
+        (origin.min[a.station.id] ?? Infinity) -
+        (origin.min[b.station.id] ?? Infinity),
+    );
 
   return (
     <Page title="Stations" forecast={forecast} wide>
@@ -125,7 +129,9 @@ export const StationsPage = () => {
                 <div className="min-w-0">
                   <p className="font-medium leading-snug">{station.name}</p>
                   <p className="text-xs text-slate-500">
-                    {station.massif} · {formatDrive(station.driveMin[origin])}
+                    {station.massif}
+                    {origin.min[station.id] !== undefined &&
+                      ` · ${formatDrive(origin.min[station.id] as number)}`}
                   </p>
                 </div>
                 <div className="flex gap-2">

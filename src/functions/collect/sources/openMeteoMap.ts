@@ -52,7 +52,8 @@ export const fetchOpenMeteoMap = async (
   for (let start = 0; start < points.length; start += MAX_POINTS_PER_REQUEST) {
     const chunk = points.slice(start, start + MAX_POINTS_PER_REQUEST);
     const sent = start / MAX_POINTS_PER_REQUEST;
-    if (sent >= CHUNKS_WITHOUT_PAUSE && sent % CHUNKS_WITHOUT_PAUSE === 0) {
+    // Dès le premier lot : la lecture des stations vient d'entamer la minute.
+    if (sent % CHUNKS_WITHOUT_PAUSE === 0) {
       await pause(PAUSE_MS * CHUNKS_WITHOUT_PAUSE);
     }
     const response = await fetchImpl(buildMapUrl(chunk));

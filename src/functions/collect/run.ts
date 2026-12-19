@@ -139,7 +139,25 @@ export const runCollect = async (args: {
   const bulletinsFetchedAt = observations?.fetchedAt ?? openings?.fetchedAt;
   const posts = await refresh<MeteoFranceObs>(SOURCES.meteoFranceObs);
   const grid = await refresh<GridWeather>(SOURCES.openMeteoMap);
+  // Le bulletin de l'après-midi couvre le lendemain : on garde le risque du
+  // précédent, qui vaut encore pour la journée en cours.
+  const earlierRaw = await storage.get(KEYS.latest(SOURCES.bera.id));
+  const earlier = earlierRaw
+    ? (JSON.parse(earlierRaw) as Stored<Record<string, MassifBulletin>>)
+    : undefined;
   const massifs = await refresh<Record<string, MassifBulletin>>(SOURCES.bera);
+  if (massifs && earlier && massifs !== earlier) {
+    for (const [id, bulletin] of Object.entries(massifs.data)) {
+      const before = earlier.data[id];
+      if (!before) continue;
+      const previous =
+        before.validDate < bulletin.validDate
+          ? { date: before.validDate, risk: before.risk }
+          : before.previous;
+      if (previous) bulletin.previous = previous;
+    }
+    await storage.put(KEYS.latest(SOURCES.bera.id), JSON.stringify(massifs));
+  }
   const publicCache = { cacheControl: 'public, max-age=300' };
 
   // Hauteurs de neige mesurées : postes météo, et bulletins des stations.

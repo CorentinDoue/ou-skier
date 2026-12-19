@@ -93,7 +93,8 @@ export const toObservation = (
     observation.openPct = Math.round((slopes.open / slopes.total) * 100);
   }
   if (lifts) observation.lifts = lifts;
-  if (snow.statut === 'ferme') {
+  // Fermé, ou annoncé ouvert sans aucune piste : rien à skier.
+  if (snow.statut === 'ferme' || slopes?.open === 0) {
     observation.closed = true;
     observation.openPct = 0;
   }

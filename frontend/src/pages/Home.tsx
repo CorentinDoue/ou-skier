@@ -8,7 +8,7 @@ import {
   skyOf,
   type DayPlan,
   type Forecast,
-  type Origin,
+  type Departure,
   type RankedStation,
 } from '@ski-planner/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -160,7 +160,7 @@ const DayCard = ({
 }: {
   plan: DayPlan;
   forecast: Forecast;
-  origin: Origin;
+  origin: Departure;
   filter: PracticeFilter;
 }) => {
   const { best, closer } = plan;

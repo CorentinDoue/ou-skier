@@ -50,11 +50,13 @@ export const bulletinRiskOn = (
   altM: number,
 ): number | undefined => {
   if (!bulletin) return undefined;
-  if (date === bulletin.validDate) {
-    const { low, high, splitAltM } = bulletin.risk;
-    if (high === undefined || splitAltM === undefined) return bulletin.risk.max;
+  const at = (risk: MassifBulletin['risk']): number => {
+    const { low, high, splitAltM } = risk;
+    if (high === undefined || splitAltM === undefined) return risk.max;
     return altM >= splitAltM ? high : low;
-  }
+  };
+  if (date === bulletin.validDate) return at(bulletin.risk);
+  if (date === bulletin.previous?.date) return at(bulletin.previous.risk);
   if (date === bulletin.nextDay?.date) return bulletin.nextDay.max;
   return undefined;
 };

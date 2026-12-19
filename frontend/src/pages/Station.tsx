@@ -1,6 +1,5 @@
 import {
   CLOUD_LAYER_LABEL,
-  ORIGIN_LABEL,
   PRACTICES,
   PRACTICE_LABEL,
   PRACTICE_SHORT,
@@ -14,7 +13,6 @@ import {
   type DayForecast,
   type DetailSeries,
   type MassifBulletin,
-  type Origin,
   type PostDetail,
   type SlopeLevel,
   type Station,
@@ -36,6 +34,7 @@ import {
   bandFor,
 } from '../components/ui';
 import { useForecast, useStationDetail } from '../data';
+import { usePrefs } from '../prefs';
 import { formatDay, formatDrive, formatTemp } from '../format';
 
 const BAND_LABEL: Record<BandId, string> = {
@@ -44,7 +43,6 @@ const BAND_LABEL: Record<BandId, string> = {
   nordic: 'Fond',
 };
 const BAND_ORDER: BandId[] = ['high', 'low', 'nordic'];
-const ORIGINS: Origin[] = ['grenoble', 'praz'];
 
 const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
   <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">
@@ -632,6 +630,7 @@ export const StationPage = () => {
   const { id } = useParams({ from: '/station/$id' });
   const { data: forecast, isPending } = useForecast();
   const { data: detail } = useStationDetail(id);
+  const { origin } = usePrefs();
   const station = STATIONS_BY_ID[id];
   const title = station?.name ?? 'Station inconnue';
 
@@ -649,12 +648,12 @@ export const StationPage = () => {
             {station.massif} · {station.alt.low}–{station.alt.high} m
           </p>
           <p className="mt-1 text-slate-600">{station.note}</p>
-          <p className="mt-2 text-xs text-slate-500">
-            {ORIGINS.map(
-              (origin) =>
-                `${ORIGIN_LABEL[origin]} : ${formatDrive(station.driveMin[origin])}`,
-            ).join(' · ')}
-          </p>
+          {origin.min[station.id] !== undefined && (
+            <p className="mt-2 text-xs text-slate-500">
+              Depuis {origin.name} :{' '}
+              {formatDrive(origin.min[station.id] as number)}
+            </p>
+          )}
           <Links station={station} />
         </Card>
       )}

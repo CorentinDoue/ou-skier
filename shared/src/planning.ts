@@ -1,4 +1,4 @@
-import { STATIONS_BY_ID, type Station } from './stations';
+import { STATIONS, STATIONS_BY_ID, type Station } from './stations';
 import { addDays } from './time';
 import {
   PRACTICES,
@@ -33,20 +33,75 @@ export interface RankedStation {
   rankingScore: number;
 }
 
+/**
+ * Point de départ choisi par l'utilisateur, avec son temps de route (minutes)
+ * vers chaque station. Rien de ce qui est calculé côté serveur n'en dépend :
+ * il ne sert qu'à afficher les distances et à départager les recommandations.
+ */
+export interface Departure {
+  id: string;
+  name: string;
+  min: Record<string, number>;
+}
+
+/** Table des temps de route, fichier statique produit par `pnpm origins`. */
+export interface OriginsTable {
+  generatedAt: string;
+  /** Stations, dans l'ordre des colonnes de `min` */
+  stations: string[];
+  origins: {
+    id: string;
+    name: string;
+    kind: 'city' | 'station';
+    dept?: string;
+    /** Minutes vers chaque station ; -1 si aucun itinéraire */
+    min: number[];
+  }[];
+}
+
+export const toDeparture = (
+  table: OriginsTable,
+  origin: OriginsTable['origins'][number],
+): Departure => ({
+  id: origin.id,
+  name: origin.name,
+  min: Object.fromEntries(
+    table.stations.flatMap((id, index) => {
+      const minutes = origin.min[index];
+      return minutes !== undefined && minutes >= 0 ? [[id, minutes]] : [];
+    }),
+  ),
+});
+
+const fromCatalog = (id: string, name: string, origin: Origin): Departure => ({
+  id,
+  name,
+  min: Object.fromEntries(
+    STATIONS.map((station) => [station.id, station.driveMin[origin]]),
+  ),
+});
+
+/** Départs proposés d'emblée, sans charger la table. */
+export const DEFAULT_DEPARTURES: Departure[] = [
+  fromCatalog('38421', 'Saint-Martin-d’Hères', 'grenoble'),
+  fromCatalog('station:praz-sur-arly', 'Praz-sur-Arly', 'praz'),
+];
+
 /** Classe les stations pour un jour et une pratique, depuis un point de départ. */
 export const rankStations = (
   forecast: Forecast,
   date: string,
   practice: Practice,
-  origin: Origin,
+  origin: Departure,
 ): RankedStation[] =>
   forecast.stations
     .flatMap((stationForecast): RankedStation[] => {
       const station = STATIONS_BY_ID[stationForecast.stationId];
       const day = stationForecast.days.find((item) => item.date === date);
       const result = day?.practices[practice];
-      if (!station || !day || !result) return [];
-      const driveMin = station.driveMin[origin];
+      const driveMin = origin.min[stationForecast.stationId];
+      // Sans itinéraire connu depuis ce départ, la station n'est pas proposée.
+      if (!station || !day || !result || driveMin === undefined) return [];
       return [
         {
           station,
@@ -111,7 +166,7 @@ export const WORTH_IT_SCORE = 40;
 export const planDay = (
   forecast: Forecast,
   date: string,
-  origin: Origin,
+  origin: Departure,
   only?: Practice,
 ): DayPlan => {
   const byPractice: Partial<Record<Practice, RankedStation>> = {};
