@@ -17,7 +17,14 @@ import {
   type StationDetail,
 } from '@ski-planner/shared';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {
   ChartLegend,
   SERIES,
@@ -246,6 +253,22 @@ const WIND_ZONES: ChartZone[] = [
   },
 ];
 
+/** Largeur des graphiques qui défilent, sous grand écran (px). */
+const SCROLL_WIDTH_PX = 960;
+
+/** Vrai en grand écran (lg), où les graphiques tiennent sans défiler. */
+const useWideScreen = (): boolean => {
+  const query = '(min-width: 1024px)';
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setWide(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return wide;
+};
+
 const sum = (values: number[], from: number, to: number): number =>
   values.slice(from, to).reduce((total, value) => total + value, 0);
 
@@ -260,6 +283,30 @@ const SeriesCharts = ({
   const available = BAND_ORDER.filter((id) => detail.series[id]);
   const [picked, setPicked] = useState<BandId>();
   const [hover, setHover] = useState<number | null>(null);
+  // Défilement horizontal sur téléphone : largeur visible, et vue centrée
+  // sur maintenant à l'ouverture et à chaque changement d'altitude.
+  const scroller = useRef<HTMLDivElement>(null);
+  const wide = useWideScreen();
+  // Sous grand écran, graphiques à l'échelle 1 sur une largeur fixe qui défile.
+  const size = wide ? {} : { pixelWidth: SCROLL_WIDTH_PX };
+  const [view, setView] = useState<number>();
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setView(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    const now = element?.querySelector('[data-now]');
+    if (!element || !now || element.scrollWidth <= element.clientWidth) return;
+    const x =
+      now.getBoundingClientRect().left -
+      element.getBoundingClientRect().left +
+      element.scrollLeft;
+    element.scrollLeft = x - element.clientWidth / 2;
+  }, [picked, wide, view === undefined]);
   const band = picked ?? available[0];
   const series = band ? detail.series[band] : undefined;
   if (!band || !series) return null;
@@ -334,109 +381,123 @@ const SeriesCharts = ({
           ? 'Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs.'
           : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
       </p>
-      <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
-        <div className="lg:col-span-2">
-          <WeatherStrip
+      <div
+        ref={scroller}
+        className="overflow-x-auto overscroll-x-contain lg:overflow-visible"
+        style={view ? ({ '--view': `${view}px` } as CSSProperties) : undefined}
+      >
+        <div
+          className="grid gap-x-8 gap-y-5 lg:grid-cols-2"
+          style={wide ? undefined : { width: SCROLL_WIDTH_PX }}
+        >
+          <div className="lg:col-span-2">
+            <WeatherStrip
+              {...shared}
+              altM={series.altM}
+              hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
+              days={stripDays}
+            />
+          </div>
+          <TimeChart
             {...shared}
-            altM={series.altM}
-            hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
-            days={stripDays}
+            {...size}
+            title="Température"
+            unit="°C"
+            includeZero
+            zones={TEMP_ZONES}
+            series={[
+              {
+                label: 'Température',
+                color: SERIES.blue,
+                values: series.tempC,
+                kind: 'line',
+                steps: TEMP_STEPS,
+              },
+            ]}
+          />
+          <TimeChart
+            {...shared}
+            {...size}
+            title="Chutes de neige"
+            unit="cm par heure"
+            emptyLabel="Pas de chute de neige sur la période"
+            series={[
+              {
+                label: 'Neige',
+                color: SERIES.blue,
+                values: series.snowCm,
+                kind: 'bar',
+                barColor: SNOW_INTENSITY,
+              },
+            ]}
+          >
+            <ChartLegend items={SNOW_LEGEND} />
+          </TimeChart>
+          <TimeChart
+            {...shared}
+            {...size}
+            title="Pluie"
+            unit="mm par heure"
+            emptyLabel="Pas de pluie sur la période"
+            series={[
+              {
+                label: 'Pluie',
+                color: SERIES.orange,
+                values: series.rainMm,
+                kind: 'bar',
+                barColor: RAIN_INTENSITY,
+              },
+            ]}
+          >
+            <ChartLegend items={RAIN_LEGEND} />
+          </TimeChart>
+          <TimeChart
+            {...shared}
+            {...size}
+            title="Neige au sol estimée"
+            unit="cm"
+            includeZero
+            zones={DEPTH_ZONES}
+            series={[
+              {
+                label: 'Totale',
+                color: SERIES.blue,
+                values: series.depthCm,
+                kind: 'line',
+                steps: DEPTH_STEPS,
+              },
+              {
+                label: 'Fraîche',
+                color: SERIES.aqua,
+                values: series.powderCm,
+                kind: 'line',
+              },
+            ]}
+          />
+          <TimeChart
+            {...shared}
+            {...size}
+            title="Vent"
+            unit="km/h"
+            includeZero
+            zones={WIND_ZONES}
+            series={[
+              {
+                label: 'Moyen',
+                color: SERIES.gray,
+                values: series.windKmh,
+                kind: 'line',
+              },
+              {
+                label: 'Rafales',
+                color: '#ea580c',
+                values: series.gustKmh,
+                kind: 'line',
+                steps: GUST_STEPS,
+              },
+            ]}
           />
         </div>
-        <TimeChart
-          {...shared}
-          title="Température"
-          unit="°C"
-          includeZero
-          zones={TEMP_ZONES}
-          series={[
-            {
-              label: 'Température',
-              color: SERIES.blue,
-              values: series.tempC,
-              kind: 'line',
-              steps: TEMP_STEPS,
-            },
-          ]}
-        />
-        <TimeChart
-          {...shared}
-          title="Chutes de neige"
-          unit="cm par heure"
-          emptyLabel="Pas de chute de neige sur la période"
-          series={[
-            {
-              label: 'Neige',
-              color: SERIES.blue,
-              values: series.snowCm,
-              kind: 'bar',
-              barColor: SNOW_INTENSITY,
-            },
-          ]}
-        >
-          <ChartLegend items={SNOW_LEGEND} />
-        </TimeChart>
-        <TimeChart
-          {...shared}
-          title="Pluie"
-          unit="mm par heure"
-          emptyLabel="Pas de pluie sur la période"
-          series={[
-            {
-              label: 'Pluie',
-              color: SERIES.orange,
-              values: series.rainMm,
-              kind: 'bar',
-              barColor: RAIN_INTENSITY,
-            },
-          ]}
-        >
-          <ChartLegend items={RAIN_LEGEND} />
-        </TimeChart>
-        <TimeChart
-          {...shared}
-          title="Neige au sol estimée"
-          unit="cm"
-          includeZero
-          zones={DEPTH_ZONES}
-          series={[
-            {
-              label: 'Totale',
-              color: SERIES.blue,
-              values: series.depthCm,
-              kind: 'line',
-              steps: DEPTH_STEPS,
-            },
-            {
-              label: 'Fraîche',
-              color: SERIES.aqua,
-              values: series.powderCm,
-              kind: 'line',
-            },
-          ]}
-        />
-        <TimeChart
-          {...shared}
-          title="Vent"
-          unit="km/h"
-          includeZero
-          zones={WIND_ZONES}
-          series={[
-            {
-              label: 'Moyen',
-              color: SERIES.gray,
-              values: series.windKmh,
-              kind: 'line',
-            },
-            {
-              label: 'Rafales',
-              color: '#ea580c',
-              values: series.gustKmh,
-              kind: 'line',
-              steps: GUST_STEPS,
-            },
-          ]}
-        />
       </div>
     </Card>
   );

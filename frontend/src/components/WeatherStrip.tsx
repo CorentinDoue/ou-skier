@@ -1,6 +1,6 @@
 import { SKY_LABEL, type SkyKind, type Surface } from '@ski-planner/shared';
 import type { ReactNode } from 'react';
-import { ChartLegend } from './charts';
+import { ChartLegend, STICKY_LEFT } from './charts';
 import { SkyIcon } from './icons';
 
 /** Couleur d'une heure selon son ciel : du jaune soleil au gris des nuages. */
@@ -52,7 +52,7 @@ const ROWS = {
   hourly: 'h-5',
 } as const;
 
-/** Libellé d'une ligne, en court sur téléphone. */
+/** Libellé d'une ligne, en court sous grand écran (colonne étroite). */
 const Label = ({
   row,
   children,
@@ -65,17 +65,9 @@ const Label = ({
   <div
     className={`${ROWS[row]} flex items-center text-[11px] leading-tight text-slate-500`}
   >
-    <span className="sm:hidden">{short ?? children}</span>
-    <span className="hidden sm:inline">{children}</span>
+    <span className="lg:hidden">{short ?? children}</span>
+    <span className="hidden lg:inline">{children}</span>
   </div>
-);
-
-/** Court sur téléphone, complet au-delà. */
-const Both = ({ short, long }: { short: string; long: string }) => (
-  <>
-    <span className="sm:hidden">{short}</span>
-    <span className="hidden sm:inline">{long}</span>
-  </>
 );
 
 /**
@@ -140,14 +132,14 @@ export const WeatherStrip = ({
   );
   return (
     <figure>
-      <figcaption className="flex justify-between text-xs">
+      <figcaption className={`flex justify-between text-xs ${STICKY_LEFT}`}>
         <span className="font-medium text-slate-900">Météo</span>
         {hover !== null && hourSkies[hover] && (
           <span className="text-slate-600">{SKY_LABEL[hourSkies[hover]]}</span>
         )}
       </figcaption>
       <div className="mt-1 flex gap-2">
-        <div className="w-16 shrink-0 whitespace-nowrap sm:w-28">
+        <div className="sticky left-0 z-10 w-16 shrink-0 whitespace-nowrap bg-white lg:static lg:w-28">
           <Label row="date">{''}</Label>
           <Label row="sky" short="Ciel">
             Ciel du jour
@@ -167,7 +159,7 @@ export const WeatherStrip = ({
           </Label>
         </div>
         <div
-          className="relative min-w-0 flex-1 touch-pan-y select-none"
+          className="relative min-w-0 flex-1 touch-manipulation select-none"
           onPointerMove={(event) => locate(event.clientX, event.currentTarget)}
           onPointerDown={(event) => locate(event.clientX, event.currentTarget)}
           onPointerLeave={() => onHover(null)}
@@ -191,7 +183,7 @@ export const WeatherStrip = ({
           <div className="relative">
             {row('date', (day) => (
               <span className="truncate text-[11px] text-slate-500">
-                <Both short={day.label.replace(/^\D+/, '')} long={day.label} />
+                {day.label}
               </span>
             ))}
             {row('sky', (day) =>
@@ -200,10 +192,7 @@ export const WeatherStrip = ({
             {row('snow', (day) =>
               day.snowCm >= 1 ? (
                 <span className="truncate text-[11px] font-semibold tabular-nums text-blue-700">
-                  <Both
-                    short={`+${Math.round(day.snowCm)}`}
-                    long={`+${Math.round(day.snowCm)} cm`}
-                  />
+                  {`+${Math.round(day.snowCm)} cm`}
                 </span>
               ) : (
                 <Dash />
@@ -212,10 +201,7 @@ export const WeatherStrip = ({
             {row('rain', (day) =>
               day.rainMm >= 1 ? (
                 <span className="truncate text-[11px] font-semibold tabular-nums text-orange-600">
-                  <Both
-                    short={`${Math.round(day.rainMm)}`}
-                    long={`${Math.round(day.rainMm)} mm`}
-                  />
+                  {`${Math.round(day.rainMm)} mm`}
                 </span>
               ) : (
                 <Dash />
@@ -227,33 +213,28 @@ export const WeatherStrip = ({
               const approx = limit.source === 'model' ? '≈ ' : '';
               return (
                 <span
-                  className={`truncate text-[10px] font-semibold tabular-nums sm:text-[11px] ${limit.altM > altM ? 'text-red-600' : 'text-blue-700'} ${approx ? 'italic opacity-75' : ''}`}
+                  className={`truncate text-[11px] font-semibold tabular-nums ${limit.altM > altM ? 'text-red-600' : 'text-blue-700'} ${approx ? 'italic opacity-75' : ''}`}
                   title={
                     limit.source === 'bulletin'
                       ? `Limite pluie-neige ${limit.altM} m (bulletin Météo-France)`
                       : `Limite pluie-neige ≈ ${limit.altM} m (estimée : isotherme 0 °C du modèle moins ${RAIN_SNOW_BELOW_ISO0_M} m)`
                   }
                 >
-                  <Both
-                    short={(limit.altM / 1000).toFixed(1).replace('.', ',')}
-                    long={`${approx}${limit.altM} m`}
-                  />
+                  {`${approx}${limit.altM} m`}
                 </span>
               );
             })}
             {row('surface', (day) =>
               day.surface ? (
                 <span
-                  className="h-3 w-full max-w-full truncate rounded text-center text-[10px] leading-4 sm:h-auto sm:w-auto sm:px-1"
+                  className="max-w-full truncate rounded px-1 text-center text-[10px] leading-4"
                   style={{
                     background: SURFACE[day.surface].background,
                     color: SURFACE[day.surface].color,
                   }}
                   title={SURFACE[day.surface].label}
                 >
-                  <span className="hidden sm:inline">
-                    {SURFACE[day.surface].label}
-                  </span>
+                  {SURFACE[day.surface].label}
                 </span>
               ) : (
                 <Dash />
@@ -274,6 +255,7 @@ export const WeatherStrip = ({
           {/* Maintenant et survol : sur toute la hauteur */}
           {nowIndex >= 0 && nowIndex < hours && (
             <div
+              data-now
               className="pointer-events-none absolute inset-y-0 border-l-[1.5px] border-dashed border-night"
               style={{ left: pct(nowIndex) }}
             />
@@ -291,23 +273,12 @@ export const WeatherStrip = ({
           .filter((sky) => used.has(sky))
           .map((sky) => ({ color: SKY_COLOR[sky], label: SKY_LABEL[sky] }))}
       />
-      <p className="mt-1 text-[11px] text-slate-600">
-        <span className="sm:hidden">Pluie/neige : limite en km. </span>
+      <p className={`mt-1 text-[11px] text-slate-600 ${STICKY_LEFT}`}>
         Limite pluie-neige du bulletin Météo-France, sinon estimée (
         <span className="italic">≈, en italique</span>) ;{' '}
         <span className="font-semibold text-red-600">en rouge</span> quand elle
         passe au-dessus de {altM} m : il pleut à cette altitude.
       </p>
-      <div className="sm:hidden">
-        <ChartLegend
-          items={(Object.keys(SURFACE) as Surface[])
-            .filter((surface) => days.some((day) => day.surface === surface))
-            .map((surface) => ({
-              color: SURFACE[surface].background,
-              label: SURFACE[surface].label,
-            }))}
-        />
-      </div>
     </figure>
   );
 };

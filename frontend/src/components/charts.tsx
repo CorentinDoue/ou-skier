@@ -65,12 +65,22 @@ export const gradientColor =
   };
 
 /** Légende d'un graphique : pastilles de couleur et leur sens. */
+/**
+ * Sur téléphone les graphiques défilent horizontalement : titres et légendes
+ * restent collés à gauche, sur la largeur visible (`--view`, posée par le
+ * conteneur qui défile).
+ */
+export const STICKY_LEFT =
+  'sticky left-0 w-[var(--view,100%)] lg:static lg:w-auto';
+
 export const ChartLegend = ({
   items,
 }: {
   items: { color: string; label: string }[];
 }) => (
-  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
+  <div
+    className={`mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600 ${STICKY_LEFT}`}
+  >
     {items.map((item) => (
       <span key={item.label} className="flex items-center gap-1">
         <span
@@ -112,6 +122,8 @@ export const TimeChart = ({
   includeZero = false,
   zones,
   emptyLabel,
+  pixelWidth,
+  axisWidth = 72,
   children,
 }: {
   title: string;
@@ -126,6 +138,13 @@ export const TimeChart = ({
   hover: number | null;
   onHover: (index: number | null) => void;
   includeZero?: boolean;
+  /**
+   * Largeur réelle en pixels : le graphique est dessiné à l'échelle 1 (texte
+   * lisible) pour défiler horizontalement, graduations collées à gauche.
+   */
+  pixelWidth?: number;
+  /** Marge gauche en mode pixels, alignée sur les libellés du bandeau météo */
+  axisWidth?: number;
   /** Texte affiché dans le graphique quand toutes les valeurs sont nulles */
   emptyLabel?: string;
   /** Zones de fond (plages de valeurs), légendées sous le graphique */
@@ -133,6 +152,11 @@ export const TimeChart = ({
   children?: ReactNode;
 }) => {
   const gradientId = useId();
+  const pixel = pixelWidth !== undefined;
+  const W = pixelWidth ?? WIDTH;
+  const H = pixel ? 150 : HEIGHT;
+  const pad = pixel ? { left: axisWidth, right: 0, top: 10, bottom: 20 } : PAD;
+  const fontSize = pixel ? 11 : 8;
   const all = series.flatMap((item) =>
     item.values.filter((value): value is number => value !== null),
   );
@@ -151,12 +175,12 @@ export const TimeChart = ({
   min = Math.floor(min / step) * step;
   max = Math.ceil(max / step) * step;
 
-  const plotW = WIDTH - PAD.left - PAD.right;
-  const plotH = HEIGHT - PAD.top - PAD.bottom;
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
   const x = (index: number): number =>
-    PAD.left + (index / Math.max(1, hours - 1)) * plotW;
+    pad.left + (index / Math.max(1, hours - 1)) * plotW;
   const y = (value: number): number =>
-    PAD.top + (1 - (value - min) / (max - min)) * plotH;
+    pad.top + (1 - (value - min) / (max - min)) * plotH;
   const ticks: number[] = [];
   for (let tick = min; tick <= max + step / 2; tick += step) ticks.push(tick);
   const barW = Math.max(1, plotW / hours - 0.4);
@@ -187,14 +211,16 @@ export const TimeChart = ({
 
   const locate = (clientX: number, target: SVGSVGElement): void => {
     const box = target.getBoundingClientRect();
-    const ratio = ((clientX - box.left) / box.width) * WIDTH;
-    const index = Math.round(((ratio - PAD.left) / plotW) * (hours - 1));
+    const ratio = ((clientX - box.left) / box.width) * W;
+    const index = Math.round(((ratio - pad.left) / plotW) * (hours - 1));
     onHover(Math.min(hours - 1, Math.max(0, index)));
   };
 
   return (
     <figure>
-      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+      <figcaption
+        className={`flex flex-wrap items-baseline justify-between gap-x-3 text-xs ${STICKY_LEFT}`}
+      >
         <span className="font-medium text-slate-900">
           {title} <span className="font-normal text-slate-500">({unit})</span>
         </span>
@@ -222,9 +248,27 @@ export const TimeChart = ({
           })}
         </span>
       </figcaption>
+      {pixel && (
+        <div className="sticky left-0 z-10 h-0 w-0">
+          <div
+            className="absolute left-0 top-0 bg-white"
+            style={{ width: pad.left - 4, height: H }}
+          >
+            {ticks.map((tick) => (
+              <span
+                key={tick}
+                className="absolute right-1 text-[11px] leading-none tabular-nums text-slate-500"
+                style={{ top: y(tick) - 5 }}
+              >
+                {Math.round(tick * 10) / 10}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="block w-full touch-pan-y select-none"
+        viewBox={`0 0 ${W} ${H}`}
+        className="block w-full touch-manipulation select-none"
         role="img"
         aria-label={title}
         onPointerMove={(event) => locate(event.clientX, event.currentTarget)}
@@ -257,7 +301,7 @@ export const TimeChart = ({
           return (
             <rect
               key={zone.label}
-              x={PAD.left}
+              x={pad.left}
               y={top}
               width={plotW}
               height={Math.max(0, bottom - top)}
@@ -268,9 +312,9 @@ export const TimeChart = ({
         {/* Passé mesuré : fond légèrement teinté */}
         {observedHours > 0 && (
           <rect
-            x={PAD.left}
-            y={PAD.top}
-            width={x(Math.min(hours - 1, observedHours)) - PAD.left}
+            x={pad.left}
+            y={pad.top}
+            width={x(Math.min(hours - 1, observedHours)) - pad.left}
             height={plotH}
             fill="#64748b"
             fillOpacity={visibleZones.length > 0 ? 0.08 : 0.07}
@@ -279,22 +323,24 @@ export const TimeChart = ({
         {ticks.map((tick) => (
           <g key={tick}>
             <line
-              x1={PAD.left}
-              x2={WIDTH - PAD.right}
+              x1={pad.left}
+              x2={W - pad.right}
               y1={y(tick)}
               y2={y(tick)}
               stroke={tick === 0 ? '#94a3b8' : '#e2e8f0'}
               strokeWidth={tick === 0 ? 1 : 0.6}
             />
-            <text
-              x={PAD.left - 4}
-              y={y(tick) + 3}
-              textAnchor="end"
-              fontSize="8"
-              fill="#64748b"
-            >
-              {Math.round(tick * 10) / 10}
-            </text>
+            {!pixel && (
+              <text
+                x={pad.left - 4}
+                y={y(tick) + 3}
+                textAnchor="end"
+                fontSize={fontSize}
+                fill="#64748b"
+              >
+                {Math.round(tick * 10) / 10}
+              </text>
+            )}
           </g>
         ))}
         {dayStarts.map((day) => (
@@ -302,16 +348,16 @@ export const TimeChart = ({
             <line
               x1={x(day.index)}
               x2={x(day.index)}
-              y1={PAD.top}
-              y2={PAD.top + plotH}
+              y1={pad.top}
+              y2={pad.top + plotH}
               stroke="#e2e8f0"
               strokeWidth="0.6"
             />
             <text
               x={x(day.index + 12)}
-              y={HEIGHT - 4}
+              y={H - 4}
               textAnchor="middle"
-              fontSize="8"
+              fontSize={fontSize}
               fill="#64748b"
             >
               {day.label}
@@ -356,8 +402,8 @@ export const TimeChart = ({
             <line
               x1={x(nowIndex)}
               x2={x(nowIndex)}
-              y1={PAD.top - 4}
-              y2={PAD.top + plotH}
+              y1={pad.top - 4}
+              y2={pad.top + plotH}
               stroke="#0f2a43"
               strokeWidth="1"
               strokeDasharray="3 2"
@@ -366,10 +412,10 @@ export const TimeChart = ({
         )}
         {(noData || (nothing && emptyLabel)) && (
           <text
-            x={PAD.left + plotW / 2}
-            y={PAD.top + plotH / 2 + 3}
+            x={pad.left + plotW / 2}
+            y={pad.top + plotH / 2 + 3}
             textAnchor="middle"
-            fontSize="9"
+            fontSize={fontSize + 1}
             fill="#64748b"
             stroke="#ffffff"
             strokeWidth="4"
@@ -382,8 +428,8 @@ export const TimeChart = ({
           <line
             x1={x(hover)}
             x2={x(hover)}
-            y1={PAD.top}
-            y2={PAD.top + plotH}
+            y1={pad.top}
+            y2={pad.top + plotH}
             stroke="#475569"
             strokeWidth="0.8"
           />
