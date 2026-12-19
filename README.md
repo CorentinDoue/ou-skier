@@ -76,8 +76,19 @@ pnpm collect:local          # lit les sources échues, écrit frontend/public/da
 pnpm collect:local --force  # relit tout
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
-pnpm deploy                 # déploiement (stage prod, profil AWS ski-planner)
+pnpm deploy                 # déploiement (stage prod, eu-north-1, profil AWS ski-planner-sst)
 ```
+
+SST ne sait pas lire une session `aws login`. Le profil `ski-planner-sst`
+la lui relaie ; à déclarer dans `~/.aws/config` :
+
+```ini
+[profile ski-planner-sst]
+credential_process = aws configure export-credentials --profile ski-planner --format process
+region = eu-north-1
+```
+
+Quand la session expire : `aws login --profile ski-planner`.
 
 ## Intégrer une station
 
