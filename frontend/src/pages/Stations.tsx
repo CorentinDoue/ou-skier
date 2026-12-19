@@ -115,7 +115,8 @@ export const StationsPage = () => {
     <Page title="Stations" forecast={forecast} wide>
       <PracticeTabs />
       <p className="text-sm text-slate-600">
-        Conditions d’aujourd’hui, de la plus proche à la plus lointaine.
+        Conditions d’aujourd’hui, de la plus proche à la plus lointaine depuis{' '}
+        {origin.name}.
       </p>
       <ul className="grid gap-3 lg:grid-cols-2">
         {entries.map(({ station, today, days }) => (

@@ -83,7 +83,7 @@ export const DayPage = () => {
 
   const ranked = rankStations(forecast, date, practice, origin);
   return (
-    <Page title={title} back forecast={forecast}>
+    <Page title={title} back departure forecast={forecast}>
       <Tabs<Practice>
         options={PRACTICES.map((id) => ({ id, label: PRACTICE_LABEL[id] }))}
         value={practice}

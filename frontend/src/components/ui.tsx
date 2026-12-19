@@ -416,6 +416,7 @@ const NAV = [
 export const Page = ({
   title,
   when,
+  departure = false,
   back,
   forecast,
   flush = false,
@@ -428,6 +429,8 @@ export const Page = ({
    * alors une phrase : « Où skier depuis … ce matin ? », le départ s'y choisit.
    */
   when?: string;
+  /** Propose de changer le départ : pour les pages dont le contenu en dépend */
+  departure?: boolean;
   back?: boolean;
   forecast?: Forecast;
   /** Occupe toute la largeur disponible sur grand écran */
@@ -479,7 +482,7 @@ export const Page = ({
               <h1 className="truncate text-lg font-semibold">{title}</h1>
             )}
           </div>
-          {!when && (
+          {departure && !when && (
             <button
               type="button"
               onClick={() => setPicking(!picking)}
