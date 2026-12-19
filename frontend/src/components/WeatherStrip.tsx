@@ -1,5 +1,6 @@
 import { SKY_LABEL, type SkyKind, type Surface } from '@ski-planner/shared';
-import { PLOT_INSET, ChartLegend } from './charts';
+import type { ReactNode } from 'react';
+import { ChartLegend } from './charts';
 import { SkyIcon } from './icons';
 
 /** Couleur d'une heure selon son ciel : du jaune soleil au gris des nuages. */
@@ -14,28 +15,72 @@ export const SKY_COLOR: Record<SkyKind, string> = {
 };
 
 /** Neige du jour, en court, avec sa couleur. */
-const SURFACE: Record<Surface, { label: string; className: string }> = {
-  powder: { label: 'Poudreuse', className: 'bg-sky-600 text-white' },
-  freshPacked: { label: 'Fraîche', className: 'bg-sky-200 text-sky-950' },
-  packed: { label: 'Tassée', className: 'bg-slate-200 text-slate-800' },
-  spring: { label: 'Transformée', className: 'bg-amber-200 text-amber-950' },
-  hard: { label: 'Regelée', className: 'bg-violet-200 text-violet-950' },
-  wet: { label: 'Humide', className: 'bg-orange-200 text-orange-950' },
-  rain: { label: 'Pluie', className: 'bg-red-200 text-red-950' },
+const SURFACE: Record<
+  Surface,
+  { label: string; background: string; color: string }
+> = {
+  powder: { label: 'Poudreuse', background: '#0284c7', color: '#ffffff' },
+  freshPacked: { label: 'Fraîche', background: '#bae6fd', color: '#082f49' },
+  packed: { label: 'Tassée', background: '#e2e8f0', color: '#1e293b' },
+  spring: { label: 'Transformée', background: '#fde68a', color: '#451a03' },
+  hard: { label: 'Regelée', background: '#ddd6fe', color: '#2e1065' },
+  wet: { label: 'Humide', background: '#fed7aa', color: '#431407' },
+  rain: { label: 'Pluie', background: '#fecaca', color: '#450a0a' },
 };
 
 export interface StripDay {
   /** Indice de l'heure 0 du jour dans la série */
   index: number;
+  /** Libellé du jour (« lun. 14 ») */
+  label: string;
   sky?: SkyKind;
   surface?: Surface;
   snowCm: number;
   rainMm: number;
 }
 
+/** Lignes du bandeau : libellé et hauteur, identiques pour chaque jour. */
+const ROWS = {
+  date: 'h-5',
+  sky: 'h-8',
+  snow: 'h-5',
+  rain: 'h-5',
+  surface: 'h-6',
+  hourly: 'h-5',
+} as const;
+
+/** Libellé d'une ligne, en court sur téléphone. */
+const Label = ({
+  row,
+  children,
+  short,
+}: {
+  row: keyof typeof ROWS;
+  children: string;
+  short?: string;
+}) => (
+  <div
+    className={`${ROWS[row]} flex items-center text-[11px] leading-tight text-slate-500`}
+  >
+    <span className="sm:hidden">{short ?? children}</span>
+    <span className="hidden sm:inline">{children}</span>
+  </div>
+);
+
+/** Court sur téléphone, complet au-delà. */
+const Both = ({ short, long }: { short: string; long: string }) => (
+  <>
+    <span className="sm:hidden">{short}</span>
+    <span className="hidden sm:inline">{long}</span>
+  </>
+);
+
+const Dash = () => <span className="text-slate-300">–</span>;
+
 /**
- * Météo sur l'axe des graphiques : pour chaque jour, son ciel, la neige
- * tombée et l'état de la neige ; dessous, le ciel heure par heure.
+ * Météo sur toute la largeur : une ligne par information (ciel du jour, neige
+ * tombée, pluie, état de la neige, ciel heure par heure), chacune toujours
+ * présente pour que les jours restent alignés.
  */
 export const WeatherStrip = ({
   hours,
@@ -60,7 +105,27 @@ export const WeatherStrip = ({
     const index = Math.floor(((clientX - box.left) / box.width) * hours);
     onHover(Math.min(hours - 1, Math.max(0, index)));
   };
-  const used = [...new Set(hourSkies)];
+  const used = new Set(hourSkies);
+  const cell = (day: StripDay, row: keyof typeof ROWS, content: ReactNode) => (
+    <div
+      key={day.index}
+      className={`absolute top-0 flex items-center justify-center overflow-hidden px-0.5 ${ROWS[row]}`}
+      style={{
+        left: pct(day.index),
+        width: pct(Math.min(24, hours - day.index)),
+      }}
+    >
+      {content}
+    </div>
+  );
+  const row = (
+    name: keyof typeof ROWS,
+    render: (day: StripDay) => ReactNode,
+  ) => (
+    <div className={`relative ${ROWS[name]}`}>
+      {days.map((day) => cell(day, name, render(day)))}
+    </div>
+  );
   return (
     <figure>
       <figcaption className="flex justify-between text-xs">
@@ -69,65 +134,33 @@ export const WeatherStrip = ({
           <span className="text-slate-600">{SKY_LABEL[hourSkies[hover]]}</span>
         )}
       </figcaption>
-      <div
-        className="relative mt-1 touch-pan-y select-none"
-        style={{
-          marginLeft: `${PLOT_INSET.left}%`,
-          marginRight: `${PLOT_INSET.right}%`,
-        }}
-        onPointerMove={(event) => locate(event.clientX, event.currentTarget)}
-        onPointerDown={(event) => locate(event.clientX, event.currentTarget)}
-        onPointerLeave={() => onHover(null)}
-      >
-        {/* Un résumé par jour */}
-        <div className="relative h-[4.5rem]">
-          {days.map((day) => (
-            <div
-              key={day.index}
-              className="absolute top-0 flex flex-col items-center gap-0.5 overflow-hidden px-0.5 text-center"
-              style={{
-                left: pct(day.index),
-                width: pct(Math.min(24, hours - day.index)),
-              }}
-            >
-              {day.sky ? (
-                <SkyIcon kind={day.sky} size={22} />
-              ) : (
-                <span className="h-[22px]" />
-              )}
-              <span
-                className={`text-[11px] font-semibold tabular-nums leading-none ${day.snowCm >= 1 ? 'text-blue-700' : 'text-slate-300'}`}
-              >
-                {day.snowCm >= 1 ? `+${Math.round(day.snowCm)} cm` : '–'}
-              </span>
-              {day.rainMm >= 1 && (
-                <span className="text-[10px] font-medium leading-none text-orange-600">
-                  pluie {Math.round(day.rainMm)} mm
-                </span>
-              )}
-              {day.surface && (
-                <span
-                  className={`max-w-full truncate rounded px-1 text-[10px] leading-4 ${SURFACE[day.surface].className}`}
-                  title={SURFACE[day.surface].label}
-                >
-                  {SURFACE[day.surface].label}
-                </span>
-              )}
-            </div>
-          ))}
+      <div className="mt-1 flex gap-2">
+        <div className="w-14 shrink-0 sm:w-28">
+          <Label row="date">{''}</Label>
+          <Label row="sky" short="Ciel">
+            Ciel du jour
+          </Label>
+          <Label row="snow" short="Neige">
+            Neige tombée
+          </Label>
+          <Label row="rain">Pluie</Label>
+          <Label row="surface" short="Qualité">
+            Qualité de la neige
+          </Label>
+          <Label row="hourly" short="Par heure">
+            Ciel heure par heure
+          </Label>
         </div>
-        {/* Le ciel heure par heure */}
-        <div className="relative flex h-4 overflow-hidden rounded">
-          {hourSkies.map((sky, index) => (
-            <div
-              key={index}
-              className="h-full flex-1"
-              style={{ background: SKY_COLOR[sky] }}
-            />
-          ))}
+        <div
+          className="relative min-w-0 flex-1 touch-pan-y select-none"
+          onPointerMove={(event) => locate(event.clientX, event.currentTarget)}
+          onPointerDown={(event) => locate(event.clientX, event.currentTarget)}
+          onPointerLeave={() => onHover(null)}
+        >
+          {/* Passé corrigé par les relevés : fond grisé sur toute la hauteur */}
           {observedHours > 0 && (
             <div
-              className="absolute inset-y-0 left-0 bg-slate-900/10"
+              className="absolute inset-y-0 left-0 rounded-l bg-slate-100"
               style={{ width: pct(Math.min(hours, observedHours)) }}
             />
           )}
@@ -135,20 +168,84 @@ export const WeatherStrip = ({
             day.index > 0 ? (
               <div
                 key={day.index}
-                className="absolute inset-y-0 w-px bg-white"
+                className="absolute inset-y-0 w-px bg-slate-200"
                 style={{ left: pct(day.index) }}
               />
             ) : null,
           )}
+          <div className="relative">
+            {row('date', (day) => (
+              <span className="truncate text-[11px] text-slate-500">
+                <Both short={day.label.replace(/^\D+/, '')} long={day.label} />
+              </span>
+            ))}
+            {row('sky', (day) =>
+              day.sky ? <SkyIcon kind={day.sky} size={22} /> : <Dash />,
+            )}
+            {row('snow', (day) =>
+              day.snowCm >= 1 ? (
+                <span className="truncate text-[11px] font-semibold tabular-nums text-blue-700">
+                  <Both
+                    short={`+${Math.round(day.snowCm)}`}
+                    long={`+${Math.round(day.snowCm)} cm`}
+                  />
+                </span>
+              ) : (
+                <Dash />
+              ),
+            )}
+            {row('rain', (day) =>
+              day.rainMm >= 1 ? (
+                <span className="truncate text-[11px] font-semibold tabular-nums text-orange-600">
+                  <Both
+                    short={`${Math.round(day.rainMm)}`}
+                    long={`${Math.round(day.rainMm)} mm`}
+                  />
+                </span>
+              ) : (
+                <Dash />
+              ),
+            )}
+            {row('surface', (day) =>
+              day.surface ? (
+                <span
+                  className="h-3 w-full max-w-full truncate rounded text-center text-[10px] leading-4 sm:h-auto sm:w-auto sm:px-1"
+                  style={{
+                    background: SURFACE[day.surface].background,
+                    color: SURFACE[day.surface].color,
+                  }}
+                  title={SURFACE[day.surface].label}
+                >
+                  <span className="hidden sm:inline">
+                    {SURFACE[day.surface].label}
+                  </span>
+                </span>
+              ) : (
+                <Dash />
+              ),
+            )}
+            <div className={`flex items-center ${ROWS.hourly}`}>
+              <div className="flex h-4 w-full overflow-hidden rounded">
+                {hourSkies.map((sky, index) => (
+                  <div
+                    key={index}
+                    className="h-full flex-1"
+                    style={{ background: SKY_COLOR[sky] }}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+          {/* Maintenant et survol : sur toute la hauteur */}
           {nowIndex >= 0 && nowIndex < hours && (
             <div
-              className="absolute inset-y-0 border-l border-dashed border-night"
+              className="pointer-events-none absolute inset-y-0 border-l-[1.5px] border-dashed border-night"
               style={{ left: pct(nowIndex) }}
             />
           )}
           {hover !== null && (
             <div
-              className="absolute inset-y-0 w-px bg-slate-700"
+              className="pointer-events-none absolute inset-y-0 w-px bg-slate-700"
               style={{ left: pct(hover + 0.5) }}
             />
           )}
@@ -156,9 +253,19 @@ export const WeatherStrip = ({
       </div>
       <ChartLegend
         items={(Object.keys(SKY_COLOR) as SkyKind[])
-          .filter((sky) => used.includes(sky))
+          .filter((sky) => used.has(sky))
           .map((sky) => ({ color: SKY_COLOR[sky], label: SKY_LABEL[sky] }))}
       />
+      <div className="sm:hidden">
+        <ChartLegend
+          items={(Object.keys(SURFACE) as Surface[])
+            .filter((surface) => days.some((day) => day.surface === surface))
+            .map((surface) => ({
+              color: SURFACE[surface].background,
+              label: SURFACE[surface].label,
+            }))}
+        />
+      </div>
     </figure>
   );
 };

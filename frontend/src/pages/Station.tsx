@@ -276,12 +276,13 @@ const SeriesCharts = ({
 
   const layer = hover === null ? '' : series.cloudLayer[hover];
   const bandsByDate = new Map(days.map((day) => [day.date, day.bands]));
-  const stripDays: StripDay[] = dayStarts.map(({ index }) => {
+  const stripDays: StripDay[] = dayStarts.map(({ index, label }) => {
     const day = bandsByDate.get(timeAt(series.start, index).slice(0, 10))?.[
       band
     ];
     return {
       index,
+      label,
       sky: day ? skyOf(day) : undefined,
       surface: day?.surface,
       snowCm: sum(series.snowCm, index, index + 24),
@@ -309,11 +310,13 @@ const SeriesCharts = ({
           : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
       </p>
       <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
-        <WeatherStrip
-          {...shared}
-          hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
-          days={stripDays}
-        />
+        <div className="lg:col-span-2">
+          <WeatherStrip
+            {...shared}
+            hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
+            days={stripDays}
+          />
+        </div>
         <TimeChart
           {...shared}
           title="Température"
