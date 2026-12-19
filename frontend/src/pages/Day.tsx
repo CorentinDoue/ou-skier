@@ -99,7 +99,7 @@ export const DayPage = () => {
       {ranked[0] && (
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <ConfidenceTag confidence={ranked[0].day.confidence} />
-          <span>Classement corrigé du temps de route</span>
+          <span>Classement par compromis trajet / conditions</span>
         </div>
       )}
       {ranked.length === 0 ? (

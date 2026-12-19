@@ -88,16 +88,19 @@ describe('planDay', () => {
     expect(plan.byPractice.nordic?.station.id).toBe('les-saisies');
     expect(plan.best?.practice).toBe('nordic');
     expect(plan.best?.station.id).toBe('les-saisies');
-    // Ce que l'on aurait eu sans faire la route.
-    expect(plan.closer?.station.id).toBe('chamrousse');
-    expect(plan.closer?.practice).toBe('piste');
+    // Ici la meilleure note est aussi le meilleur compromis.
+    expect(plan.topConditions?.station.id).toBe('les-saisies');
+    expect(plan.topConditions?.practice).toBe('nordic');
   });
 
   it('restreint à une pratique sur demande', () => {
     const plan = planDay(forecast, '2026-12-19', GRENOBLE, 'piste');
     expect(plan.best?.station.id).toBe('chamrousse');
     expect(Object.keys(plan.byPractice)).toEqual(['piste']);
-    expect(plan.closer).toBeUndefined();
+    // Meilleure note en piste : Les Saisies (74), plus loin que le
+    // compromis retenu (Chamrousse, 70).
+    expect(plan.topConditions?.station.id).toBe('les-saisies');
+    expect(plan.topConditions?.result.score).toBe(74);
   });
 
   it('depuis Praz, Les Saisies passent devant partout', () => {

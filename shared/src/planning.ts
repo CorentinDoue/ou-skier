@@ -150,10 +150,11 @@ export interface DayPlan {
   /** Pratique la plus adaptée ce jour-là, et où */
   best?: RankedStation;
   /**
-   * Meilleure option plus proche que la recommandation, quand celle-ci fait
-   * faire de la route : sert à dire ce que la route fait gagner.
+   * Meilleures conditions du jour, quelle que soit la route : la plus haute
+   * note (à égalité, la plus proche). `best`, lui, est le meilleur compromis
+   * entre trajet et conditions.
    */
-  closer?: RankedStation;
+  topConditions?: RankedStation;
 }
 
 /** Note en dessous de laquelle aucune pratique n'est recommandée. */
@@ -178,8 +179,8 @@ export const planDay = (
     if (top) byPractice[practice] = top;
   }
   const best = pickBest(candidates);
-  const [closer] = candidates
-    .filter((item) => best !== undefined && item.driveMin < best.driveMin)
-    .sort((a, b) => b.result.score - a.result.score);
-  return { date, byPractice, best, closer };
+  const [topConditions] = [...candidates].sort(
+    (a, b) => b.result.score - a.result.score || a.driveMin - b.driveMin,
+  );
+  return { date, byPractice, best, topConditions };
 };

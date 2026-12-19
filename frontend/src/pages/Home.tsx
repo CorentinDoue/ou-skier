@@ -280,9 +280,13 @@ const DayCard = ({
   window?: HourWindow;
 }) => {
   const reco = window ? 'Reco du créneau :' : 'Reco du jour :';
-  const { best, closer } = plan;
+  const { best, topConditions } = plan;
   const worthIt = best !== undefined && best.result.score >= WORTH_IT_SCORE;
-  const gain = best && closer ? best.result.score - closer.result.score : 0;
+  const sameAsTop =
+    topConditions !== undefined &&
+    best !== undefined &&
+    topConditions.station.id === best.station.id &&
+    topConditions.practice === best.practice;
   const options: RankedStation[] =
     filter === 'all'
       ? Object.values(plan.byPractice)
@@ -332,11 +336,38 @@ const DayCard = ({
             <p className="mt-1 text-xs text-slate-500">
               {formatDrive(best.driveMin)}
               {best.driveMin > 0 && ' de route'}
-              {worthIt &&
-                closer &&
-                gain > 0 &&
-                ` · +${gain} points par rapport à ${closer.station.name} (${formatDrive(closer.driveMin)})`}
             </p>
+            {worthIt && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 ring-1 ring-emerald-200">
+                  {sameAsTop
+                    ? 'Meilleures conditions et meilleur compromis trajet / conditions'
+                    : 'Meilleur compromis trajet / conditions'}
+                </span>
+                {!sameAsTop && topConditions && (
+                  <Link
+                    to="/station/$id"
+                    params={{ id: topConditions.station.id }}
+                    className="rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-900 ring-1 ring-sky-200"
+                  >
+                    Meilleures conditions : {topConditions.station.name}
+                    {filter === 'all' &&
+                      topConditions.practice !== best.practice &&
+                      ` (${PRACTICE_LABEL[topConditions.practice].toLowerCase()})`}{' '}
+                    · {topConditions.result.score} ·{' '}
+                    {formatDrive(topConditions.driveMin)}
+                  </Link>
+                )}
+                <Link
+                  to="/jour/$date"
+                  params={{ date: plan.date }}
+                  search={{ p: best.practice }}
+                  className="font-medium text-night underline decoration-slate-300 underline-offset-2"
+                >
+                  Classement trajet / conditions ›
+                </Link>
+              </div>
+            )}
             <div className="mt-1.5">
               <Conditions band={bandFor(best.day, best.practice)} />
             </div>
