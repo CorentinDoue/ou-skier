@@ -6,8 +6,11 @@ import {
   STATIONS_BY_ID,
   gridPoints,
   type Forecast,
+  type HourWindow,
   type SkyKind,
   type SnowMap,
+  type SnowMapDay,
+  type SnowMapSlot,
 } from '@ski-planner/shared';
 import { useNavigate } from '@tanstack/react-router';
 import L from 'leaflet';
@@ -95,25 +98,50 @@ const Legend = ({ layer }: { layer: LayerId }) => {
   );
 };
 
-const NOTES: Record<LayerId, string> = {
-  depth:
-    'Estimation d’après les hauteurs mesurées (points) et l’altitude de chaque maille. Dernier relevé, indépendant du jour choisi.',
-  fresh:
-    'Cumul de neige prévu sur trois jours, jour choisi compris (modèle Open-Meteo, mailles d’environ 3 km).',
-  sky: 'Ciel dominant du jour par maille (modèle Open-Meteo).',
+const hoursText = ([from, to]: HourWindow): string =>
+  `entre ${from} h et ${to} h`;
+
+const note = (
+  layer: LayerId,
+  day: SnowMapDay | undefined,
+  slot: SnowMapSlot | undefined,
+): string => {
+  if (layer === 'depth') {
+    return 'Estimation d’après les hauteurs mesurées (points) et l’altitude de chaque maille. Dernier relevé, indépendant du jour choisi.';
+  }
+  if (layer === 'fresh') {
+    return slot
+      ? `Neige prévue ${hoursText(slot.window)} (modèle Open-Meteo, mailles d’environ 3 km).`
+      : 'Cumul de neige prévu sur trois jours, jour choisi compris (modèle Open-Meteo, mailles d’environ 3 km).';
+  }
+  if (slot) {
+    return `Ciel dominant ${hoursText(slot.window)}, par maille (modèle Open-Meteo).`;
+  }
+  return day?.slots
+    ? 'Ciel dominant entre 8 h et 17 h, par maille (modèle Open-Meteo).'
+    : 'Ciel dominant du jour, nuit comprise, par maille (modèle Open-Meteo).';
 };
+
+/** Données du créneau choisi, si la carte le détaille. */
+const slotOf = (
+  day: SnowMapDay | undefined,
+  slot: number | undefined,
+): SnowMapSlot | undefined =>
+  slot === undefined ? undefined : day?.slots?.[slot];
 
 const MapView = ({
   map,
   forecast,
   layer,
   date,
+  slot,
   practice,
 }: {
   map: SnowMap;
   forecast: Forecast;
   layer: LayerId;
   date: string;
+  slot: number | undefined;
   practice: PracticeFilter;
 }) => {
   const container = useRef<HTMLDivElement>(null);
@@ -157,6 +185,7 @@ const MapView = ({
     group.clearLayers();
     const { grid } = map;
     const day = map.days.find((item) => item.date === date);
+    const detail = slotOf(day, slot);
 
     // Neige fraîche et météo ne sont cartographiées que sur quelques jours.
     const cells = layer === 'depth' || day ? gridPoints(grid) : [];
@@ -168,11 +197,15 @@ const MapView = ({
         color = scaleColor(DEPTH_SCALE, value);
         text = `≈ ${value} cm au sol`;
       } else if (layer === 'fresh') {
-        const value = day?.freshCm[index] ?? 0;
+        const value = detail
+          ? (detail.snowCm[index] ?? 0)
+          : (day?.freshCm[index] ?? 0);
         color = scaleColor(FRESH_SCALE, value);
-        text = `${value} cm en 3 jours`;
+        text = detail
+          ? `${value} cm ${hoursText(detail.window)}`
+          : `${value} cm en 3 jours`;
       } else {
-        const kind = SKY_KINDS[day?.sky[index] ?? 2] ?? 'cloud';
+        const kind = SKY_KINDS[(detail ?? day)?.sky[index] ?? 2] ?? 'cloud';
         color = SKY_COLOR[kind];
         text = SKY_LABEL[kind];
       }
@@ -262,7 +295,7 @@ const MapView = ({
         .bindPopup(popup)
         .addTo(group);
     }
-  }, [map, forecast, layer, date, practice, navigate]);
+  }, [map, forecast, layer, date, slot, practice, navigate]);
 
   return (
     <div
@@ -279,10 +312,13 @@ const MapView = ({
 const SnowMapSection = ({
   forecast,
   date,
+  slot,
   practice,
 }: {
   forecast: Forecast;
   date: string;
+  /** Créneau choisi (0 à 2) ; la journée entière sinon */
+  slot?: number;
   practice: PracticeFilter;
 }) => {
   const { data: map, isPending } = useSnowMap();
@@ -295,12 +331,18 @@ const SnowMapSection = ({
       </p>
     );
   }
-  const mapped = layer === 'depth' || map.days.some((day) => day.date === date);
+  const day = map.days.find((item) => item.date === date);
+  const mapped = layer === 'depth' || day !== undefined;
+  const detail = slotOf(day, slot);
+  const window = detail?.window;
+  // Carte publiée avant le détail par créneau : elle montre la journée.
+  const missingSlot = layer !== 'depth' && slot !== undefined && !detail;
   return (
     <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
       <div className="space-y-2 px-4 pb-2 pt-3">
         <h2 className="font-semibold">
           Carte · {formatDay(date).toLowerCase()}
+          {window && layer !== 'depth' && ` · ${window[0]} h–${window[1]} h`}
         </h2>
         <Tabs<LayerId> options={LAYERS} value={layer} onChange={setLayer} />
       </div>
@@ -309,14 +351,18 @@ const SnowMapSection = ({
         forecast={forecast}
         layer={layer}
         date={date}
+        slot={slot}
         practice={practice}
       />
       <div className="space-y-2 px-4 py-3">
         <Legend layer={layer} />
         <p className="text-xs text-slate-500">
           {mapped
-            ? NOTES[layer]
+            ? note(layer, day, detail)
             : 'Cette couche n’est cartographiée que sur les sept prochains jours.'}{' '}
+          {mapped &&
+            missingSlot &&
+            'Pas encore de détail par créneau sur la carte : elle montre la journée. '}
           Les pastilles donnent la{' '}
           {practice === 'all'
             ? 'meilleure note de chaque station'

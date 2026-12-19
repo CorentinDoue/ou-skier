@@ -1,10 +1,14 @@
 import {
   SKY_KINDS,
+  type HourWindow,
   type MapGrid,
   type SnowMap,
+  type SnowMapSlot,
   type SnowPoint,
 } from '../types';
-import { skyFromCode } from './sky';
+import { daysBetween } from '../time';
+import { SKI_DAY, SLOTS, SLOT_DAYS } from './daily';
+import { skyFromCode, skyFromTotals } from './sky';
 
 /**
  * Emprise de la carte : des Préalpes de Grenoble au Mont-Blanc et au
@@ -117,6 +121,15 @@ export const estimateDepth = (
   return Math.max(0, Math.round(fit.intercept + fit.slope * alt));
 };
 
+/** Cumuls d'une fenêtre horaire d'un jour, par maille. */
+export interface GridWindow {
+  window: HourWindow;
+  snowCm: number[];
+  rainMm: number[];
+  precipMm: number[];
+  sunFrac: number[];
+}
+
 /** Prévisions journalières du modèle sur chaque maille de la grille. */
 export interface GridWeather {
   elevM: number[];
@@ -125,8 +138,82 @@ export interface GridWeather {
     snowfallCm: number[];
     weatherCode: number[];
     sunFrac: number[];
+    /**
+     * Journée de ski (8 h–17 h) puis ses trois créneaux, d'après les
+     * prévisions horaires. Absent des relevés antérieurs.
+     */
+    windows?: GridWindow[];
   }[];
 }
+
+/** Série horaire d'une maille (heure de Paris, `YYYY-MM-DDTHH:00`). */
+export interface HourlyCell {
+  time: string[];
+  snowCm: (number | null)[];
+  rainMm: (number | null)[];
+  precipMm: (number | null)[];
+  sunshineS: (number | null)[];
+}
+
+const round1 = (value: number): number => Math.round(value * 10) / 10;
+
+/**
+ * Cumule les heures d'une fenêtre pour chaque maille, avec la même convention
+ * que les stations : la fenêtre [8, 11] prend les heures 8, 9 et 10. Renvoie
+ * `undefined` si une heure manque pour une maille.
+ */
+export const gridWindow = (
+  cells: HourlyCell[],
+  date: string,
+  window: HourWindow,
+): GridWindow | undefined => {
+  const [from, to] = window;
+  const hours = to - from;
+  const result: GridWindow = {
+    window,
+    snowCm: [],
+    rainMm: [],
+    precipMm: [],
+    sunFrac: [],
+  };
+  for (const cell of cells) {
+    const start = cell.time.indexOf(
+      `${date}T${String(from).padStart(2, '0')}:00`,
+    );
+    if (start < 0 || start + hours > cell.time.length) return undefined;
+    const total = (series: (number | null)[]): number =>
+      series
+        .slice(start, start + hours)
+        .reduce<number>((sum, value) => sum + (value ?? 0), 0);
+    result.snowCm.push(round1(total(cell.snowCm)));
+    result.rainMm.push(round1(total(cell.rainMm)));
+    result.precipMm.push(round1(total(cell.precipMm)));
+    result.sunFrac.push(
+      Math.round(Math.min(1, total(cell.sunshineS) / (hours * 3600)) * 100) /
+        100,
+    );
+  }
+  return result;
+};
+
+/** Fenêtres d'un jour : la journée de ski, puis ses créneaux. */
+export const MAP_WINDOWS: HourWindow[] = [SKI_DAY, ...SLOTS];
+
+const skyIndexes = (source: GridWindow): number[] =>
+  source.snowCm.map((snowCm, cell) =>
+    SKY_KINDS.indexOf(
+      skyFromTotals({
+        snowCm,
+        rainMm: source.rainMm[cell] ?? 0,
+        precipMm: source.precipMm[cell] ?? 0,
+        sunFrac: source.sunFrac[cell] ?? 0,
+        hours: source.window[1] - source.window[0],
+      }),
+    ),
+  );
+
+const sameWindow = (a: HourWindow, b: HourWindow): boolean =>
+  a[0] === b[0] && a[1] === b[1];
 
 /** Jours de chute cumulés dans la couche « neige fraîche ». */
 const FRESH_DAYS = 3;
@@ -147,6 +234,23 @@ export const buildSnowMap = (args: {
       Math.max(0, index - FRESH_DAYS + 1),
       index + 1,
     );
+    const find = (wanted: HourWindow): GridWindow | undefined =>
+      day.windows?.find((item) => sameWindow(item.window, wanted));
+    // Le ciel du jour porte sur les heures de ski, comme celui des stations :
+    // une chute nocturne ne fait pas d'une journée de soleil une journée de neige.
+    const skiDay = find(SKI_DAY);
+    const slots: SnowMapSlot[] = [];
+    if (daysBetween(today, day.date) < SLOT_DAYS) {
+      for (const wanted of SLOTS) {
+        const slot = find(wanted);
+        if (!slot) break;
+        slots.push({
+          window: wanted,
+          snowCm: slot.snowCm.map((value) => Math.round(value)),
+          sky: skyIndexes(slot),
+        });
+      }
+    }
     return [
       {
         date: day.date,
@@ -155,11 +259,14 @@ export const buildSnowMap = (args: {
             window.reduce((sum, item) => sum + (item.snowfallCm[cell] ?? 0), 0),
           ),
         ),
-        sky: cells.map((_, cell) =>
-          SKY_KINDS.indexOf(
-            skyFromCode(day.weatherCode[cell] ?? 3, day.sunFrac[cell] ?? 0),
-          ),
-        ),
+        sky: skiDay
+          ? skyIndexes(skiDay)
+          : cells.map((_, cell) =>
+              SKY_KINDS.indexOf(
+                skyFromCode(day.weatherCode[cell] ?? 3, day.sunFrac[cell] ?? 0),
+              ),
+            ),
+        ...(slots.length === SLOTS.length ? { slots } : {}),
       },
     ];
   });

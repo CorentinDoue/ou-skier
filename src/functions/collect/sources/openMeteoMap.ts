@@ -1,4 +1,12 @@
-import { MAP_GRID, gridPoints, type GridWeather } from '@ski-planner/shared';
+import {
+  MAP_GRID,
+  MAP_WINDOWS,
+  gridPoints,
+  gridWindow,
+  type GridWeather,
+  type GridWindow,
+  type HourlyCell,
+} from '@ski-planner/shared';
 
 const ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 const DAILY = [
@@ -6,6 +14,16 @@ const DAILY = [
   'weather_code',
   'sunshine_duration',
   'daylight_duration',
+] as const;
+/**
+ * Heures de ski et créneaux : le ciel et la neige de la carte portent sur les
+ * mêmes heures que ceux des stations, pas sur toute la journée.
+ */
+const HOURLY = [
+  'snowfall',
+  'rain',
+  'precipitation',
+  'sunshine_duration',
 ] as const;
 const MAX_POINTS_PER_REQUEST = 100;
 /**
@@ -21,6 +39,7 @@ const FORECAST_DAYS = 7;
 interface DailyLocation {
   elevation: number;
   daily: { time: string[] } & Record<string, (number | null)[]>;
+  hourly?: { time: string[] } & Record<string, (number | null)[]>;
 }
 
 export const buildMapUrl = (points: { lat: number; lon: number }[]): string => {
@@ -28,6 +47,7 @@ export const buildMapUrl = (points: { lat: number; lon: number }[]): string => {
     latitude: points.map((point) => point.lat).join(','),
     longitude: points.map((point) => point.lon).join(','),
     daily: DAILY.join(','),
+    hourly: HOURLY.join(','),
     past_days: String(PAST_DAYS),
     forecast_days: String(FORECAST_DAYS),
     timezone: 'Europe/Paris',
@@ -36,7 +56,8 @@ export const buildMapUrl = (points: { lat: number; lon: number }[]): string => {
 };
 
 /**
- * Prévisions journalières sur la grille de la carte : chutes de neige et ciel.
+ * Prévisions sur la grille de la carte : chutes de neige et ciel, par jour et
+ * sur les heures de ski.
  * Un seul modèle (le meilleur disponible par maille) : la carte donne une vue
  * d'ensemble, pas une note.
  */
@@ -72,6 +93,18 @@ export const fetchOpenMeteoMap = async (
     locations.push(...list);
   }
   const dates = locations[0]?.daily.time ?? [];
+  const cells: HourlyCell[] = locations.map(({ hourly }) => ({
+    time: hourly?.time ?? [],
+    snowCm: hourly?.snowfall ?? [],
+    rainMm: hourly?.rain ?? [],
+    precipMm: hourly?.precipitation ?? [],
+    sunshineS: hourly?.sunshine_duration ?? [],
+  }));
+  const windowsOn = (date: string): GridWindow[] =>
+    MAP_WINDOWS.flatMap((window) => {
+      const result = gridWindow(cells, date, window);
+      return result ? [result] : [];
+    });
   return {
     elevM: locations.map((location) => location.elevation),
     days: dates.map((date, day) => ({
@@ -89,6 +122,7 @@ export const fetchOpenMeteoMap = async (
           ? Math.round(Math.min(1, sun / daylight) * 100) / 100
           : 0;
       }),
+      windows: windowsOn(date),
     })),
   };
 };

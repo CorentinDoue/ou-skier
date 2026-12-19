@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { BandDay, SnowPoint } from '../types';
+import { SKY_KINDS, type BandDay, type SnowPoint } from '../types';
 import { skyFromCode, skyOf } from './sky';
-import { MAP_GRID, buildSnowMap, estimateDepth, gridPoints } from './snowMap';
+import {
+  MAP_GRID,
+  MAP_WINDOWS,
+  buildSnowMap,
+  estimateDepth,
+  gridPoints,
+  gridWindow,
+  type HourlyCell,
+} from './snowMap';
 
 const point = (
   altM: number,
@@ -123,5 +131,96 @@ describe('carte', () => {
         Math.abs(cell.lat - 45.1) < 0.03 && Math.abs(cell.lon - 5.9) < 0.04,
     );
     expect(map.depthCm[near]).toBe(80);
+  });
+});
+
+describe('carte par créneau', () => {
+  const cells = gridPoints(MAP_GRID).length;
+  const fill = (value: number): number[] => Array(cells).fill(value);
+  /** 30 cm entre 0 h et 6 h, soleil de 8 h à 14 h, puis averse éventuelle. */
+  const hourly = (date: string, afternoonSnow: boolean): HourlyCell => {
+    const hours = Array.from({ length: 24 }, (_, hour) => hour);
+    const shower = (hour: number): boolean =>
+      afternoonSnow && hour >= 14 && hour < 17;
+    return {
+      time: hours.map((hour) => `${date}T${String(hour).padStart(2, '0')}:00`),
+      snowCm: hours.map((hour) => (hour < 6 ? 5 : shower(hour) ? 1.5 : 0)),
+      rainMm: hours.map(() => 0),
+      precipMm: hours.map((hour) => (hour < 6 ? 4 : shower(hour) ? 1 : 0)),
+      sunshineS: hours.map((hour) => (hour >= 8 && hour < 14 ? 3600 : 0)),
+    };
+  };
+  /** Fenêtres d'une maille, recopiées sur toute la grille. */
+  const windowsOf = (cell: HourlyCell, date: string) =>
+    MAP_WINDOWS.map((window) => {
+      const result = gridWindow([cell], date, window);
+      if (!result) throw new Error('fenêtre manquante');
+      return {
+        window,
+        snowCm: fill(result.snowCm[0] ?? 0),
+        rainMm: fill(result.rainMm[0] ?? 0),
+        precipMm: fill(result.precipMm[0] ?? 0),
+        sunFrac: fill(result.sunFrac[0] ?? 0),
+      };
+    });
+  const mapOf = (afternoonSnow: boolean) =>
+    buildSnowMap({
+      grid: MAP_GRID,
+      weather: {
+        elevM: fill(1600),
+        days: ['2026-12-20', '2026-12-23'].map((date) => ({
+          date,
+          snowfallCm: fill(30),
+          // Code journalier « neige » : il retient la chute de la nuit.
+          weatherCode: fill(73),
+          sunFrac: fill(0.6),
+          windows: windowsOf(hourly(date, afternoonSnow), date),
+        })),
+      },
+      points: [],
+      today: '2026-12-19',
+      now: new Date('2026-12-19T10:00:00Z'),
+    });
+  const sky = (indexes: number[] | undefined): string | undefined =>
+    SKY_KINDS[indexes?.[0] ?? -1];
+
+  it('cumule les heures de la fenêtre seulement', () => {
+    const cell = hourly('2026-12-20', true);
+    const [skiDay, morning, , afternoon] = MAP_WINDOWS.map((window) =>
+      gridWindow([cell], '2026-12-20', window),
+    );
+    expect(skiDay?.snowCm).toEqual([4.5]);
+    expect(morning?.snowCm).toEqual([0]);
+    expect(morning?.sunFrac).toEqual([1]);
+    expect(afternoon?.snowCm).toEqual([4.5]);
+    expect(gridWindow([cell], '2026-12-21', [8, 11])).toBeUndefined();
+  });
+
+  it('ne colore pas en neige une journée de soleil après une chute nocturne', () => {
+    const [sunday] = mapOf(false).days;
+    expect(sky(sunday?.sky)).toBe('partly');
+    expect(sunday?.slots?.map((slot) => sky(slot.sky))).toEqual([
+      'sun',
+      'sun',
+      'cloud',
+    ]);
+    // Le cumul de trois jours garde la chute de la nuit.
+    expect(sunday?.freshCm[0]).toBe(30);
+  });
+
+  it('détaille les trois créneaux des trois premiers jours', () => {
+    const [sunday, later] = mapOf(true).days;
+    expect(sunday?.slots?.map((slot) => slot.window)).toEqual([
+      [8, 11],
+      [11, 14],
+      [14, 17],
+    ]);
+    expect(sunday?.slots?.map((slot) => sky(slot.sky))).toEqual([
+      'sun',
+      'sun',
+      'snow',
+    ]);
+    expect(sunday?.slots?.map((slot) => slot.snowCm[0])).toEqual([0, 0, 5]);
+    expect(later?.slots).toBeUndefined();
   });
 });

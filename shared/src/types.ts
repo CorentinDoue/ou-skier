@@ -402,12 +402,26 @@ export interface MapGrid {
   skipNorthWest?: { lat: number; lon: number };
 }
 
+/** Un créneau de la journée sur la carte (8 h–11 h, 11 h–14 h, 14 h–17 h). */
+export interface SnowMapSlot {
+  window: HourWindow;
+  /** Neige tombée pendant le créneau (cm), par maille */
+  snowCm: number[];
+  /** Ciel dominant du créneau, indice dans `SKY_KINDS`, par maille */
+  sky: number[];
+}
+
 export interface SnowMapDay {
   date: string;
   /** Neige tombée sur trois jours, ce jour compris (cm), par maille */
   freshCm: number[];
-  /** Ciel dominant, indice dans `SKY_KINDS`, par maille */
+  /**
+   * Ciel dominant, indice dans `SKY_KINDS`, par maille : sur les heures de
+   * ski (8 h–17 h) quand elles sont connues, sinon sur toute la journée.
+   */
   sky: number[];
+  /** Détail des trois créneaux, pour les trois premiers jours */
+  slots?: SnowMapSlot[];
 }
 
 /** Couches de la carte, publiées en fichier statique. */
