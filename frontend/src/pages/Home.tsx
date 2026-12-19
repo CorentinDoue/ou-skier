@@ -1,6 +1,8 @@
 import {
   PRACTICE_ACTIVITY,
   PRACTICE_LABEL,
+  PRACTICE_SHORT,
+  PRACTICES,
   WORTH_IT_SCORE,
   forecastAtSlot,
   planDay,
@@ -16,7 +18,7 @@ import {
   type RankedStation,
 } from '@ski-planner/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import { PracticeIcon, SkyIcon } from '../components/icons';
 import {
   Conditions,
@@ -262,9 +264,37 @@ const OptionRow = ({
   );
 };
 
-/** Nombre de stations listées sous la recommandation d'une discipline. */
-const TOP_STATIONS = 5;
+/** Nombre d'options listées sous la recommandation, pour une discipline. */
+const NEXT_OPTIONS = 4;
 
+/** Badge de la recommandation, en bas de sa tuile. */
+const Badge = ({
+  tone,
+  title,
+  children,
+}: {
+  tone: 'green' | 'blue';
+  title: string;
+  children: ReactNode;
+}) => (
+  <span
+    title={title}
+    className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${
+      tone === 'green'
+        ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+        : 'bg-sky-50 text-sky-900 ring-sky-200'
+    }`}
+  >
+    {children}
+  </span>
+);
+
+/**
+ * Carte d'un jour (ou d'un créneau). En tête, la recommandation : le meilleur
+ * compromis trajet / conditions. Dessous, ce qui vient ensuite, sans la
+ * répéter : les autres disciplines (filtre « Toutes ») ou les options
+ * suivantes du classement (une discipline). En bas, le classement complet.
+ */
 const DayCard = ({
   plan,
   forecast,
@@ -282,18 +312,23 @@ const DayCard = ({
   const reco = window ? 'Reco du créneau :' : 'Reco du jour :';
   const { best, topConditions } = plan;
   const worthIt = best !== undefined && best.result.score >= WORTH_IT_SCORE;
-  const sameAsTop =
+  const topElsewhere =
     topConditions !== undefined &&
     best !== undefined &&
-    topConditions.station.id === best.station.id &&
-    topConditions.practice === best.practice;
-  const options: RankedStation[] =
-    filter === 'all'
-      ? Object.values(plan.byPractice)
-      : rankStations(forecast, plan.date, filter, origin).slice(
-          0,
-          TOP_STATIONS,
-        );
+    topConditions.result.score > best.result.score
+      ? topConditions
+      : undefined;
+  const rankingPractice = filter === 'all' ? best?.practice : filter;
+  const others: RankedStation[] = !best
+    ? []
+    : filter === 'all'
+      ? PRACTICES.flatMap((practice) => {
+          const entry = plan.byPractice[practice];
+          return entry && practice !== best.practice ? [entry] : [];
+        }).sort((a, b) => b.result.score - a.result.score)
+      : rankStations(forecast, plan.date, filter, origin)
+          .filter((entry) => entry.station.id !== best.station.id)
+          .slice(0, NEXT_OPTIONS);
   return (
     <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
       <div className="flex items-center justify-between gap-2 px-4 pt-3">
@@ -311,114 +346,123 @@ const DayCard = ({
       )}
 
       {best && (
-        <div className="flex items-start gap-3 px-4 py-3">
-          <ScoreBadge score={best.result.score} size="lg" why={why(best)} />
-          <div className="min-w-0">
-            {worthIt ? (
-              <p className="font-medium leading-snug">
-                <span className="text-slate-500">{reco}</span> aller faire{' '}
-                {PRACTICE_ACTIVITY[best.practice]}{' '}
-                <Link
-                  to="/station/$id"
-                  params={{ id: best.station.id }}
-                  className="underline decoration-slate-300 underline-offset-2"
-                >
-                  {best.station.at}
-                </Link>
-                .
-              </p>
-            ) : (
-              <p className="font-medium leading-snug text-slate-600">
-                <span className="text-slate-500">{reco}</span> rien de
-                convaincant, mieux vaut attendre.
-              </p>
-            )}
-            <p className="mt-1 text-xs text-slate-500">
-              {formatDrive(best.driveMin)}
-              {best.driveMin > 0 && ' de route'}
-            </p>
-            {worthIt && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 ring-1 ring-emerald-200">
-                  {sameAsTop
-                    ? 'Meilleures conditions et meilleur compromis trajet / conditions'
-                    : 'Meilleur compromis trajet / conditions'}
-                </span>
-                {!sameAsTop && topConditions && (
+        <div className="space-y-2 px-4 py-3">
+          <div className="flex items-start gap-3">
+            <ScoreBadge score={best.result.score} size="lg" why={why(best)} />
+            <div className="min-w-0">
+              {worthIt ? (
+                <p className="font-medium leading-snug">
+                  <span className="text-slate-500">{reco}</span> aller faire{' '}
+                  {PRACTICE_ACTIVITY[best.practice]}{' '}
                   <Link
                     to="/station/$id"
-                    params={{ id: topConditions.station.id }}
-                    className="rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-900 ring-1 ring-sky-200"
+                    params={{ id: best.station.id }}
+                    className="underline decoration-slate-300 underline-offset-2"
                   >
-                    Meilleures conditions : {topConditions.station.name}
-                    {filter === 'all' &&
-                      topConditions.practice !== best.practice &&
-                      ` (${PRACTICE_LABEL[topConditions.practice].toLowerCase()})`}{' '}
-                    · {topConditions.result.score} ·{' '}
-                    {formatDrive(topConditions.driveMin)}
+                    {best.station.at}
                   </Link>
-                )}
-                <Link
-                  to="/jour/$date"
-                  params={{ date: plan.date }}
-                  search={{ p: best.practice }}
-                  className="font-medium text-night underline decoration-slate-300 underline-offset-2"
-                >
-                  Classement trajet / conditions ›
-                </Link>
+                  .
+                </p>
+              ) : (
+                <p className="font-medium leading-snug text-slate-600">
+                  <span className="text-slate-500">{reco}</span> rien de
+                  convaincant, mieux vaut attendre.
+                </p>
+              )}
+              <p className="mt-1 text-xs text-slate-500">
+                {formatDrive(best.driveMin)}
+                {best.driveMin > 0 && ' de route'}
+              </p>
+              <div className="mt-1.5">
+                <Conditions band={bandFor(best.day, best.practice)} />
               </div>
-            )}
-            <div className="mt-1.5">
-              <Conditions band={bandFor(best.day, best.practice)} />
+              <p className="mt-1 text-sm text-slate-600">
+                {best.result.reasons.join(' · ')}
+              </p>
             </div>
-            <p className="mt-1 text-sm text-slate-600">
-              {best.result.reasons.join(' · ')}
-            </p>
           </div>
-        </div>
-      )}
-      {best && worthIt && !window && (
-        <div className="px-4 pb-3">
-          <SlotStrip slots={best.day.slots} practice={best.practice} />
+          {worthIt && !window && (
+            <SlotStrip slots={best.day.slots} practice={best.practice} />
+          )}
+          {worthIt && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                tone="green"
+                title="Le meilleur équilibre entre le temps de route et les conditions"
+              >
+                Meilleur compromis
+              </Badge>
+              {topElsewhere ? (
+                <Link
+                  to="/station/$id"
+                  params={{ id: topElsewhere.station.id }}
+                >
+                  <Badge
+                    tone="blue"
+                    title="La meilleure note du jour, quel que soit le trajet"
+                  >
+                    Meilleure note : {topElsewhere.station.name}
+                    {topElsewhere.practice !== best.practice &&
+                      ` (${PRACTICE_SHORT[topElsewhere.practice]})`}{' '}
+                    {topElsewhere.result.score} ·{' '}
+                    {formatDrive(topElsewhere.driveMin)}
+                  </Badge>
+                </Link>
+              ) : (
+                <Badge
+                  tone="green"
+                  title="Aucune station ne fait mieux ce jour-là, même plus loin"
+                >
+                  Meilleure note
+                </Badge>
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {best && (
-        <ul className="divide-y divide-slate-100 border-t border-slate-100">
-          {options.map((entry) => (
-            <li key={`${entry.practice}-${entry.station.id}`}>
-              {filter === 'all' ? (
-                <OptionRow
-                  entry={entry}
-                  title={PRACTICE_LABEL[entry.practice]}
-                  subtitle={`${entry.station.name} · ${formatDrive(entry.driveMin)}`}
-                  date={plan.date}
-                  toRanking
-                />
-              ) : (
-                <OptionRow
-                  entry={entry}
-                  title={entry.station.name}
-                  subtitle={`${entry.station.massif} · ${formatDrive(entry.driveMin)}`}
-                  date={plan.date}
-                  toRanking={false}
-                />
-              )}
-            </li>
-          ))}
-          {filter !== 'all' && (
-            <li>
-              <Link
-                to="/jour/$date"
-                params={{ date: plan.date }}
-                search={{ p: filter }}
-                className="block px-4 py-2.5 text-sm font-medium text-night active:bg-slate-50"
-              >
-                Tout le classement ›
-              </Link>
-            </li>
-          )}
-        </ul>
+      {best && others.length > 0 && (
+        <>
+          <p className="border-t border-slate-100 px-4 pt-2.5 text-xs font-medium text-slate-500">
+            {filter === 'all' ? 'Autres disciplines' : 'Ensuite au classement'}
+          </p>
+          <ul className="divide-y divide-slate-100">
+            {others.map((entry) => (
+              <li key={`${entry.practice}-${entry.station.id}`}>
+                {filter === 'all' ? (
+                  <OptionRow
+                    entry={entry}
+                    title={PRACTICE_LABEL[entry.practice]}
+                    subtitle={`${entry.station.name} · ${formatDrive(entry.driveMin)}`}
+                    date={plan.date}
+                    toRanking
+                  />
+                ) : (
+                  <OptionRow
+                    entry={entry}
+                    title={entry.station.name}
+                    subtitle={`${entry.station.massif} · ${formatDrive(entry.driveMin)}`}
+                    date={plan.date}
+                    toRanking={false}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {best && rankingPractice && (
+        <Link
+          to="/jour/$date"
+          params={{ date: plan.date }}
+          search={{ p: rankingPractice }}
+          className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-night active:bg-slate-50"
+        >
+          Classement complet
+          {filter === 'all' &&
+            ` · ${PRACTICE_LABEL[rankingPractice].toLowerCase()}`}{' '}
+          ›
+        </Link>
       )}
     </section>
   );

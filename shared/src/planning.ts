@@ -16,21 +16,12 @@ export const PLANNING_DAYS = 16;
 export const planningDates = (today: string): string[] =>
   Array.from({ length: PLANNING_DAYS }, (_, index) => addDays(today, index));
 
-/** Points retirés à la note par minute de route au-delà de la franchise. */
-export const DRIVE_PENALTY = { freeMin: 30, pointsPerMin: 0.08 };
-
-/** Note corrigée du temps de route : sert au classement, pas à l'affichage. */
-export const rankingScore = (score: number, driveMin: number): number =>
-  score -
-  Math.max(0, driveMin - DRIVE_PENALTY.freeMin) * DRIVE_PENALTY.pointsPerMin;
-
 export interface RankedStation {
   station: Station;
   practice: Practice;
   day: DayForecast;
   result: PracticeScore;
   driveMin: number;
-  rankingScore: number;
 }
 
 /**
@@ -87,15 +78,19 @@ export const DEFAULT_DEPARTURES: Departure[] = [
   fromCatalog('station:praz-sur-arly', 'Praz-sur-Arly', 'praz'),
 ];
 
-/** Classe les stations pour un jour et une pratique, depuis un point de départ. */
+/**
+ * Classe les stations pour un jour et une pratique, depuis un point de départ,
+ * par compromis trajet / conditions (`rankByCompromise`) : la première est la
+ * recommandation.
+ */
 export const rankStations = (
   forecast: Forecast,
   date: string,
   practice: Practice,
   origin: Departure,
 ): RankedStation[] =>
-  forecast.stations
-    .flatMap((stationForecast): RankedStation[] => {
+  rankByCompromise(
+    forecast.stations.flatMap((stationForecast): RankedStation[] => {
       const station = STATIONS_BY_ID[stationForecast.stationId];
       const day = stationForecast.days.find((item) => item.date === date);
       const result = day?.practices[practice];
@@ -109,11 +104,10 @@ export const rankStations = (
           day,
           result,
           driveMin,
-          rankingScore: rankingScore(result.score, driveMin),
         },
       ];
-    })
-    .sort((a, b) => b.rankingScore - a.rankingScore);
+    }),
+  );
 
 /**
  * Gain de note exigé pour proposer une station plus lointaine : à note à peu
@@ -141,6 +135,23 @@ export const pickBest = (
     if (candidate.result.score - best.result.score >= needed) best = candidate;
   }
   return best;
+};
+
+/**
+ * Classement par compromis trajet / conditions : la même règle que la
+ * recommandation, appliquée de proche en proche (la meilleure, puis la
+ * meilleure des restantes…). La recommandation est toujours en tête.
+ */
+export const rankByCompromise = (
+  candidates: RankedStation[],
+): RankedStation[] => {
+  const rest = [...candidates];
+  const ranked: RankedStation[] = [];
+  for (let pick = pickBest(rest); pick; pick = pickBest(rest)) {
+    ranked.push(pick);
+    rest.splice(rest.indexOf(pick), 1);
+  }
+  return ranked;
 };
 
 export interface DayPlan {
@@ -175,10 +186,12 @@ export const planDay = (
   for (const practice of only ? [only] : PRACTICES) {
     const ranked = rankStations(forecast, date, practice, origin);
     candidates.push(...ranked);
-    const top = pickBest(ranked);
-    if (top) byPractice[practice] = top;
+    // Le classement est fait par compromis : sa tête est la recommandation.
+    if (ranked[0]) byPractice[practice] = ranked[0];
   }
-  const best = pickBest(candidates);
+  // Toujours l'une des recommandations par discipline : la carte du jour
+  // reste cohérente avec ses lignes par discipline.
+  const best = pickBest(Object.values(byPractice));
   const [topConditions] = [...candidates].sort(
     (a, b) => b.result.score - a.result.score || a.driveMin - b.driveMin,
   );

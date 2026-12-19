@@ -4,7 +4,7 @@ import {
   pickBest,
   planDay,
   planningDates,
-  rankingScore,
+  rankStations,
   toDeparture,
 } from './planning';
 import { STATIONS_BY_ID } from './stations';
@@ -75,9 +75,16 @@ const forecast: Forecast = {
 };
 
 describe('planDay', () => {
-  it('retire des points selon le temps de route', () => {
-    expect(rankingScore(80, 30)).toBe(80);
-    expect(rankingScore(80, 130)).toBe(72);
+  it('classe avec la même règle que la recommandation', () => {
+    const ranked = rankStations(forecast, '2026-12-19', 'piste', GRENOBLE);
+    // Chamrousse (70, plus près) devant Les Saisies (74, une heure de plus).
+    expect(ranked.map((item) => item.station.id)).toEqual([
+      'chamrousse',
+      'les-saisies',
+    ]);
+    expect(ranked[0]?.station.id).toBe(
+      planDay(forecast, '2026-12-19', GRENOBLE, 'piste').best?.station.id,
+    );
   });
 
   it('depuis Grenoble, on ne fait la route que si elle paie', () => {
@@ -116,7 +123,6 @@ describe('pickBest', () => {
     day: forecast.stations[0]!.days[0]!,
     result: result(score),
     driveMin,
-    rankingScore: score,
   });
 
   it('à note à peu près égale, garde la plus proche', () => {
