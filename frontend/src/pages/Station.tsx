@@ -273,8 +273,7 @@ const SeriesCharts = ({
     hover,
     onHover: setHover,
   };
-  const hasRain = series.rainMm.some((value) => value > 0);
-  const hasDepth = series.depthCm.some((value) => value !== null);
+
   const layer = hover === null ? '' : series.cloudLayer[hover];
   const bandsByDate = new Map(days.map((day) => [day.date, day.bands]));
   const stripDays: StripDay[] = dayStarts.map(({ index }) => {
@@ -335,6 +334,7 @@ const SeriesCharts = ({
           {...shared}
           title="Chutes de neige"
           unit="cm par heure"
+          emptyLabel="Pas de chute de neige sur la période"
           series={[
             {
               label: 'Neige',
@@ -347,48 +347,45 @@ const SeriesCharts = ({
         >
           <ChartLegend items={SNOW_LEGEND} />
         </TimeChart>
-        {hasRain && (
-          <TimeChart
-            {...shared}
-            title="Pluie"
-            unit="mm par heure"
-            series={[
-              {
-                label: 'Pluie',
-                color: SERIES.orange,
-                values: series.rainMm,
-                kind: 'bar',
-                barColor: RAIN_INTENSITY,
-              },
-            ]}
-          >
-            <ChartLegend items={RAIN_LEGEND} />
-          </TimeChart>
-        )}
-        {hasDepth && (
-          <TimeChart
-            {...shared}
-            title="Neige au sol estimée"
-            unit="cm"
-            includeZero
-            zones={DEPTH_ZONES}
-            series={[
-              {
-                label: 'Totale',
-                color: SERIES.blue,
-                values: series.depthCm,
-                kind: 'line',
-                steps: DEPTH_STEPS,
-              },
-              {
-                label: 'Fraîche',
-                color: SERIES.aqua,
-                values: series.powderCm,
-                kind: 'line',
-              },
-            ]}
-          />
-        )}
+        <TimeChart
+          {...shared}
+          title="Pluie"
+          unit="mm par heure"
+          emptyLabel="Pas de pluie sur la période"
+          series={[
+            {
+              label: 'Pluie',
+              color: SERIES.orange,
+              values: series.rainMm,
+              kind: 'bar',
+              barColor: RAIN_INTENSITY,
+            },
+          ]}
+        >
+          <ChartLegend items={RAIN_LEGEND} />
+        </TimeChart>
+        <TimeChart
+          {...shared}
+          title="Neige au sol estimée"
+          unit="cm"
+          includeZero
+          zones={DEPTH_ZONES}
+          series={[
+            {
+              label: 'Totale',
+              color: SERIES.blue,
+              values: series.depthCm,
+              kind: 'line',
+              steps: DEPTH_STEPS,
+            },
+            {
+              label: 'Fraîche',
+              color: SERIES.aqua,
+              values: series.powderCm,
+              kind: 'line',
+            },
+          ]}
+        />
         <TimeChart
           {...shared}
           title="Vent"

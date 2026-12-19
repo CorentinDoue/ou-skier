@@ -117,6 +117,7 @@ export const TimeChart = ({
   onHover,
   includeZero = false,
   zones,
+  emptyLabel,
   children,
 }: {
   title: string;
@@ -131,6 +132,8 @@ export const TimeChart = ({
   hover: number | null;
   onHover: (index: number | null) => void;
   includeZero?: boolean;
+  /** Texte affiché dans le graphique quand toutes les valeurs sont nulles */
+  emptyLabel?: string;
   /** Zones de fond (plages de valeurs), légendées sous le graphique */
   zones?: ChartZone[];
   children?: ReactNode;
@@ -139,9 +142,11 @@ export const TimeChart = ({
   const all = series.flatMap((item) =>
     item.values.filter((value): value is number => value !== null),
   );
-  if (all.length === 0) return null;
-  let min = Math.min(...all);
-  let max = Math.max(...all);
+  // Un graphique vide reste affiché : il dit qu'il n'y a rien (ou pas de donnée).
+  const noData = all.length === 0;
+  const nothing = !noData && all.every((value) => value === 0);
+  let min = noData ? 0 : Math.min(...all);
+  let max = noData ? 1 : Math.max(...all);
   const hasBars = series.some((item) => item.kind === 'bar');
   if (hasBars || includeZero) {
     min = Math.min(0, min);
@@ -364,6 +369,20 @@ export const TimeChart = ({
               strokeDasharray="3 2"
             />
           </g>
+        )}
+        {(noData || (nothing && emptyLabel)) && (
+          <text
+            x={PAD.left + plotW / 2}
+            y={PAD.top + plotH / 2 + 3}
+            textAnchor="middle"
+            fontSize="9"
+            fill="#64748b"
+            stroke="#ffffff"
+            strokeWidth="4"
+            paintOrder="stroke"
+          >
+            {noData ? 'Pas de donnée disponible' : emptyLabel}
+          </text>
         )}
         {hover !== null && (
           <line
