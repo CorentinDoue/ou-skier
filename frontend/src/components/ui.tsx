@@ -530,7 +530,7 @@ export const Page = ({
             </p>
           )}
           <a
-            href="https://github.com/CorentinDoue/ski-planner"
+            href="https://github.com/CorentinDoue/ou-skier"
             target="_blank"
             rel="noreferrer"
             className="mt-2 inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-600"
