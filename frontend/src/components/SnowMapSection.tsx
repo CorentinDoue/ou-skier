@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSnowMap } from '../data';
 import { shownPractices, type PracticeFilter } from '../prefs';
 import { formatDay } from '../format';
-import { Tabs } from './ui';
+import { Tabs, bandFor, scoreWhy } from './ui';
 
 type LayerId = 'depth' | 'fresh' | 'sky';
 
@@ -213,7 +213,7 @@ const MapView = ({
       if (!station || !stationDay) continue;
       const scores = shownPractices(practice).flatMap((id) => {
         const result = stationDay.practices[id];
-        return result ? [{ practice: id, score: result.score }] : [];
+        return result ? [{ practice: id, score: result.score, result }] : [];
       });
       if (scores.length === 0) continue;
       const best = Math.max(0, ...scores.map((entry) => entry.score));
@@ -232,6 +232,23 @@ const MapView = ({
         void navigate({ to: '/station/$id', params: { id: station.id } });
       });
       popup.append(name, lines, link);
+      // Au survol : pourquoi cette note, discipline par discipline.
+      const tip = document.createElement('div');
+      const tipName = document.createElement('strong');
+      tipName.textContent = station.name;
+      tip.append(tipName);
+      for (const entry of scores) {
+        const why = scoreWhy(entry.result, bandFor(stationDay, entry.practice));
+        const title = document.createElement('div');
+        title.style.cssText = 'margin-top:4px;font-weight:600';
+        title.textContent = `${PRACTICE_LABEL[entry.practice]} : ${entry.score}`;
+        tip.append(title);
+        for (const line of why ?? []) {
+          const row = document.createElement('div');
+          row.textContent = line;
+          tip.append(row);
+        }
+      }
       L.marker([station.coords.lat, station.coords.lon], {
         icon: L.divIcon({
           className: '',
@@ -239,8 +256,9 @@ const MapView = ({
           iconAnchor: [17, 17],
           html: `<div style="width:34px;height:34px;border-radius:17px;background:${scoreColor(best)};color:#fff;font:600 13px system-ui;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)">${best}</div>`,
         }),
-        title: station.name,
+        alt: station.name,
       })
+        .bindTooltip(tip, { direction: 'top', offset: [0, -16] })
         .bindPopup(popup)
         .addTo(group);
     }
