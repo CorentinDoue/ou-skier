@@ -5,7 +5,7 @@ export const setupCollect = ({
 }): sst.aws.Function => {
   const collectFunction = new sst.aws.Function('Collect', {
     handler: 'src/functions/collect/handler.main',
-    timeout: '2 minutes',
+    timeout: '5 minutes',
     memory: '512 MB',
     link: [dataBucket],
   });

@@ -205,6 +205,7 @@ describe('runCollect', () => {
     const fetchImpl = fakeFetch(calls);
 
     const first = await runCollect({
+      pause: async () => {},
       storage,
       stations,
       fetchImpl,
@@ -248,6 +249,7 @@ describe('runCollect', () => {
     expect(today.practices.piste.score).toBeGreaterThan(75);
 
     const second = await runCollect({
+      pause: async () => {},
       storage,
       stations,
       fetchImpl,
@@ -263,6 +265,7 @@ describe('runCollect', () => {
 
     // 17 h : la météo est relue, pas le bulletin, publié une fois par jour.
     const third = await runCollect({
+      pause: async () => {},
       storage,
       stations,
       fetchImpl,
@@ -270,17 +273,24 @@ describe('runCollect', () => {
     });
     expect(third.refreshed).toEqual(['open-meteo', 'open-meteo-map']);
     expect(third.skipped).toEqual(['skipass', 'meteo-france-obs']);
-    // La grille de la carte tient en cinq requêtes de cent points.
-    expect(calls).toEqual({ meteo: 2, skipass: 1, map: 10 });
+    // La grille de la carte tient en quatorze requêtes de cent points.
+    expect(calls).toEqual({ meteo: 2, skipass: 1, map: 28 });
   });
 
   it('relit tout de suite quand une station est ajoutée', async () => {
     const storage = memoryStorage();
     const fetchImpl = fakeFetch({ meteo: 0, skipass: 0 });
     const now = paris('2026-12-19', 11, 10);
-    await runCollect({ storage, stations, fetchImpl, now });
+    await runCollect({
+      pause: async () => {},
+      storage,
+      stations,
+      fetchImpl,
+      now,
+    });
     const more = [...stations, STATIONS_BY_ID['bessans']!];
     const result = await runCollect({
+      pause: async () => {},
       storage,
       stations: more,
       fetchImpl,
@@ -300,6 +310,7 @@ describe('runCollect', () => {
         ? new Response('boom', { status: 503 })
         : meteo(input)) as typeof fetch;
     const result = await runCollect({
+      pause: async () => {},
       storage,
       stations,
       fetchImpl,
@@ -316,6 +327,7 @@ describe('runCollect', () => {
     const failing = (async () =>
       new Response('boom', { status: 500 })) as typeof fetch;
     const result = await runCollect({
+      pause: async () => {},
       storage,
       stations,
       fetchImpl: failing,

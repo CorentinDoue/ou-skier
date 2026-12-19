@@ -50,6 +50,8 @@ export const runCollect = async (args: {
   storage: Storage;
   now?: Date;
   fetchImpl?: typeof fetch;
+  /** Attente entre requêtes espacées (remplacée dans les tests) */
+  pause?: (ms: number) => Promise<void>;
   /** Ignore les créneaux et relit toutes les sources */
   force?: boolean;
   stations?: Station[];
@@ -89,7 +91,7 @@ export const runCollect = async (args: {
       const fresh: Stored<T> = {
         fetchedAt: now.toISOString(),
         stationIds: stations.map((station) => station.id),
-        data: await source.fetch(stations, fetchImpl, now),
+        data: await source.fetch(stations, fetchImpl, now, args.pause),
       };
       const body = JSON.stringify(fresh);
       const { date, hour } = parisParts(now);

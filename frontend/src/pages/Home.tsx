@@ -10,6 +10,7 @@ import {
   type HorizonId,
 } from '@ski-planner/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Suspense, lazy } from 'react';
 import {
   Conditions,
   ConfidenceTag,
@@ -21,6 +22,9 @@ import {
   Tabs,
 } from '../components/ui';
 import { useForecast } from '../data';
+
+// La carte embarque Leaflet : chargée après les recommandations.
+const SnowMapSection = lazy(() => import('../components/SnowMapSection'));
 import { formatDay, formatDrive } from '../format';
 import { usePrefs } from '../prefs';
 
@@ -131,6 +135,9 @@ export const HomePage = () => {
       {dates.map((date) => (
         <DayCard key={date} plan={planDay(forecast, date, origin)} />
       ))}
+      <Suspense fallback={null}>
+        <SnowMapSection forecast={forecast} date={dates[0] ?? forecast.today} />
+      </Suspense>
     </Page>
   );
 };

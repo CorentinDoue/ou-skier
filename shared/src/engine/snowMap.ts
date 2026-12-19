@@ -8,17 +8,20 @@ import { skyFromCode } from './sky';
 
 /**
  * Emprise de la carte : des Préalpes de Grenoble au Mont-Blanc et au
- * Briançonnais, en mailles d'environ 6 km.
+ * Briançonnais, en mailles d'environ 3 km. Le quart nord-ouest (avant-pays
+ * savoyard, Bauges) n'a aucune station du catalogue : il n'est pas calculé.
  */
 export const MAP_GRID: MapGrid = {
   lat0: 44.8,
   lon0: 5.45,
-  dLat: 0.06,
-  dLon: 0.08,
-  rows: 21,
-  cols: 21,
+  dLat: 0.03,
+  dLon: 0.04,
+  rows: 41,
+  cols: 41,
+  skipNorthWest: { lat: 45.45, lon: 6.25 },
 };
 
+/** Centres des mailles calculées, dans l'ordre des tableaux de la carte. */
 export const gridPoints = (grid: MapGrid): { lat: number; lon: number }[] =>
   Array.from({ length: grid.rows * grid.cols }, (_, index) => ({
     lat:
@@ -27,7 +30,12 @@ export const gridPoints = (grid: MapGrid): { lat: number; lon: number }[] =>
       ) / 1000,
     lon:
       Math.round((grid.lon0 + (index % grid.cols) * grid.dLon) * 1000) / 1000,
-  }));
+  })).filter(
+    (cell) =>
+      !grid.skipNorthWest ||
+      cell.lat <= grid.skipNorthWest.lat ||
+      cell.lon >= grid.skipNorthWest.lon,
+  );
 
 const distanceKm = (
   a: { lat: number; lon: number },

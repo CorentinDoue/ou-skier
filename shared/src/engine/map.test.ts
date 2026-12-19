@@ -107,7 +107,12 @@ describe('carte', () => {
       today: '2026-12-19',
       now: new Date('2026-12-19T10:00:00Z'),
     });
-    expect(cells).toBe(441);
+    // 41 × 41 mailles, moins le quart nord-ouest.
+    expect(cells).toBeGreaterThan(1150);
+    expect(cells).toBeLessThan(1350);
+    expect(
+      gridPoints(MAP_GRID).some((cell) => cell.lat > 45.5 && cell.lon < 6.2),
+    ).toBe(false);
     expect(map.days.map((day) => [day.date, day.freshCm[0]])).toEqual([
       ['2026-12-19', 15],
       ['2026-12-20', 25],

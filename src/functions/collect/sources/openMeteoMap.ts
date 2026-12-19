@@ -8,6 +8,12 @@ const DAILY = [
   'daylight_duration',
 ] as const;
 const MAX_POINTS_PER_REQUEST = 100;
+/**
+ * Open-Meteo compte chaque point comme un appel et en accepte 600 par minute :
+ * au-delà de quelques requêtes, on les espace.
+ */
+const PAUSE_MS = 11_000;
+const CHUNKS_WITHOUT_PAUSE = 5;
 /** Deux jours passés pour le cumul de neige fraîche du premier jour affiché. */
 const PAST_DAYS = 2;
 const FORECAST_DAYS = 7;
@@ -37,11 +43,18 @@ export const buildMapUrl = (points: { lat: number; lon: number }[]): string => {
 export const fetchOpenMeteoMap = async (
   _stations: unknown,
   fetchImpl: typeof fetch = fetch,
+  _now?: Date,
+  pause: (ms: number) => Promise<void> = (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<GridWeather> => {
   const points = gridPoints(MAP_GRID);
   const locations: DailyLocation[] = [];
   for (let start = 0; start < points.length; start += MAX_POINTS_PER_REQUEST) {
     const chunk = points.slice(start, start + MAX_POINTS_PER_REQUEST);
+    const sent = start / MAX_POINTS_PER_REQUEST;
+    if (sent >= CHUNKS_WITHOUT_PAUSE && sent % CHUNKS_WITHOUT_PAUSE === 0) {
+      await pause(PAUSE_MS * CHUNKS_WITHOUT_PAUSE);
+    }
     const response = await fetchImpl(buildMapUrl(chunk));
     if (!response.ok) {
       throw new Error(

@@ -302,6 +302,8 @@ export interface MapGrid {
   dLon: number;
   rows: number;
   cols: number;
+  /** Coin nord-ouest laissé de côté : mailles au nord de `lat` et à l'ouest de `lon` */
+  skipNorthWest?: { lat: number; lon: number };
 }
 
 export interface SnowMapDay {

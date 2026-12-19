@@ -16,6 +16,8 @@ export interface Source<T = unknown> {
     stations: Station[],
     fetchImpl?: typeof fetch,
     now?: Date,
+    /** Attente entre deux requêtes, remplaçable dans les tests */
+    pause?: (ms: number) => Promise<void>,
   ) => Promise<T>;
 }
 

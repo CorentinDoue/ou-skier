@@ -22,7 +22,7 @@ import {
 } from './icons';
 import { usePrefs } from '../prefs';
 
-const scoreColor = (score: number): string => {
+export const scoreColor = (score: number): string => {
   if (score >= 75) return 'bg-emerald-600 text-white';
   if (score >= 60) return 'bg-lime-600 text-white';
   if (score >= 40) return 'bg-amber-500 text-white';
@@ -194,8 +194,7 @@ const OriginSwitch = () => {
 };
 
 const NAV = [
-  { to: '/', label: 'Planning' },
-  { to: '/carte', label: 'Carte' },
+  { to: '/', label: 'Planning et carte' },
   { to: '/stations', label: 'Stations' },
 ] as const;
 
@@ -238,6 +237,21 @@ export const Page = ({
         <p className="mt-1 text-xs text-white/60">
           Au départ de {ORIGIN_LABEL[origin]}
         </p>
+        <nav className="-mb-3 mt-2 flex gap-5 text-sm font-medium">
+          {NAV.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              activeOptions={{ exact: item.to === '/', includeSearch: false }}
+              className="border-b-2 border-transparent pb-2 text-white/60"
+              activeProps={{
+                className: 'border-b-2 border-white pb-2 text-white',
+              }}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
       </header>
       <main className={`flex-1 ${flush ? '' : 'space-y-4 px-4 py-4'}`}>
         {children}
@@ -261,21 +275,6 @@ export const Page = ({
           </p>
         </footer>
       )}
-      <nav className="sticky bottom-0 z-[1000] grid grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] text-xs font-medium">
-        {NAV.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            activeOptions={{ exact: item.to === '/' }}
-            className="py-3 text-center text-slate-500"
-            activeProps={{
-              className: 'py-3 text-center text-night font-semibold',
-            }}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
     </div>
   );
 };

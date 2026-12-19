@@ -4,6 +4,7 @@ import {
   SKY_KINDS,
   SKY_LABEL,
   STATIONS_BY_ID,
+  gridPoints,
   type Forecast,
   type SkyKind,
   type SnowMap,
@@ -12,9 +13,9 @@ import { useNavigate } from '@tanstack/react-router';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
-import { Loading, Page, Tabs } from '../components/ui';
-import { useForecast, useSnowMap } from '../data';
+import { useSnowMap } from '../data';
 import { formatDay } from '../format';
+import { Tabs } from './ui';
 
 type LayerId = 'depth' | 'fresh' | 'sky';
 
@@ -97,7 +98,7 @@ const NOTES: Record<LayerId, string> = {
   depth:
     'Estimation d’après les hauteurs mesurées (points) et l’altitude de chaque maille. Dernier relevé, indépendant du jour choisi.',
   fresh:
-    'Cumul de neige prévu sur trois jours, jour choisi compris (modèle Open-Meteo, mailles d’environ 6 km).',
+    'Cumul de neige prévu sur trois jours, jour choisi compris (modèle Open-Meteo, mailles d’environ 3 km).',
   sky: 'Ciel dominant du jour par maille (modèle Open-Meteo).',
 };
 
@@ -125,13 +126,17 @@ const MapView = ({
       zoomControl: false,
       minZoom: 7,
       maxZoom: 13,
-    }).fitBounds([
-      [grid.lat0, grid.lon0],
+    }).fitBounds(
       [
-        grid.lat0 + (grid.rows - 1) * grid.dLat,
-        grid.lon0 + (grid.cols - 1) * grid.dLon,
+        [grid.lat0, grid.lon0],
+        [
+          grid.lat0 + (grid.rows - 1) * grid.dLat,
+          grid.lon0 + (grid.cols - 1) * grid.dLon,
+        ],
       ],
-    ]);
+      { padding: [0, 0] },
+    );
+    L.control.zoom({ position: 'topright' }).addTo(instance);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap',
     }).addTo(instance);
@@ -150,9 +155,7 @@ const MapView = ({
     const { grid } = map;
     const day = map.days.find((item) => item.date === date) ?? map.days[0];
 
-    for (let index = 0; index < grid.rows * grid.cols; index += 1) {
-      const lat = grid.lat0 + Math.floor(index / grid.cols) * grid.dLat;
-      const lon = grid.lon0 + (index % grid.cols) * grid.dLon;
+    gridPoints(grid).forEach(({ lat, lon }, index) => {
       let color: string | undefined;
       let text = '';
       if (layer === 'depth') {
@@ -168,7 +171,7 @@ const MapView = ({
         color = SKY_COLOR[kind];
         text = SKY_LABEL[kind];
       }
-      if (!color) continue;
+      if (!color) return;
       L.rectangle(
         [
           [lat - grid.dLat / 2, lon - grid.dLon / 2],
@@ -178,7 +181,7 @@ const MapView = ({
       )
         .bindTooltip(`${text} · ${map.elevM[index]} m`)
         .addTo(group);
-    }
+    });
 
     if (layer === 'depth') {
       for (const point of map.points) {
@@ -232,22 +235,41 @@ const MapView = ({
     }
   }, [map, forecast, layer, date, navigate]);
 
-  return <div ref={container} className="h-[62dvh] w-full" />;
+  return <div ref={container} className="isolate h-[min(60dvh,30rem)] w-full" />;
 };
 
-const MapPage = () => {
-  const { data: forecast, isPending } = useForecast();
-  const { data: map, isPending: mapPending } = useSnowMap();
+/**
+ * Carte des conditions : trois couches au choix, et les stations par-dessus.
+ * `date` est le jour proposé par la page ; on peut en choisir un autre.
+ */
+const SnowMapSection = ({
+  forecast,
+  date: suggested,
+}: {
+  forecast: Forecast;
+  date: string;
+}) => {
+  const { data: map, isPending } = useSnowMap();
   const [layer, setLayer] = useState<LayerId>('depth');
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState<{ from: string; date: string }>();
 
-  if (!forecast) return <Loading isPending={isPending} title="Carte" />;
-  if (!map) return <Loading isPending={mapPending} title="Carte" />;
-
-  const date = picked ?? map.days[0]?.date ?? forecast.today;
+  if (!map) {
+    return (
+      <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
+        {isPending ? 'Chargement de la carte…' : 'Carte indisponible.'}
+      </p>
+    );
+  }
+  // Un choix fait à la main tient tant que la page propose le même jour.
+  const wanted = picked?.from === suggested ? picked.date : suggested;
+  const date =
+    map.days.find((day) => day.date === wanted)?.date ??
+    map.days[0]?.date ??
+    forecast.today;
   return (
-    <Page title="Carte" forecast={forecast} flush>
-      <div className="space-y-2 px-4 py-3">
+    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+      <div className="space-y-2 px-4 pb-2 pt-3">
+        <h2 className="font-semibold">Carte</h2>
         <Tabs<LayerId> options={LAYERS} value={layer} onChange={setLayer} />
         <Tabs<string>
           options={map.days.map((day) => ({
@@ -255,7 +277,7 @@ const MapPage = () => {
             label: SHORT_DAY.format(new Date(`${day.date}T00:00:00Z`)),
           }))}
           value={date}
-          onChange={setPicked}
+          onChange={(id) => setPicked({ from: suggested, date: id })}
         />
       </div>
       <MapView map={map} forecast={forecast} layer={layer} date={date} />
@@ -266,8 +288,8 @@ const MapPage = () => {
           station le {formatDay(date).toLowerCase()}.
         </p>
       </div>
-    </Page>
+    </section>
   );
 };
 
-export default MapPage;
+export default SnowMapSection;
