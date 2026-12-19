@@ -10,8 +10,11 @@ export const setupCollect = ({
 
   const collectFunction = new sst.aws.Function('Collect', {
     handler: 'src/functions/collect/handler.main',
-    timeout: '10 minutes',
-    memory: '512 MB',
+    // La lecture de la carte est espacée pour tenir le quota par minute
+    // d'Open-Meteo : six à sept minutes à elle seule. Le maximum permis laisse
+    // de la marge ; la mémoire aussi, les réponses de la carte étant lourdes.
+    timeout: '15 minutes',
+    memory: '1024 MB',
     link: [dataBucket, meteoFranceApiKey],
   });
 
