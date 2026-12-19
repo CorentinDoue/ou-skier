@@ -8,38 +8,40 @@ import {
 } from '../types';
 import { daysBetween } from '../time';
 import { SKI_DAY, SLOTS, SLOT_DAYS } from './daily';
+import { MAP_MASK } from './mapMask';
 import { skyFromCode, skyFromTotals } from './sky';
 
 /**
  * Emprise de la carte : du Dévoluy et de l'Embrunais au Chablais, du Bugey à
- * la frontière italienne, en mailles d'environ 3 km. Toutes les stations du
- * catalogue y tiennent. Environ 2 600 points : c'est ce que permet le quota
- * gratuit d'Open-Meteo avec deux lectures par jour.
+ * la frontière italienne, en mailles d'environ 2,5 km. Seules les mailles de
+ * montagne proches d'une station sont calculées (`MAP_MASK`) : c'est ce que
+ * permet le quota gratuit d'Open-Meteo avec deux lectures par jour.
  */
 export const MAP_GRID: MapGrid = {
   lat0: 44.5,
   lon0: 5.45,
-  dLat: 0.03,
-  dLon: 0.04,
-  rows: 61,
-  cols: 42,
+  dLat: 0.0225,
+  dLon: 0.032,
+  rows: 81,
+  cols: 52,
+  mask: MAP_MASK,
 };
 
 /** Centres des mailles calculées, dans l'ordre des tableaux de la carte. */
 export const gridPoints = (grid: MapGrid): { lat: number; lon: number }[] =>
-  Array.from({ length: grid.rows * grid.cols }, (_, index) => ({
-    lat:
-      Math.round(
-        (grid.lat0 + Math.floor(index / grid.cols) * grid.dLat) * 1000,
-      ) / 1000,
-    lon:
-      Math.round((grid.lon0 + (index % grid.cols) * grid.dLon) * 1000) / 1000,
-  })).filter(
-    (cell) =>
-      !grid.skipNorthWest ||
-      cell.lat <= grid.skipNorthWest.lat ||
-      cell.lon >= grid.skipNorthWest.lon,
-  );
+  Array.from({ length: grid.rows * grid.cols }, (_, index) => index)
+    .filter((index) => {
+      const row = grid.mask?.[Math.floor(index / grid.cols)];
+      return !grid.mask || row?.[index % grid.cols] === '1';
+    })
+    .map((index) => ({
+      lat:
+        Math.round(
+          (grid.lat0 + Math.floor(index / grid.cols) * grid.dLat) * 10000,
+        ) / 10000,
+      lon:
+        Math.round((grid.lon0 + (index % grid.cols) * grid.dLon) * 1000) / 1000,
+    }));
 
 const distanceKm = (
   a: { lat: number; lon: number },

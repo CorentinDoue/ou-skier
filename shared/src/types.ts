@@ -398,8 +398,11 @@ export interface MapGrid {
   dLon: number;
   rows: number;
   cols: number;
-  /** Coin nord-ouest laissé de côté : mailles au nord de `lat` et à l'ouest de `lon` */
-  skipNorthWest?: { lat: number; lon: number };
+  /**
+   * Mailles calculées : une chaîne par rangée (du sud au nord), « 1 » pour une
+   * maille calculée. Sans masque, toute la grille l'est.
+   */
+  mask?: string[];
 }
 
 /** Un créneau de la journée sur la carte (8 h–11 h, 11 h–14 h, 14 h–17 h). */

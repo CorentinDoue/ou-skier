@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STATIONS } from '../stations';
 import { SKY_KINDS, type BandDay, type SnowPoint } from '../types';
 import { skyFromCode, skyOf } from './sky';
 import {
@@ -115,9 +116,19 @@ describe('carte', () => {
       today: '2026-12-19',
       now: new Date('2026-12-19T10:00:00Z'),
     });
-    // 61 × 42 mailles : toute l'emprise est calculée.
-    expect(cells).toBe(2562);
-    expect(gridPoints(MAP_GRID)).toHaveLength(2562);
+    // 81 × 52 mailles, dont seules celles de montagne sont calculées.
+    expect(cells).toBe(2967);
+    expect(gridPoints(MAP_GRID)).toHaveLength(2967);
+    // Chaque station du catalogue tombe dans une maille calculée.
+    for (const station of STATIONS) {
+      const row = Math.round(
+        (station.coords.lat - MAP_GRID.lat0) / MAP_GRID.dLat,
+      );
+      const col = Math.round(
+        (station.coords.lon - MAP_GRID.lon0) / MAP_GRID.dLon,
+      );
+      expect(MAP_GRID.mask?.[row]?.[col], station.id).toBe('1');
+    }
     expect(map.days.map((day) => [day.date, day.freshCm[0]])).toEqual([
       ['2026-12-19', 15],
       ['2026-12-20', 25],
