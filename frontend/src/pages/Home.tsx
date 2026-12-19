@@ -2,13 +2,17 @@ import {
   PRACTICE_ACTIVITY,
   PRACTICE_LABEL,
   WORTH_IT_SCORE,
+  forecastAtSlot,
   planDay,
+  parisParts,
   planningDates,
   rankStations,
   skyOf,
+  slotWindow,
   type DayPlan,
   type Forecast,
   type Departure,
+  type HourWindow,
   type RankedStation,
 } from '@ski-planner/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -40,56 +44,129 @@ const WEEKDAY = new Intl.DateTimeFormat('fr-FR', {
 const why = (entry: RankedStation | undefined) =>
   entry && scoreWhy(entry.result, bandFor(entry.day, entry.practice));
 
+const formatWindow = ([from, to]: HourWindow): string => `${from} h–${to} h`;
+
+/** Libellés courts des créneaux, dans les cases de la frise. */
+const SLOT_SHORT = ['Matin', 'Midi', 'Aprèm'];
+
+/** Une case de la frise : un jour entier, ou un créneau d'un jour détaillé. */
+interface Moment {
+  date: string;
+  slot?: number;
+  window?: HourWindow;
+  plan: DayPlan;
+}
+
+const DAY_CELL = 'w-14';
+const SLOT_CELL = 'w-12';
+
+const MomentButton = ({
+  moment,
+  name,
+  selected,
+  onSelect,
+}: {
+  moment: Moment;
+  name: string;
+  selected: boolean;
+  onSelect: () => void;
+}) => {
+  const { best } = moment.plan;
+  const band = best && bandFor(best.day, best.practice);
+  const hours = moment.window ? moment.window[1] - moment.window[0] : 9;
+  const label = moment.window
+    ? `${formatDay(moment.date)}, ${formatWindow(moment.window)}`
+    : formatDay(moment.date);
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      aria-label={label}
+      title={label}
+      onClick={onSelect}
+      className={`flex ${moment.window ? SLOT_CELL : DAY_CELL} shrink-0 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs tabular-nums transition-colors ${
+        selected
+          ? 'bg-night text-white'
+          : 'bg-white text-slate-700 ring-1 ring-slate-200'
+      }`}
+    >
+      <span
+        className={`${selected ? 'text-white/80' : 'text-slate-500'} ${moment.window ? '' : 'font-semibold'}`}
+      >
+        {name}
+      </span>
+      {band ? (
+        <SkyIcon kind={skyOf(band, hours)} size={22} />
+      ) : (
+        <span className="h-[22px]" />
+      )}
+      <ScoreBadge score={best?.result.score} size="sm" why={why(best)} />
+    </button>
+  );
+};
+
 /**
- * Choix du jour, commun aux recommandations et à la carte : pour chaque jour,
- * le ciel et la note de la meilleure option.
+ * Frise des moments, commune aux recommandations et à la carte : trois cases
+ * (matin, midi, après-midi) pour les jours détaillés, puis une par jour.
  */
-const DayStrip = ({
-  plans,
-  value,
+const MomentStrip = ({
+  days,
+  date,
+  slot,
   onChange,
 }: {
-  plans: DayPlan[];
-  value: string;
-  onChange: (date: string) => void;
+  days: Moment[][];
+  date: string;
+  slot: number | undefined;
+  onChange: (date: string, slot: number | undefined) => void;
 }) => (
-  <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist">
-    {plans.map((plan, index) => {
-      const { best } = plan;
-      const band = best && bandFor(best.day, best.practice);
-      const day = new Date(`${plan.date}T00:00:00Z`);
-      const selected = plan.date === value;
-      const name =
+  <div
+    className="-mx-4 flex items-end gap-3 overflow-x-auto px-4 pb-1"
+    role="tablist"
+  >
+    {days.map((moments, index) => {
+      const first = moments[0];
+      if (!first) return null;
+      const day = new Date(`${first.date}T00:00:00Z`);
+      const dayName =
         index === 0
           ? 'Auj.'
           : index === 1
             ? 'Demain'
             : WEEKDAY.format(day).replace('.', '');
+      const isSelected = (moment: Moment): boolean =>
+        moment.date === date && moment.slot === slot;
+      if (first.slot === undefined) {
+        return (
+          <MomentButton
+            key={first.date}
+            moment={first}
+            name={`${dayName} ${day.getUTCDate()}`}
+            selected={isSelected(first)}
+            onSelect={() => onChange(first.date, undefined)}
+          />
+        );
+      }
       return (
-        <button
-          key={plan.date}
-          type="button"
-          role="tab"
-          aria-selected={selected}
-          aria-label={formatDay(plan.date)}
-          onClick={() => onChange(plan.date)}
-          className={`flex w-14 shrink-0 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs tabular-nums transition-colors ${
-            selected
-              ? 'bg-night text-white'
-              : 'bg-white text-slate-700 ring-1 ring-slate-200'
-          }`}
-        >
-          <span className={selected ? 'text-white/80' : 'text-slate-500'}>
-            {name}
+        <div key={first.date} className="flex shrink-0 flex-col gap-0.5">
+          <span
+            className={`text-center text-xs font-semibold ${first.date === date ? 'text-night' : 'text-slate-500'}`}
+          >
+            {dayName} {day.getUTCDate()}
           </span>
-          <span className="font-semibold">{day.getUTCDate()}</span>
-          {band ? (
-            <SkyIcon kind={skyOf(band)} size={22} />
-          ) : (
-            <span className="h-[22px]" />
-          )}
-          <ScoreBadge score={best?.result.score} size="sm" why={why(best)} />
-        </button>
+          <div className="flex gap-1">
+            {moments.map((moment) => (
+              <MomentButton
+                key={moment.slot}
+                moment={moment}
+                name={SLOT_SHORT[moment.slot ?? 0] ?? ''}
+                selected={isSelected(moment)}
+                onSelect={() => onChange(moment.date, moment.slot)}
+              />
+            ))}
+          </div>
+        </div>
       );
     })}
   </div>
@@ -157,12 +234,16 @@ const DayCard = ({
   forecast,
   origin,
   filter,
+  window,
 }: {
   plan: DayPlan;
   forecast: Forecast;
   origin: Departure;
   filter: PracticeFilter;
+  /** Créneau affiché ; la journée entière sinon */
+  window?: HourWindow;
 }) => {
+  const reco = window ? 'Reco du créneau :' : 'Reco du jour :';
   const { best, closer } = plan;
   const worthIt = best !== undefined && best.result.score >= WORTH_IT_SCORE;
   const gain = best && closer ? best.result.score - closer.result.score : 0;
@@ -176,7 +257,10 @@ const DayCard = ({
   return (
     <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
       <div className="flex items-center justify-between gap-2 px-4 pt-3">
-        <h2 className="font-semibold">{formatDay(plan.date)}</h2>
+        <h2 className="font-semibold">
+          {formatDay(plan.date)}
+          {window && ` · ${formatWindow(window)}`}
+        </h2>
         {best && <ConfidenceTag confidence={best.day.confidence} />}
       </div>
 
@@ -192,8 +276,8 @@ const DayCard = ({
           <div className="min-w-0">
             {worthIt ? (
               <p className="font-medium leading-snug">
-                <span className="text-slate-500">Reco du jour :</span> aller
-                faire {PRACTICE_ACTIVITY[best.practice]}{' '}
+                <span className="text-slate-500">{reco}</span> aller faire{' '}
+                {PRACTICE_ACTIVITY[best.practice]}{' '}
                 <Link
                   to="/station/$id"
                   params={{ id: best.station.id }}
@@ -205,7 +289,7 @@ const DayCard = ({
               </p>
             ) : (
               <p className="font-medium leading-snug text-slate-600">
-                <span className="text-slate-500">Reco du jour :</span> rien de
+                <span className="text-slate-500">{reco}</span> rien de
                 convaincant, mieux vaut attendre.
               </p>
             )}
@@ -226,7 +310,7 @@ const DayCard = ({
           </div>
         </div>
       )}
-      {best && worthIt && (
+      {best && worthIt && !window && (
         <div className="px-4 pb-3">
           <SlotStrip slots={best.day.slots} practice={best.practice} />
         </div>
@@ -273,45 +357,86 @@ const DayCard = ({
   );
 };
 
+/** Créneau en cours (ou le dernier) d'aujourd'hui, à défaut le matin. */
+const defaultSlot = (moments: Moment[], isToday: boolean): number => {
+  if (!isToday) return 0;
+  const { hour } = parisParts(new Date());
+  const current = moments.findIndex(
+    (moment) => moment.window && hour < moment.window[1],
+  );
+  return current < 0 ? moments.length - 1 : current;
+};
+
 export const HomePage = () => {
   const { data: forecast, isPending } = useForecast();
   const { origin, practice: filter } = usePrefs();
-  const { d: wanted } = useSearch({ from: '/' });
+  const { d: wanted, c: wantedSlot } = useSearch({ from: '/' });
   const navigate = useNavigate();
 
   if (!forecast) return <Loading isPending={isPending} title="Où skier" />;
 
   const only = filter === 'all' ? undefined : filter;
-  // Les derniers jours n'ont pas toujours de prévision : on ne les montre pas.
-  const plans = planningDates(forecast.today)
-    .map((date) => planDay(forecast, date, origin, only))
-    .filter((item, index) => index === 0 || item.best !== undefined);
-  const plan = plans.find((item) => item.date === wanted) ?? plans[0];
-  if (!plan) return <Loading isPending={false} title="Où skier" />;
+  // Les trois premiers jours sont détaillés en créneaux ; les derniers jours
+  // n'ont pas toujours de prévision : on ne les montre pas.
+  const days: Moment[][] = planningDates(forecast.today)
+    .map((date): Moment[] => {
+      const slots = [0, 1, 2].flatMap((slot): Moment[] => {
+        const window = slotWindow(forecast, date, slot);
+        if (!window) return [];
+        const plan = planDay(
+          forecastAtSlot(forecast, date, slot),
+          date,
+          origin,
+          only,
+        );
+        return [{ date, slot, window, plan }];
+      });
+      return slots.length > 0
+        ? slots
+        : [{ date, plan: planDay(forecast, date, origin, only) }];
+    })
+    .filter(
+      (moments, index) =>
+        index === 0 || moments.some((moment) => moment.plan.best),
+    );
+  const day =
+    days.find((moments) => moments[0]?.date === wanted) ?? days[0] ?? [];
+  const isDetailed = day[0]?.slot !== undefined;
+  const slot = isDetailed
+    ? wantedSlot !== undefined && wantedSlot < day.length
+      ? wantedSlot
+      : defaultSlot(day, day[0]?.date === forecast.today)
+    : undefined;
+  const moment = day.find((item) => item.slot === slot) ?? day[0];
+  if (!moment) return <Loading isPending={false} title="Où skier" />;
+  const shown =
+    slot === undefined ? forecast : forecastAtSlot(forecast, moment.date, slot);
+  const go = (date: string, c: number | undefined): void =>
+    void navigate({
+      to: '/',
+      search: { d: date, ...(c === undefined ? {} : { c }) },
+      replace: true,
+    });
 
   return (
     <Page title="Où skier" forecast={forecast} wide>
       <PracticeTabs />
-      <DayStrip
-        plans={plans}
-        value={plan.date}
-        onChange={(date) =>
-          void navigate({ to: '/', search: { d: date }, replace: true })
-        }
-      />
+      <MomentStrip days={days} date={moment.date} slot={slot} onChange={go} />
       {/* Sur grand écran : recommandation à gauche, carte fixe à droite. */}
       <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-4 lg:space-y-0">
         <DayCard
-          plan={plan}
-          forecast={forecast}
+          plan={moment.plan}
+          forecast={shown}
           origin={origin}
           filter={filter}
+          window={moment.window}
         />
         <div className="lg:sticky lg:top-28">
           <Suspense fallback={null}>
             <SnowMapSection
-              forecast={forecast}
-              date={plan.date}
+              forecast={shown}
+              date={moment.date}
+              slot={slot}
               practice={filter}
             />
           </Suspense>

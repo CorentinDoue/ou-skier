@@ -15,11 +15,17 @@ const rootRoute = createRootRoute({ component: Outlet });
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  // Jour affiché (YYYY-MM-DD) ; aujourd'hui par défaut.
-  validateSearch: (search): { d?: string } =>
-    typeof search.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.d)
-      ? { d: search.d }
-      : {},
+  // Jour affiché (YYYY-MM-DD), aujourd'hui par défaut ; créneau (0 à 2)
+  // pour les jours détaillés, la journée entière par défaut.
+  validateSearch: (search): { d?: string; c?: number } => {
+    const c = Number(search.c);
+    return {
+      ...(typeof search.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.d)
+        ? { d: search.d }
+        : {}),
+      ...(search.c !== undefined && [0, 1, 2].includes(c) ? { c } : {}),
+    };
+  },
   component: HomePage,
 });
 

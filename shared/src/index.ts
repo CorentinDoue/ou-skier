@@ -2,6 +2,7 @@ export * from './types';
 export * from './stations';
 export * from './time';
 export * from './planning';
+export * from './slots';
 export * from './engine/curve';
 export * from './engine/snowpack';
 export * from './engine/weather';
