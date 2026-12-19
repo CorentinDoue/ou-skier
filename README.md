@@ -1,7 +1,40 @@
 # Où skier
 
-Où skier, quel jour, et pour quelle pratique (nordique, alpin piste, alpin
-poudreuse), au départ de Saint-Martin-d'Hères ou de Praz-sur-Arly.
+**[ou-skier.fr](https://ou-skier.fr)** — où aller skier, quel jour, et pour
+quelle pratique, dans les Alpes du Nord et du Sud.
+
+Le site répond à une question : « Où skier depuis chez moi ce matin, demain,
+ce week-end ? ». Pour chacune des 46 stations suivies et pour les seize
+prochains jours, il note les conditions de trois pratiques — ski nordique,
+ski alpin sur piste, ski alpin en poudreuse — puis recommande la sortie qui
+offre le meilleur compromis entre la qualité attendue et le temps de route.
+
+- **Une recommandation par jour**, détaillée en trois créneaux (matin, midi,
+  après-midi) pour les trois prochains jours, avec la raison de chaque note :
+  état de la neige, météo, vent, risque d'avalanche.
+- **Un point de départ au choix** parmi plus de 200 villes et les stations
+  elles-mêmes ; les temps de route tiennent compte des cols fermés l'hiver.
+- **Une carte** de la neige au sol, de la neige fraîche et du ciel.
+- **Une fiche par station** : conditions du moment, relevés réels des postes
+  météo voisins, pistes ouvertes, bulletin d'avalanche du massif, évolution
+  des jours passés et à venir.
+
+C'est un projet personnel, sans compte ni publicité, utilisable sur mobile et
+installable comme une application. Les notes sont des estimations calculées à
+partir de données publiques : elles aident à choisir, elles ne remplacent ni
+le bulletin d'avalanche ni les informations des stations.
+
+### Sources des données
+
+- [Open-Meteo](https://open-meteo.com) : prévisions météo (modèles
+  Météo-France, ICON et européen).
+- [Météo-France](https://meteo.data.gouv.fr) : relevés horaires des postes
+  (open data) et bulletins d'estimation du risque d'avalanche.
+- [skiradar.fr](https://skiradar.fr) : pistes et remontées ouvertes.
+- Skipass : bulletins d'enneigement des stations.
+- [OpenStreetMap](https://www.openstreetmap.org) : fond de carte, et
+  itinéraires calculés avec [Valhalla](https://valhalla1.openstreetmap.de).
+- [geo.api.gouv.fr](https://geo.api.gouv.fr) : liste des communes.
 
 ## Principe
 
@@ -54,7 +87,8 @@ En bref :
   prononce (`bulletin.ts`) : limite pluie-neige (semaine écoulée et
   prévision), mer de nuages, risque d'avalanche par altitude, enneigement.
   Il demande une clé d'API gratuite (voir « Clé Météo-France »).
-- La carte (`snowMap.ts`) a trois couches sur une grille d'environ 3 km :
+- La carte (`snowMap.ts`) a trois couches sur une grille d'environ 2,5 km,
+  limitée aux mailles de montagne proches d'une station (`mapMask.ts`) :
   neige au sol (estimée d'après les hauteurs mesurées par les postes
   Météo-France et les bulletins, selon l'altitude), neige fraîche sur trois
   jours et ciel du jour (modèle Open-Meteo). Le fond de carte vient des tuiles
@@ -71,7 +105,13 @@ En bref :
   4. `score.ts` note chaque pratique avec son propre barème (`SCORING`).
 - Le classement (`shared/src/planning.ts`) est fait dans le navigateur : il
   dépend du point de départ. Il donne, par jour, la meilleure station de
-  chaque pratique et la pratique la plus adaptée.
+  chaque pratique et la pratique la plus adaptée ; une station plus lointaine
+  n'est préférée que si le gain de note justifie la route en plus.
+- Le point de départ se choisit dans une table statique des temps de route
+  (`frontend/public/origins.json`, produite par `pnpm origins`), chargée
+  seulement à l'ouverture de la recherche. Rien de ce qui est calculé côté
+  serveur n'en dépend ; les derniers départs choisis restent dans le
+  navigateur.
 
 ## Commandes
 
@@ -81,6 +121,7 @@ pnpm collect:local          # lit les sources échues, écrit frontend/public/da
 pnpm collect:local --force  # relit tout
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
+pnpm origins                # recalcule la table des temps de route (plusieurs heures)
 pnpm deploy                 # déploiement (stage prod, eu-north-1, profil AWS ski-planner-sst)
 ```
 
@@ -98,9 +139,12 @@ Quand la session expire : `aws login --profile ski-planner`.
 ## Intégrer une station
 
 Les stations sont intégrées une par une. Dans `shared/src/stations.ts`,
-passer `enabled: true`, lancer `pnpm collect:local`, puis comparer la fiche
-de la station à la réalité avant de passer à la suivante. Les réglages à
-ajuster sont dans `SNOW_PARAMS` (neige) et `SCORING` (barèmes).
+ajouter la fiche avec `enabled: true`, lancer `pnpm collect:local`, puis
+comparer ce qui est calculé à la réalité avant de passer à la suivante. Les
+réglages à ajuster sont dans `SNOW_PARAMS` (neige) et `SCORING` (barèmes).
+Relancer ensuite `pnpm origins` pour ses temps de route, et refaire le masque
+de la carte si elle est loin des autres (voir
+[docs/mises-a-jour.md](docs/mises-a-jour.md)).
 
 ## Limites actuelles
 
@@ -110,8 +154,12 @@ ajuster sont dans `SNOW_PARAMS` (neige) et `SCORING` (barèmes).
   peut manquer dans les jours rejoués alors que la hauteur mesurée monte.
 - Les réglages (`SNOW_PARAMS`, `WEATHER`, `SCORING`) sont calés sur une seule
   semaine à Chamrousse ; la « semaine de référence » des tests en garde la trace.
-- Les temps de route depuis Praz-sur-Arly et les coordonnées des stations
-  sont des estimations.
+- Les temps de route sont calculés une fois, cols fermés l'hiver exclus : ils
+  ignorent le trafic et les fermetures ponctuelles (avalanches, chutes de
+  neige).
+- Les coordonnées des stations sont approximatives.
+- Le quota gratuit d'Open-Meteo est presque entièrement consommé par la
+  carte : voir [docs/mises-a-jour.md](docs/mises-a-jour.md).
 
 ## Clé Météo-France
 
