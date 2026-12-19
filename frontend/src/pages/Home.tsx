@@ -124,7 +124,7 @@ export const HomePage = () => {
 
   const dates = horizonDates(forecast.today)[horizon];
   return (
-    <Page title="Ski planner" forecast={forecast}>
+    <Page title="Ski planner" forecast={forecast} wide>
       <Tabs<HorizonId>
         options={HORIZONS.map((id) => ({ id, label: HORIZON_LABEL[id] }))}
         value={horizon}
@@ -132,12 +132,22 @@ export const HomePage = () => {
           void navigate({ to: '/', search: { h: id }, replace: true })
         }
       />
-      {dates.map((date) => (
-        <DayCard key={date} plan={planDay(forecast, date, origin)} />
-      ))}
-      <Suspense fallback={null}>
-        <SnowMapSection forecast={forecast} date={dates[0] ?? forecast.today} />
-      </Suspense>
+      {/* Sur grand écran : recommandations à gauche, carte fixe à droite. */}
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-4 lg:space-y-0">
+        <div className="space-y-4">
+          {dates.map((date) => (
+            <DayCard key={date} plan={planDay(forecast, date, origin)} />
+          ))}
+        </div>
+        <div className="lg:sticky lg:top-28">
+          <Suspense fallback={null}>
+            <SnowMapSection
+              forecast={forecast}
+              date={dates[0] ?? forecast.today}
+            />
+          </Suspense>
+        </div>
+      </div>
     </Page>
   );
 };

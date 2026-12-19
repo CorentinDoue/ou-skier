@@ -95,13 +95,13 @@ export const StationsPage = () => {
     .sort((a, b) => a.station.driveMin[origin] - b.station.driveMin[origin]);
 
   return (
-    <Page title="Stations" forecast={forecast}>
+    <Page title="Stations" forecast={forecast} wide>
       <p className="text-sm text-slate-600">
         Conditions d’aujourd’hui, de la plus proche à la plus lointaine.
       </p>
-      <ul className="space-y-3">
+      <ul className="grid gap-3 lg:grid-cols-2">
         {entries.map(({ station, today, days }) => (
-          <li key={station.id}>
+          <li key={station.id} className="min-w-0">
             <Link
               to="/station/$id"
               params={{ id: station.id }}

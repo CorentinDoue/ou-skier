@@ -86,6 +86,8 @@ export const SCORING = {
   openDomainWeight: 0.25,
   /** Les relevés du bulletin ne valent que pour aujourd'hui et demain. */
   observationMaxLeadDays: 1,
+  /** Note maximale quand la station déclare son domaine alpin fermé. */
+  closedDomainCap: 10,
   /** Risque d'avalanche (sur 5) : alerte, puis forte baisse de la note. */
   avalancheWarnLevel: 3,
   avalancheHighLevel: 4,
@@ -267,6 +269,10 @@ export const scorePractice = (args: {
       warnings.push(
         `Rafales ${reference.gustMaxKmh} km/h : remontées hautes menacées`,
       );
+    }
+    if (observation?.closed) {
+      score = Math.min(score, SCORING.closedDomainCap);
+      warnings.push('Domaine alpin fermé d’après le bulletin de la station');
     }
     if (station.opensOn && date < station.opensOn) {
       score = 0;

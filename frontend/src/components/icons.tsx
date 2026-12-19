@@ -27,6 +27,24 @@ const Sun = ({ cx = 12, cy = 12, r = 4 }) => (
   </g>
 );
 
+/** Petit flocon à six branches. */
+const Flake = ({ cx, cy, r = 2.3 }: { cx: number; cy: number; r?: number }) => (
+  <g stroke={SNOW} strokeWidth="1.5" strokeLinecap="round">
+    {[0, 60, 120].map((angle) => {
+      const rad = (angle * Math.PI) / 180;
+      return (
+        <line
+          key={angle}
+          x1={cx - Math.cos(rad) * r}
+          y1={cy - Math.sin(rad) * r}
+          x2={cx + Math.cos(rad) * r}
+          y2={cy + Math.sin(rad) * r}
+        />
+      );
+    })}
+  </g>
+);
+
 const SKY_SHAPES: Record<SkyKind, ReactNode> = {
   sun: <Sun />,
   partly: (
@@ -48,20 +66,13 @@ const SKY_SHAPES: Record<SkyKind, ReactNode> = {
     <>
       <path
         d={CLOUD_PATH}
-        transform="translate(0 -5)"
+        transform="translate(2.4 -4.4) scale(0.8)"
         fill="#e2e8f0"
         stroke={CLOUD}
-        strokeWidth="1.4"
+        strokeWidth="1.6"
       />
-      {[8, 12, 16].map((x, index) => (
-        <circle
-          key={x}
-          cx={x}
-          cy={index === 1 ? 20 : 17.5}
-          r="1.3"
-          fill={SNOW}
-        />
-      ))}
+      <Flake cx={7.5} cy={18.5} r={3.4} />
+      <Flake cx={16.5} cy={18.5} r={3.4} />
     </>
   ),
   rain: (

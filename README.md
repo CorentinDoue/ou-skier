@@ -30,8 +30,15 @@ En bref :
   navigateur.
 - Chaque source a ses propres créneaux de lecture
   (`src/functions/collect/sources/registry.ts`) : Open-Meteo quatre fois par
-  jour, le bulletin Skipass deux fois le matin, les relevés horaires réels
-  de Météo-France (open data) une fois le matin.
+  jour, les bulletins Skipass et SkiRadar deux fois le matin, les relevés
+  horaires réels de Météo-France (open data) une fois le matin.
+- Le bulletin d'une station réunit SkiRadar (pistes et remontées ouvertes,
+  damage, hauteurs — données réutilisées avec la mention « skiradar.fr ») et
+  Skipass (risque d'avalanche, pistes de fond). Un domaine déclaré fermé
+  plafonne les notes d'alpin.
+- La hauteur de neige part du bulletin, puis suit les variations réellement
+  mesurées par le poste le plus proche en altitude ; le modèle ne prend le
+  relais qu'après la dernière mesure.
 - Pour les trois prochains jours, chaque journée est détaillée en trois
   créneaux (8 h–11 h, 11 h–14 h, 14 h–17 h), et le profil vertical des nuages
   de Météo-France dit si l'on skie dans la couche, au-dessus ou en dessous.
@@ -83,8 +90,8 @@ ajuster sont dans `SNOW_PARAMS` (neige) et `SCORING` (barèmes).
 
 - La météo est une moyenne de trois modèles (Météo-France, ICON, européen).
   Quand ils divergent, la journée est signalée comme incertaine.
-- Le bulletin d'avalanche Météo-France n'est pas intégré : le risque vient du
-  bulletin Skipass, valable pour aujourd'hui et demain seulement.
+- Les pluviomètres des postes captent mal la neige : une chute en altitude
+  peut manquer dans les jours rejoués alors que la hauteur mesurée monte.
 - Les réglages (`SNOW_PARAMS`, `WEATHER`, `SCORING`) sont calés sur une seule
   semaine à Chamrousse ; la « semaine de référence » des tests en garde la trace.
 - Les temps de route depuis Praz-sur-Arly et les coordonnées des stations

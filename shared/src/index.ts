@@ -6,6 +6,8 @@ export * from './engine/curve';
 export * from './engine/snowpack';
 export * from './engine/weather';
 export * from './engine/daily';
+export * from './engine/depth';
+export * from './engine/observation';
 export * from './engine/observed';
 export * from './engine/clouds';
 export * from './engine/score';

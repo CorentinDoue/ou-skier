@@ -4,6 +4,7 @@ import { fetchMeteoFranceObs } from './meteoFranceObs';
 import { fetchOpenMeteo } from './openMeteo';
 import { fetchOpenMeteoMap } from './openMeteoMap';
 import { fetchSkipass } from './skipass';
+import { fetchSkiradar } from './skiradar';
 
 export interface Source<T = unknown> {
   id: string;
@@ -63,6 +64,15 @@ export const SOURCES = {
     id: 'open-meteo-map',
     refreshAtHours: [6, 17],
     fetch: fetchOpenMeteoMap,
+  },
+  /**
+   * Pistes et remontées ouvertes déclarées par les stations (skiradar.fr).
+   * Les bulletins tombent entre 8 h et 10 h : deux lectures le matin.
+   */
+  skiradar: {
+    id: 'skiradar',
+    refreshAtHours: [9, 11],
+    fetch: fetchSkiradar,
   },
   /**
    * Bulletin d'avalanche Météo-France par massif : rédigé une fois par jour,

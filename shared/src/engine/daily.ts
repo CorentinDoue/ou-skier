@@ -7,6 +7,7 @@ import type {
   Surface,
 } from '../types';
 import { daysBetween } from '../time';
+import { trackDepth, type MeasuredDepth, type ObservedDepth } from './depth';
 import { SNOW_PARAMS, simulateSnowpack, type HourlySnow } from './snowpack';
 import { WEATHER, dayWeather } from './weather';
 
@@ -16,12 +17,6 @@ const mean = (values: number[]): number =>
   values.length === 0 ? 0 : sum(values) / values.length;
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 const round2 = (value: number): number => Math.round(value * 100) / 100;
-
-/** Hauteur de neige mesurée à une date, pour caler l'estimation. */
-export interface ObservedDepth {
-  cm: number;
-  date: string;
-}
 
 /** Écart entre modèles à partir duquel la journée est jugée incertaine. */
 export const DISAGREEMENT = { sunFrac: 0.35, precipMm: 8 };
@@ -118,18 +113,16 @@ export const buildBandDays = (
   observedDepth?: ObservedDepth,
   /** Premier jour détaillé en créneaux (par défaut `fromDate`) */
   slotsFrom: string = fromDate,
+  /** Hauteurs mesurées par un poste voisin, pour suivre l'évolution réelle */
+  measured: MeasuredDepth[] = [],
 ): Record<string, BandDayWithSlots> => {
   const snow = simulateSnowpack(hours);
+  const depths = trackDepth(hours, snow, observedDepth, measured);
   const indexByTime = new Map(hours.map((hour, index) => [hour.time, index]));
   const dates = [
     ...new Set(hours.map((hour) => hour.time.slice(0, 10))),
   ].filter((date) => date >= fromDate);
   const days: Record<string, BandDayWithSlots> = {};
-
-  const observedIndex = observedDepth
-    ? (indexByTime.get(`${observedDepth.date}T08:00`) ?? 0)
-    : 0;
-  const observedDelta = snow[observedIndex]?.depthDeltaCm ?? 0;
 
   /**
    * Résume une fenêtre de ski : `weatherWindow` pour la météo, `window` pour
@@ -204,12 +197,7 @@ export const buildBandDays = (
       ),
       windMeanKmh: Math.round(mean(weatherHours.map((hour) => hour.windKmh))),
       sunFrac: round2(sunFrac),
-      depthCm: observedDepth
-        ? Math.max(
-            0,
-            Math.round(observedDepth.cm + atEight.depthDeltaCm - observedDelta),
-          )
-        : null,
+      depthCm: depths[start + SKI_DAY[0]] ?? null,
       freezingLevelM:
         freezing.length === 0 ? null : Math.round(mean(freezing) / 50) * 50,
       weather: { alpine: alpine.score, nordic: nordic.score },

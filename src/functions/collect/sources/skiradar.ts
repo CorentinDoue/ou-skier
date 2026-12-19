@@ -1,0 +1,143 @@
+import {
+  parisDate,
+  type SlopeLevel,
+  type Station,
+  type StationObservation,
+} from '@ski-planner/shared';
+
+/**
+ * Flux ouvert de skiradar.fr : pour chaque station, le bulletin du jour
+ * qu'elle déclare (pistes et remontées ouvertes, hauteurs, damage). Sans clé ;
+ * réutilisable avec la mention « skiradar.fr » et un lien vers la fiche.
+ */
+const ENDPOINT = 'https://api.skiradar.fr/api/v1/geo-feed?niche=montagne';
+const MAX_PAGES = 5;
+
+interface Count {
+  ouvertes?: number | null;
+  total?: number | null;
+}
+
+interface SkiradarStation {
+  id: string;
+  url?: string;
+  altitudes?: { bas?: number | null; sommet?: number | null };
+  neige?: {
+    statut?: string;
+    basCm?: number | null;
+    hautCm?: number | null;
+    pistesOuvertes?: number | null;
+    pistesTotal?: number | null;
+    remonteesOuvertes?: number | null;
+    remonteesTotal?: number | null;
+    pistesParNiveau?: Record<string, Count>;
+    damage?: { declarees?: number | null; damees?: number | null };
+    derniereChute?: string | null;
+    releveLe?: string | null;
+  } | null;
+}
+
+interface SkiradarPage {
+  totalPages?: number;
+  stations?: SkiradarStation[];
+}
+
+const LEVELS: Record<string, SlopeLevel> = {
+  vertes: 'green',
+  bleues: 'blue',
+  rouges: 'red',
+  noires: 'black',
+};
+
+const count = (
+  open: number | null | undefined,
+  total: number | null | undefined,
+): { open: number; total: number } | undefined =>
+  typeof open === 'number' && typeof total === 'number' && total > 0
+    ? { open, total }
+    : undefined;
+
+/** Traduit une fiche SkiRadar en bulletin, ou rien si elle est vide ou périmée. */
+export const toObservation = (
+  entry: SkiradarStation,
+  now: Date,
+): StationObservation | undefined => {
+  const snow = entry.neige;
+  const today = parisDate(now);
+  if (!snow?.releveLe || parisDate(new Date(snow.releveLe)) !== today) {
+    return undefined;
+  }
+  const observation: StationObservation = {
+    source: 'skiradar.fr',
+    fetchedAt: now.toISOString(),
+    date: today,
+  };
+  if (entry.url) observation.sourceUrl = entry.url;
+  const top = entry.altitudes?.sommet;
+  const bottom = entry.altitudes?.bas;
+  if (
+    typeof snow.hautCm === 'number' &&
+    typeof snow.basCm === 'number' &&
+    typeof top === 'number' &&
+    typeof bottom === 'number'
+  ) {
+    observation.depthTopCm = snow.hautCm;
+    observation.depthBottomCm = snow.basCm;
+    observation.altTopM = top;
+    observation.altBottomM = bottom;
+  }
+  const slopes = count(snow.pistesOuvertes, snow.pistesTotal);
+  const lifts = count(snow.remonteesOuvertes, snow.remonteesTotal);
+  if (slopes) {
+    observation.slopes = slopes;
+    observation.openPct = Math.round((slopes.open / slopes.total) * 100);
+  }
+  if (lifts) observation.lifts = lifts;
+  if (snow.statut === 'ferme') {
+    observation.closed = true;
+    observation.openPct = 0;
+  }
+  const byLevel: NonNullable<StationObservation['slopesByLevel']> = {};
+  for (const [name, level] of Object.entries(LEVELS)) {
+    const value = snow.pistesParNiveau?.[name];
+    const counted = count(value?.ouvertes, value?.total);
+    if (counted) byLevel[level] = counted;
+  }
+  if (Object.keys(byLevel).length > 0) observation.slopesByLevel = byLevel;
+  const grooming = count(snow.damage?.damees, snow.damage?.declarees);
+  if (grooming) {
+    observation.grooming = { groomed: grooming.open, declared: grooming.total };
+  }
+  if (snow.derniereChute) {
+    observation.lastSnowfall = snow.derniereChute.slice(0, 10);
+  }
+  return observation;
+};
+
+/** Lit le flux (quelques pages) et garde les stations du catalogue. */
+export const fetchSkiradar = async (
+  stations: Station[],
+  fetchImpl: typeof fetch = fetch,
+  now: Date = new Date(),
+): Promise<Record<string, StationObservation>> => {
+  const wanted = new Map(
+    stations.flatMap((station) =>
+      station.skiradarId ? [[station.skiradarId, station.id] as const] : [],
+    ),
+  );
+  const observations: Record<string, StationObservation> = {};
+  if (wanted.size === 0) return observations;
+  let totalPages = 1;
+  for (let page = 1; page <= Math.min(totalPages, MAX_PAGES); page += 1) {
+    const response = await fetchImpl(`${ENDPOINT}&page=${page}`);
+    if (!response.ok) throw new Error(`SkiRadar a répondu ${response.status}`);
+    const body = (await response.json()) as SkiradarPage;
+    totalPages = body.totalPages ?? 1;
+    for (const entry of body.stations ?? []) {
+      const stationId = wanted.get(entry.id);
+      const observation = stationId && toObservation(entry, now);
+      if (stationId && observation) observations[stationId] = observation;
+    }
+  }
+  return observations;
+};

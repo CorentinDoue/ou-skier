@@ -33,6 +33,8 @@ export interface Station {
   bera?: { id: number; name: string };
   /** Site officiel, page des webcams, et page montagne de Météo-France */
   links?: { site: string; webcams?: string; meteoFrance?: string };
+  /** Identifiant de la station dans le flux skiradar.fr (pistes ouvertes) */
+  skiradarId?: string;
   /** Identifiant de la station sur skipass.com (bulletin d'enneigement) */
   skipassSlug?: string;
   /** Date d'ouverture du domaine alpin si connue (YYYY-MM-DD) */
@@ -97,6 +99,7 @@ export const STATIONS: Station[] = [
       webcams: 'https://www.chamrousse.com/webcams.html',
       meteoFrance: 'https://meteofrance.com/meteo-montagne/chamrousse/385671',
     },
+    skiradarId: 'chamrousse',
     skipassSlug: 'chamrousse',
     opensOn: '2026-12-05',
     note: 'La plus proche des grandes stations. Fond sur le plateau de l’Arselle (~1 600 m), souvent le plus fiable des sites proches.',
@@ -138,6 +141,7 @@ export const STATIONS: Station[] = [
       meteoFrance:
         'https://meteofrance.com/meteo-montagne/villard-de-lans/385481',
     },
+    skiradarId: 'villard-de-lans',
     skipassSlug: 'villard-de-lans',
     note: 'Grand domaine familial, versants nord. Fond du Haut-Vercors à Corrençon, avec accès aux Hauts-Plateaux.',
     enabled: true,
@@ -175,6 +179,7 @@ export const STATIONS: Station[] = [
       webcams: 'https://www.les7laux.com/pratique/webcams/',
       meteoFrance: 'https://meteofrance.com/meteo-montagne/les-7-laux/380021',
     },
+    skiradarId: 'prapoutel',
     skipassSlug: 'les-sept-laux',
     opensOn: '2026-12-19',
     note: 'Bon enneigement pour sa distance.',
@@ -275,6 +280,7 @@ export const STATIONS: Station[] = [
       webcams: 'https://www.alpedhuez.com/fr/webcams/',
       meteoFrance: 'https://meteofrance.com/meteo-montagne/alpe-d-huez/381911',
     },
+    skiradarId: 'alpe-d-huez',
     skipassSlug: 'alpe-d-huez',
     note: 'Proche et très enneigée : le meilleur compromis.',
     enabled: true,
@@ -312,6 +318,7 @@ export const STATIONS: Station[] = [
       webcams: 'https://www.lessaisies.com/webcams/',
       meteoFrance: 'https://meteofrance.com/meteo-montagne/les-saisies/731321',
     },
+    skiradarId: 'les-saisies',
     skipassSlug: 'les-saisies',
     note: 'Très enneigé, grand domaine de fond. Relié à Praz-sur-Arly par l’Espace Diamant.',
     enabled: true,
@@ -338,6 +345,7 @@ export const STATIONS: Station[] = [
       meteoFrance:
         'https://meteofrance.com/meteo-montagne/praz-sur-arly/742151',
     },
+    skiradarId: 'domaine-de-praz-sur-arly',
     skipassSlug: 'praz-sur-arly',
     note: 'Village bas, mais forfait Espace Diamant dont les hauts sont bien enneigés. Pour le fond, aller aux Saisies.',
     enabled: true,

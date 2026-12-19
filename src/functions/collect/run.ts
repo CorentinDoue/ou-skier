@@ -2,6 +2,7 @@ import {
   MAP_GRID,
   buildOutputs,
   buildSnowMap,
+  mergeObservations,
   enabledStations,
   parisDate,
   parisParts,
@@ -122,6 +123,20 @@ export const runCollect = async (args: {
   const observations = await refresh<Record<string, StationObservation>>(
     SOURCES.skipass,
   );
+  const openings = await refresh<Record<string, StationObservation>>(
+    SOURCES.skiradar,
+  );
+  // Bulletin de chaque station : SkiRadar d'abord (pistes ouvertes, hauteurs
+  // datées), complété par Skipass (risque d'avalanche, pistes de fond).
+  const bulletins: Record<string, StationObservation> = {};
+  for (const station of stations) {
+    const merged = mergeObservations(
+      openings?.data[station.id],
+      observations?.data[station.id],
+    );
+    if (merged) bulletins[station.id] = merged;
+  }
+  const bulletinsFetchedAt = observations?.fetchedAt ?? openings?.fetchedAt;
   const posts = await refresh<MeteoFranceObs>(SOURCES.meteoFranceObs);
   const grid = await refresh<GridWeather>(SOURCES.openMeteoMap);
   const massifs = await refresh<Record<string, MassifBulletin>>(SOURCES.bera);
@@ -130,7 +145,7 @@ export const runCollect = async (args: {
   // Hauteurs de neige mesurées : postes météo, et bulletins des stations.
   const snowPoints: SnowPoint[] = [...(posts?.data.snowPoints ?? [])];
   for (const station of stations) {
-    const bulletin = observations?.data[station.id];
+    const bulletin = bulletins[station.id];
     if (!bulletin) continue;
     const add = (depthCm?: number, altM?: number, where = ''): void => {
       if (depthCm === undefined || altM === undefined) return;
@@ -153,8 +168,8 @@ export const runCollect = async (args: {
       stations,
       weather: weather.data,
       weatherFetchedAt: weather.fetchedAt,
-      observations: observations?.data,
-      observationsFetchedAt: observations?.fetchedAt,
+      observations: bulletins,
+      observationsFetchedAt: bulletinsFetchedAt,
       posts: posts?.data.byStation,
       postsFetchedAt: posts?.fetchedAt,
       snowPoints,

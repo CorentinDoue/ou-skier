@@ -10,6 +10,7 @@ import type {
   WeatherPostSeries,
 } from '../types';
 import type { PreparedBand, PreparedStation } from './forecast';
+import { trackDepth } from './depth';
 import { simulateSnowpack } from './snowpack';
 
 /** Jours à venir (aujourd'hui compris) détaillés heure par heure. */
@@ -25,16 +26,12 @@ const buildSeries = (
   const snow = simulateSnowpack(entry.hours);
   const first = entry.hours.findIndex((hour) => hour.time >= `${from}T00:00`);
   if (first < 0) return undefined;
-  const { observedDepth } = entry;
-  const referenceIndex = observedDepth
-    ? Math.max(
-        0,
-        entry.hours.findIndex(
-          (hour) => hour.time === `${observedDepth.date}T08:00`,
-        ),
-      )
-    : 0;
-  const referenceDelta = snow[referenceIndex]?.depthDeltaCm ?? 0;
+  const depths = trackDepth(
+    entry.hours,
+    snow,
+    entry.observedDepth,
+    entry.measuredDepth,
+  );
 
   const series: DetailSeries = {
     altM: entry.altM,
@@ -61,14 +58,7 @@ const buildSeries = (
     series.gustKmh.push(Math.round(hour.gustKmh));
     series.sunPct.push(Math.round(Math.min(1, hour.sunshineS / 3600) * 100));
     series.powderCm.push(Math.round(state.powderCm));
-    series.depthCm.push(
-      observedDepth
-        ? Math.max(
-            0,
-            Math.round(observedDepth.cm + state.depthDeltaCm - referenceDelta),
-          )
-        : null,
-    );
+    series.depthCm.push(depths[index] ?? null);
     series.cloudLayer.push(hour.cloudLayer ?? '');
     if (hour.observed) series.observedHours = series.tempC.length;
   }
@@ -77,6 +67,7 @@ const buildSeries = (
 
 const summarizePost = (post: WeatherPostSeries, from: string): PostDetail => {
   const byDate = new Map<string, PostDay>();
+  const lows = new Map<string, number>();
   for (const hour of post.hours) {
     const date = hour.time.slice(0, 10);
     if (date < from) continue;
@@ -92,7 +83,16 @@ const summarizePost = (post: WeatherPostSeries, from: string): PostDetail => {
     if (hour.gustKmh !== undefined) {
       day.gustMaxKmh = Math.max(day.gustMaxKmh ?? 0, hour.gustKmh);
     }
-    if (hour.snowDepthCm !== undefined) day.snowDepthCm = hour.snowDepthCm;
+    if (hour.snowDepthCm !== undefined) {
+      // Neige tombée dans la journée : hausse depuis le point bas du jour.
+      const low = Math.min(
+        lows.get(date) ?? hour.snowDepthCm,
+        hour.snowDepthCm,
+      );
+      lows.set(date, low);
+      day.freshCm = Math.max(day.freshCm ?? 0, hour.snowDepthCm - low);
+      day.snowDepthCm = hour.snowDepthCm;
+    }
   }
   const latest = post.hours[post.hours.length - 1];
   return {

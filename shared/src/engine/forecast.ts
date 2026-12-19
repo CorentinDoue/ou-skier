@@ -18,11 +18,8 @@ import {
   type StationObservation,
   type WeatherPostSeries,
 } from '../types';
-import {
-  buildBandDays,
-  type BandDayWithSlots,
-  type ObservedDepth,
-} from './daily';
+import { buildBandDays, type BandDayWithSlots } from './daily';
+import type { MeasuredDepth, ObservedDepth } from './depth';
 import {
   applyBulletinWeather,
   bulletinDepthAt,
@@ -86,6 +83,25 @@ export const observedDepthAt = (
   };
 };
 
+/** Série de hauteurs de neige du poste le plus proche en altitude qui en mesure. */
+const measuredDepthNear = (
+  posts: WeatherPostSeries[],
+  altM: number,
+): MeasuredDepth[] => {
+  const series = posts
+    .map((post) => ({
+      gap: Math.abs(post.altM - altM),
+      depths: post.hours.flatMap((hour) =>
+        hour.snowDepthCm === undefined
+          ? []
+          : [{ time: hour.time, cm: hour.snowDepthCm }],
+      ),
+    }))
+    .filter((item) => item.depths.length >= 24)
+    .sort((a, b) => a.gap - b.gap);
+  return series[0]?.depths ?? [];
+};
+
 /** Jours écoulés rejoués et conservés pour la fiche d'une station. */
 export const HISTORY_DAYS = 5;
 
@@ -95,6 +111,8 @@ export interface PreparedBand {
   /** Météo horaire, corrigée par les relevés réels pour le passé */
   hours: HourlyInput[];
   observedDepth: ObservedDepth | undefined;
+  /** Hauteurs mesurées par le poste le plus proche en altitude */
+  measuredDepth: MeasuredDepth[];
 }
 
 export interface PreparedStation {
@@ -146,6 +164,7 @@ export const prepareStation = (
             entry.altM,
           ),
           observedDepth,
+          measuredDepth: measuredDepthNear(posts, entry.altM),
         },
       ];
     },
@@ -173,6 +192,7 @@ const buildStationForecast = (
       addDays(today, -HISTORY_DAYS),
       entry.observedDepth,
       today,
+      entry.measuredDepth,
     );
   }
 

@@ -189,6 +189,9 @@ export interface SlotForecast {
   bands: Partial<Record<BandId, BandSlot>>;
 }
 
+export type SlopeLevel = 'green' | 'blue' | 'red' | 'black';
+export const SLOPE_LEVELS: SlopeLevel[] = ['green', 'blue', 'red', 'black'];
+
 /** Relevé du jour publié pour une station (bulletin d'enneigement). */
 export interface StationObservation {
   source: string;
@@ -204,6 +207,18 @@ export interface StationObservation {
   avalancheRisk?: { min: number; max: number };
   snowLabel?: string;
   nordicSlopes?: { open: number; total: number };
+  /** Domaine alpin déclaré fermé par la station */
+  closed?: boolean;
+  /** Pistes alpines et remontées ouvertes */
+  slopes?: { open: number; total: number };
+  lifts?: { open: number; total: number };
+  slopesByLevel?: Partial<Record<SlopeLevel, { open: number; total: number }>>;
+  /** Pistes damées parmi celles dont l'état est déclaré */
+  grooming?: { groomed: number; declared: number };
+  /** Date de la dernière chute de neige déclarée (YYYY-MM-DD) */
+  lastSnowfall?: string;
+  /** Fiche d'origine à citer quand la source l'exige */
+  sourceUrl?: string;
 }
 
 export interface PracticeScore {
@@ -279,6 +294,8 @@ export interface PostDay {
   gustMaxKmh?: number;
   /** Hauteur de neige au sol en fin de journée */
   snowDepthCm?: number;
+  /** Neige tombée dans la journée, d'après la hausse de la hauteur mesurée */
+  freshCm?: number;
 }
 
 export interface PostDetail {

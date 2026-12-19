@@ -203,11 +203,14 @@ export const Page = ({
   back,
   forecast,
   flush = false,
+  wide = false,
   children,
 }: {
   title: string;
   back?: boolean;
   forecast?: Forecast;
+  /** Occupe toute la largeur disponible sur grand écran */
+  wide?: boolean;
   /** Contenu bord à bord, sans marges (carte) */
   flush?: boolean;
   children: ReactNode;
@@ -218,7 +221,9 @@ export const Page = ({
   const posts = forecast?.sources['meteo-france-obs'];
   const bera = forecast?.sources.bera;
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
+    <div
+      className={`mx-auto flex min-h-dvh flex-col ${wide ? 'max-w-2xl lg:max-w-7xl' : 'max-w-2xl'}`}
+    >
       <header className="sticky top-0 z-10 bg-night px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">

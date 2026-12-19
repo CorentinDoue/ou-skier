@@ -80,6 +80,9 @@ const fakeFetch = (calls: {
       calls.skipass += 1;
       return new Response(SKIPASS_PAGE);
     }
+    if (url.hostname.includes('skiradar')) {
+      return new Response(JSON.stringify({ totalPages: 1, stations: [] }));
+    }
     if (url.hostname.includes('meteofrance')) {
       return new Response(gzipSync(OBS_CSV));
     }
@@ -214,6 +217,7 @@ describe('runCollect', () => {
     expect(first.refreshed).toEqual([
       'open-meteo',
       'skipass',
+      'skiradar',
       'meteo-france-obs',
       'open-meteo-map',
     ]);
@@ -258,6 +262,7 @@ describe('runCollect', () => {
     expect(second.skipped).toEqual([
       'open-meteo',
       'skipass',
+      'skiradar',
       'meteo-france-obs',
       'open-meteo-map',
     ]);
@@ -272,7 +277,7 @@ describe('runCollect', () => {
       now: paris('2026-12-19', 17, 10),
     });
     expect(third.refreshed).toEqual(['open-meteo', 'open-meteo-map']);
-    expect(third.skipped).toEqual(['skipass', 'meteo-france-obs']);
+    expect(third.skipped).toEqual(['skipass', 'skiradar', 'meteo-france-obs']);
     // La grille de la carte tient en quatorze requêtes de cent points.
     expect(calls).toEqual({ meteo: 2, skipass: 1, map: 28 });
   });

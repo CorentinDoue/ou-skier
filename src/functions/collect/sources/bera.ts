@@ -44,7 +44,9 @@ const allTags = (xml: string, name: string): Record<string, string>[] =>
 const block = (xml: string, name: string): string =>
   new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)</${name}>`).exec(xml)?.[1] ?? '';
 const text = (xml: string, name: string): string | undefined => {
-  const value = decode(block(xml, name)).trim();
+  const value = decode(
+    block(xml, name).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'),
+  ).trim();
   return value === '' ? undefined : value;
 };
 

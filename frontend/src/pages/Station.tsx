@@ -4,6 +4,7 @@ import {
   PRACTICES,
   PRACTICE_LABEL,
   STATIONS_BY_ID,
+  SLOPE_LEVELS,
   SURFACE_LABEL,
   parisParts,
   skyOf,
@@ -14,6 +15,7 @@ import {
   type MassifBulletin,
   type Origin,
   type PostDetail,
+  type SlopeLevel,
   type Station,
   type StationDetail,
   type StationObservation,
@@ -355,6 +357,12 @@ const PostTable = ({ post }: { post: PostDetail }) => (
             </td>
             <td className="py-1">
               {day.snowDepthCm === undefined ? '–' : `${day.snowDepthCm} cm`}
+              {day.freshCm !== undefined && day.freshCm >= 2 && (
+                <span className="font-semibold text-sky-700">
+                  {' '}
+                  +{day.freshCm}
+                </span>
+              )}
             </td>
           </tr>
         ))}
@@ -487,29 +495,80 @@ const MassifCard = ({
   );
 };
 
+const LEVEL_LABEL: Record<SlopeLevel, string> = {
+  green: 'vertes',
+  blue: 'bleues',
+  red: 'rouges',
+  black: 'noires',
+};
+
 const ObservationCard = ({
   observation,
 }: {
   observation: StationObservation;
 }) => {
-  const { avalancheRisk: risk, nordicSlopes: nordic } = observation;
+  const {
+    avalancheRisk: risk,
+    nordicSlopes: nordic,
+    slopes,
+    lifts,
+  } = observation;
+  const levels = observation.slopesByLevel;
   const lines = [
+    observation.closed && 'domaine alpin fermé',
     observation.depthTopCm !== undefined &&
       `${observation.depthTopCm} cm à ${observation.altTopM} m`,
     observation.depthBottomCm !== undefined &&
       `${observation.depthBottomCm} cm à ${observation.altBottomM} m`,
     observation.snowLabel && `neige ${observation.snowLabel.toLowerCase()}`,
-    observation.openPct !== undefined &&
-      `domaine ouvert à ${observation.openPct} %`,
+    slopes
+      ? `${slopes.open} pistes ouvertes sur ${slopes.total}`
+      : observation.openPct !== undefined &&
+        !observation.closed &&
+        `domaine ouvert à ${observation.openPct} %`,
+    lifts && `${lifts.open} remontées sur ${lifts.total}`,
+    observation.grooming &&
+      `${observation.grooming.groomed} pistes damées sur ${observation.grooming.declared} déclarées`,
     nordic && `fond : ${nordic.open}/${nordic.total} pistes ouvertes`,
+    observation.lastSnowfall &&
+      `dernière chute le ${formatDay(observation.lastSnowfall).toLowerCase()}`,
     risk &&
       `avalanche ${risk.min === risk.max ? risk.max : `${risk.min}-${risk.max}`}/5`,
   ].filter(Boolean);
   return (
     <section className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
-      <p className="font-medium">Bulletin du {formatDay(observation.date)}</p>
+      <p className="font-medium">
+        Bulletin de la station · {formatDay(observation.date).toLowerCase()}
+      </p>
       <p className="mt-1 text-slate-600">{lines.join(' · ')}</p>
-      <p className="mt-2 text-xs text-slate-500">Source : Skipass</p>
+      {levels && (
+        <p className="mt-1 text-xs text-slate-600">
+          {SLOPE_LEVELS.flatMap((level) => {
+            const value = levels[level];
+            return value
+              ? [`${value.open}/${value.total} ${LEVEL_LABEL[level]}`]
+              : [];
+          }).join(' · ')}
+        </p>
+      )}
+      <p className="mt-2 text-xs text-slate-500">
+        Source : {observation.source}
+        {observation.sourceUrl && (
+          <>
+            {' '}
+            (
+            <a
+              href={observation.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              fiche skiradar.fr
+            </a>
+            )
+          </>
+        )}
+      </p>
     </section>
   );
 };
