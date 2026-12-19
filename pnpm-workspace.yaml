@@ -1,0 +1,8 @@
+packages:
+  - .
+  - frontend
+  - shared
+
+allowBuilds:
+  esbuild: true
+  aws-sdk: false

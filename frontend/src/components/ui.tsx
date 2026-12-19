@@ -1,0 +1,168 @@
+import {
+  CONFIDENCE_LABEL,
+  ORIGIN_LABEL,
+  STATIONS,
+  type Confidence,
+  type Forecast,
+  type Origin,
+} from '@ski-planner/shared';
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { formatAgo } from '../format';
+import { usePrefs } from '../prefs';
+
+const scoreColor = (score: number): string => {
+  if (score >= 75) return 'bg-emerald-600 text-white';
+  if (score >= 60) return 'bg-lime-600 text-white';
+  if (score >= 40) return 'bg-amber-500 text-white';
+  return 'bg-slate-300 text-slate-700';
+};
+
+export const ScoreBadge = ({
+  score,
+  size = 'md',
+}: {
+  score: number | undefined;
+  size?: 'md' | 'lg';
+}) => (
+  <span
+    className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums ${
+      size === 'lg' ? 'h-12 w-12 text-lg' : 'h-9 w-9 text-sm'
+    } ${score === undefined ? 'bg-slate-100 text-slate-400' : scoreColor(score)}`}
+  >
+    {score ?? '–'}
+  </span>
+);
+
+const CONFIDENCE_STYLE: Record<Confidence, string> = {
+  high: 'bg-emerald-50 text-emerald-800',
+  medium: 'bg-sky-50 text-sky-800',
+  low: 'bg-amber-50 text-amber-800',
+  trend: 'bg-slate-100 text-slate-600',
+};
+
+export const ConfidenceTag = ({ confidence }: { confidence: Confidence }) => (
+  <span
+    className={`rounded-full px-2 py-0.5 text-xs font-medium ${CONFIDENCE_STYLE[confidence]}`}
+  >
+    {CONFIDENCE_LABEL[confidence]}
+  </span>
+);
+
+export const Tabs = <T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+}) => (
+  <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+    {options.map((option) => (
+      <button
+        key={option.id}
+        type="button"
+        onClick={() => onChange(option.id)}
+        className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
+          option.id === value
+            ? 'bg-night text-white'
+            : 'bg-white text-slate-700 ring-1 ring-slate-200'
+        }`}
+      >
+        {option.label}
+      </button>
+    ))}
+  </div>
+);
+
+const OriginSwitch = () => {
+  const { origin, setOrigin } = usePrefs();
+  const origins: Origin[] = ['grenoble', 'praz'];
+  return (
+    <div className="flex rounded-full bg-white/10 p-0.5 text-xs font-medium">
+      {origins.map((id) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => setOrigin(id)}
+          className={`rounded-full px-3 py-1.5 ${
+            origin === id ? 'bg-white text-night' : 'text-white/80'
+          }`}
+        >
+          {id === 'grenoble' ? 'Grenoble' : 'Praz'}
+        </button>
+      ))}
+    </div>
+  );
+};
+
+export const Page = ({
+  title,
+  back,
+  forecast,
+  children,
+}: {
+  title: string;
+  back?: boolean;
+  forecast?: Forecast;
+  children: ReactNode;
+}) => {
+  const { origin } = usePrefs();
+  const weather = forecast?.sources['open-meteo'];
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
+      <header className="sticky top-0 z-10 bg-night px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            {back && (
+              <Link
+                to="/"
+                aria-label="Retour à l’accueil"
+                className="-ml-1 rounded-full px-2 py-1 text-lg leading-none text-white/80"
+              >
+                ←
+              </Link>
+            )}
+            <h1 className="truncate text-lg font-semibold">{title}</h1>
+          </div>
+          <OriginSwitch />
+        </div>
+        <p className="mt-1 text-xs text-white/60">
+          Au départ de {ORIGIN_LABEL[origin]}
+        </p>
+      </header>
+      <main className="flex-1 space-y-4 px-4 py-4">{children}</main>
+      {forecast && (
+        <footer className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-xs text-slate-500">
+          {weather && (
+            <p>Météo Open-Meteo lue {formatAgo(weather.fetchedAt)}.</p>
+          )}
+          <p>
+            {forecast.stations.length} station
+            {forecast.stations.length > 1 ? 's' : ''} intégrée
+            {forecast.stations.length > 1 ? 's' : ''} sur {STATIONS.length}.
+            Bulletins des stations et risque d’avalanche pas encore pris en
+            compte.
+          </p>
+        </footer>
+      )}
+    </div>
+  );
+};
+
+export const Loading = ({
+  isPending,
+  title,
+}: {
+  isPending: boolean;
+  title: string;
+}) => (
+  <Page title={title}>
+    <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
+      {isPending
+        ? 'Chargement des prévisions…'
+        : 'Prévisions indisponibles pour le moment. En local, lancer « pnpm collect:local » pour les générer.'}
+    </p>
+  </Page>
+);

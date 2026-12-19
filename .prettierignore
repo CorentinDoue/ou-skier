@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+.sst
+dist
+node_modules
+sst-env.d.ts
+.local-data
+frontend/public/data
+frontend/dev-dist

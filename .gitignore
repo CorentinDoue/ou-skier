@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+.DS_Store
+.build
+.sst
+.env*.local
+.idea/
+.claude/settings.local.json
+*.tsbuildinfo
+
+# Données générées en local par `pnpm collect:local`
+.local-data
+frontend/public/data

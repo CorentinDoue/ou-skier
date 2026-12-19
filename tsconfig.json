@@ -1,0 +1,24 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "moduleResolution": "Bundler",
+    "module": "esnext",
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@functions/*": ["src/functions/*"],
+      "@infra/*": ["infra/*"]
+    }
+  },
+  "include": [
+    "infra",
+    "src",
+    "scripts",
+    "sst.config.ts",
+    "vitest.config.ts",
+    "sst-env.d.ts"
+  ]
+}

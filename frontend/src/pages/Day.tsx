@@ -1,0 +1,111 @@
+import {
+  PRACTICES,
+  PRACTICE_LABEL,
+  rankStations,
+  type Practice,
+  type RankedStation,
+} from '@ski-planner/shared';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearch,
+} from '@tanstack/react-router';
+import {
+  ConfidenceTag,
+  Loading,
+  Page,
+  ScoreBadge,
+  Tabs,
+} from '../components/ui';
+import { useForecast } from '../data';
+import { formatDay, formatDrive } from '../format';
+import { usePrefs } from '../prefs';
+
+const StationRow = ({
+  entry,
+  rank,
+}: {
+  entry: RankedStation;
+  rank: number;
+}) => (
+  <li>
+    <Link
+      to="/station/$id"
+      params={{ id: entry.station.id }}
+      className="block rounded-2xl bg-white p-4 ring-1 ring-slate-200 active:bg-slate-50"
+    >
+      <div className="flex items-center gap-3">
+        <ScoreBadge score={entry.result.score} size="lg" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium leading-snug">
+            <span className="text-slate-400">{rank}.</span> {entry.station.name}
+          </p>
+          <p className="text-xs text-slate-500">
+            {entry.station.massif} · {formatDrive(entry.driveMin)}
+          </p>
+        </div>
+      </div>
+      <p className="mt-2 text-sm text-slate-700">
+        {entry.result.reasons.join(' · ')}
+      </p>
+      <p className="mt-1 text-xs text-slate-500">
+        Neige {entry.result.snowScore} · Météo {entry.result.weatherScore}
+      </p>
+      {entry.result.warnings.map((warning) => (
+        <p
+          key={warning}
+          className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"
+        >
+          {warning}
+        </p>
+      ))}
+    </Link>
+  </li>
+);
+
+export const DayPage = () => {
+  const { date } = useParams({ from: '/jour/$date' });
+  const { p: practice = 'piste' } = useSearch({ from: '/jour/$date' });
+  const { data: forecast, isPending } = useForecast();
+  const { origin } = usePrefs();
+  const navigate = useNavigate();
+  const title = formatDay(date);
+
+  if (!forecast) return <Loading isPending={isPending} title={title} />;
+
+  const ranked = rankStations(forecast, date, practice, origin);
+  return (
+    <Page title={title} back forecast={forecast}>
+      <Tabs<Practice>
+        options={PRACTICES.map((id) => ({ id, label: PRACTICE_LABEL[id] }))}
+        value={practice}
+        onChange={(id) =>
+          void navigate({
+            to: '/jour/$date',
+            params: { date },
+            search: { p: id },
+            replace: true,
+          })
+        }
+      />
+      {ranked[0] && (
+        <div className="flex items-center gap-2 text-sm text-slate-600">
+          <ConfidenceTag confidence={ranked[0].day.confidence} />
+          <span>Classement corrigé du temps de route</span>
+        </div>
+      )}
+      {ranked.length === 0 ? (
+        <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
+          Aucune station intégrée ne propose cette pratique ce jour-là.
+        </p>
+      ) : (
+        <ol className="space-y-3">
+          {ranked.map((entry, index) => (
+            <StationRow key={entry.station.id} entry={entry} rank={index + 1} />
+          ))}
+        </ol>
+      )}
+    </Page>
+  );
+};
