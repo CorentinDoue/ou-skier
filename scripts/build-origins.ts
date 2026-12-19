@@ -392,9 +392,41 @@ const build = async (): Promise<void> => {
       .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
   };
   fs.writeFileSync(OUTPUT, `${JSON.stringify(output)}\n`);
+
+  // Départ proposé à un nouvel utilisateur : embarqué dans l'application pour
+  // qu'elle n'ait pas à charger la table au premier affichage.
+  const first = output.origins.find((origin) => origin.id === DEFAULT_ORIGIN);
+  if (!first) throw new Error(`départ par défaut ${DEFAULT_ORIGIN} absent`);
+  const min = Object.fromEntries(
+    STATIONS.flatMap((station, index) => {
+      const minutes = first.min[index];
+      return minutes !== undefined && minutes >= 0
+        ? [[station.id, minutes]]
+        : [];
+    }),
+  );
+  fs.writeFileSync(
+    DEFAULT_OUTPUT,
+    [
+      '// Fichier écrit par `pnpm origins` : ne pas le modifier à la main.',
+      "import type { Departure } from './planning';",
+      '',
+      '/** Départ proposé à un nouvel utilisateur, avec ses temps de route. */',
+      `export const DEFAULT_DEPARTURE: Departure = ${JSON.stringify(
+        { id: first.id, name: first.name, min },
+        null,
+        2,
+      )};`,
+      '',
+    ].join('\n'),
+  );
   console.log(
     `${output.origins.length} départs écrits, ${missing} trajets sans itinéraire`,
   );
 };
+
+/** Commune du départ par défaut : Grenoble. */
+const DEFAULT_ORIGIN = '38185';
+const DEFAULT_OUTPUT = path.join(root, 'shared/src/defaultDeparture.ts');
 
 await (process.argv.includes('--check') ? check() : build());

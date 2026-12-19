@@ -6,9 +6,10 @@ import {
   planningDates,
   rankStations,
   toDeparture,
+  type Departure,
 } from './planning';
-import { STATIONS_BY_ID } from './stations';
-import type { Forecast, PracticeScore } from './types';
+import { STATIONS, STATIONS_BY_ID } from './stations';
+import type { Forecast, Origin, PracticeScore } from './types';
 
 describe('planningDates', () => {
   it('propose seize jours à partir d’aujourd’hui', () => {
@@ -19,10 +20,27 @@ describe('planningDates', () => {
   });
 });
 
-const [GRENOBLE, PRAZ] = DEFAULT_DEPARTURES as [
-  (typeof DEFAULT_DEPARTURES)[number],
-  (typeof DEFAULT_DEPARTURES)[number],
-];
+// Départs de test, aux temps de route du catalogue.
+const fromCatalog = (name: string, origin: Origin): Departure => ({
+  id: origin,
+  name,
+  min: Object.fromEntries(
+    STATIONS.map((station) => [station.id, station.driveMin[origin]]),
+  ),
+});
+const GRENOBLE = fromCatalog('Grenoble', 'grenoble');
+const PRAZ = fromCatalog('Praz-sur-Arly', 'praz');
+
+describe('départ par défaut', () => {
+  it('propose Grenoble, avec un temps de route vers chaque station', () => {
+    expect(DEFAULT_DEPARTURES.map((item) => item.name)).toEqual(['Grenoble']);
+    for (const station of STATIONS) {
+      expect(DEFAULT_DEPARTURES[0]?.min[station.id], station.id).toBeTypeOf(
+        'number',
+      );
+    }
+  });
+});
 
 const result = (score: number): PracticeScore => ({
   score,

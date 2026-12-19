@@ -1,10 +1,10 @@
-import { STATIONS, STATIONS_BY_ID, type Station } from './stations';
+import { DEFAULT_DEPARTURE } from './defaultDeparture';
+import { STATIONS_BY_ID, type Station } from './stations';
 import { addDays } from './time';
 import {
   PRACTICES,
   type DayForecast,
   type Forecast,
-  type Origin,
   type Practice,
   type PracticeScore,
 } from './types';
@@ -64,19 +64,11 @@ export const toDeparture = (
   ),
 });
 
-const fromCatalog = (id: string, name: string, origin: Origin): Departure => ({
-  id,
-  name,
-  min: Object.fromEntries(
-    STATIONS.map((station) => [station.id, station.driveMin[origin]]),
-  ),
-});
-
-/** Départs proposés d'emblée, sans charger la table. */
-export const DEFAULT_DEPARTURES: Departure[] = [
-  fromCatalog('38421', 'Saint-Martin-d’Hères', 'grenoble'),
-  fromCatalog('station:praz-sur-arly', 'Praz-sur-Arly', 'praz'),
-];
+/**
+ * Départs proposés d'emblée à un nouvel utilisateur, sans charger la table :
+ * Grenoble. Les suivants sont ceux qu'il choisit, gardés dans son navigateur.
+ */
+export const DEFAULT_DEPARTURES: Departure[] = [DEFAULT_DEPARTURE];
 
 /**
  * Classe les stations pour un jour et une pratique, depuis un point de départ,
