@@ -382,7 +382,8 @@ const build = async (): Promise<void> => {
           // Minutes arrondies à 5 ; -1 quand aucun itinéraire n'a été trouvé.
           min: STATIONS.map((station) => {
             if (origin.id === `station:${station.id}`) return 0;
-            if (known) return station.driveMin[known];
+            if (known && !station.driveEstimated)
+              return station.driveMin[known];
             const seconds = cache[`${origin.id}>${station.id}`];
             return seconds === undefined ? -1 : Math.round(seconds / 300) * 5;
           }),
