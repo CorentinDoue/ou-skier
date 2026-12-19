@@ -297,10 +297,13 @@ const MapView = ({
     }
   }, [map, forecast, layer, date, slot, practice, navigate]);
 
+  // Sur grand écran, la carte prend la hauteur que laisse la fenêtre : 32rem
+  // vont à l'en-tête, à la frise, au titre et à la légende de la carte, et à
+  // la marge du bas. Mesuré : sans ce compte, la page défile sans raison.
   return (
     <div
       ref={container}
-      className="isolate h-[min(60dvh,30rem)] w-full lg:h-[calc(100dvh-24rem)] lg:min-h-96"
+      className="isolate h-[min(60dvh,30rem)] w-full lg:h-[calc(100dvh-32rem)] lg:min-h-80"
     />
   );
 };
