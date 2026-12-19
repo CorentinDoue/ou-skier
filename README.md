@@ -1,4 +1,4 @@
-# Ski planner
+# Où skier
 
 Où skier, quel jour, et pour quelle pratique (nordique, alpin piste, alpin
 poudreuse), au départ de Saint-Martin-d'Hères ou de Praz-sur-Arly.

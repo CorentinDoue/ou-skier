@@ -279,17 +279,17 @@ export const HomePage = () => {
   const { d: wanted } = useSearch({ from: '/' });
   const navigate = useNavigate();
 
-  if (!forecast) return <Loading isPending={isPending} title="Ski planner" />;
+  if (!forecast) return <Loading isPending={isPending} title="Où skier" />;
 
   const only = filter === 'all' ? undefined : filter;
   const plans = planningDates(forecast.today).map((date) =>
     planDay(forecast, date, origin, only),
   );
   const plan = plans.find((item) => item.date === wanted) ?? plans[0];
-  if (!plan) return <Loading isPending={false} title="Ski planner" />;
+  if (!plan) return <Loading isPending={false} title="Où skier" />;
 
   return (
-    <Page title="Ski planner" forecast={forecast} wide>
+    <Page title="Où skier" forecast={forecast} wide>
       <PracticeTabs />
       <DayStrip
         plans={plans}

@@ -188,38 +188,61 @@ export const WindIcon = () => (
   </Glyph>
 );
 
+/**
+ * Pictogrammes des disciplines, dans un même style : silhouette au trait,
+ * tête pleine. Le fondeur en pas alternatif, le skieur alpin en recherche de
+ * vitesse, et pour la poudreuse la trace en S laissée dans la pente.
+ */
 const PRACTICE_SHAPES: Record<Practice | 'all', ReactNode> = {
-  // Toutes : une montagne.
-  all: <path d="M1.5 13.5 6 5l2.6 4 1.9-2.5 4 7z" />,
-  // Nordique : deux skis fins parallèles et un bâton.
+  all: <path d="M2 20 9 7.5l4 6 3-3.8 6 10.3z" />,
   nordic: (
     <>
-      <line x1="1.5" y1="10" x2="11.5" y2="12.5" />
-      <line x1="4.5" y1="7.5" x2="14.5" y2="10" />
-      <line x1="10.5" y1="2" x2="8" y2="7.6" />
-      <circle cx="10.8" cy="1.8" r="0.6" />
+      <circle cx="16" cy="4" r="1.9" fill="currentColor" stroke="none" />
+      <path d="M15 7.2 11.5 13" />
+      <path d="M14.6 8.2 19 10.2 20.5 20" />
+      <path d="M11.5 13 15.2 16 15 20.8" />
+      <path d="M11.5 13 8.8 17 5.5 19.8" />
+      <path d="M11 21.2H22" />
+      <path d="M2 19.6 9.5 21" />
     </>
   ),
-  // Piste : une pente damée, striée par la dameuse.
   piste: (
     <>
-      <path d="M1.5 4.5 14.5 12v2h-13z" />
-      <line x1="4.5" y1="8.6" x2="4.5" y2="11.6" />
-      <line x1="7.5" y1="10.3" x2="7.5" y2="11.6" />
+      <circle cx="14.2" cy="4.4" r="1.9" fill="currentColor" stroke="none" />
+      <path d="M12.8 7.4 8 10.6 13 13 10.6 17" />
+      <path d="M12.2 8.4 16.6 10.6 18.6 18" />
+      <path d="M4.5 14.7 19.6 20.5Q21.4 21 22 19.4" />
     </>
   ),
-  // Poudreuse : une trace sinueuse dans la pente.
   powder: (
     <>
-      <path d="M11 1.5c-5 1.5-5 3.5-2.5 5s2.5 3.5-3.5 6.5" />
-      <line x1="12.5" y1="9" x2="12.5" y2="13" />
-      <line x1="10.8" y1="10" x2="14.2" y2="12" />
-      <line x1="10.8" y1="12" x2="14.2" y2="10" />
+      <path d="M14.5 2C6.5 4 5.5 8 11.5 11S16.5 17 9 19.4" />
+      <path d="M18.5 3C11.5 4.8 10.5 7.6 15.5 10.2S20.5 17.6 12.2 20.4" />
+      <circle cx="8.6" cy="21" r="1.9" fill="currentColor" stroke="none" />
     </>
   ),
 };
 
 /** Pictogramme d'une discipline (ou de toutes). */
-export const PracticeIcon = ({ practice }: { practice: Practice | 'all' }) => (
-  <Glyph>{PRACTICE_SHAPES[practice]}</Glyph>
+export const PracticeIcon = ({
+  practice,
+  size = 20,
+}: {
+  practice: Practice | 'all';
+  size?: number;
+}) => (
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+    className="shrink-0"
+  >
+    {PRACTICE_SHAPES[practice]}
+  </svg>
 );
