@@ -1,12 +1,17 @@
 import {
-  buildForecast,
+  MAP_GRID,
+  buildOutputs,
+  buildSnowMap,
   enabledStations,
+  parisDate,
   parisParts,
+  type GridWeather,
+  type SnowPoint,
   type Station,
   type StationBandWeather,
   type StationObservation,
-  type WeatherPostSeries,
 } from '@ski-planner/shared';
+import type { MeteoFranceObs } from './sources/meteoFranceObs';
 import { isDue } from './schedule';
 import { SOURCES, type Source } from './sources/registry';
 import { KEYS, type Storage } from './storage';
@@ -107,26 +112,64 @@ export const runCollect = async (args: {
   const observations = await refresh<Record<string, StationObservation>>(
     SOURCES.skipass,
   );
-  const posts = await refresh<Record<string, WeatherPostSeries[]>>(
-    SOURCES.meteoFranceObs,
-  );
+  const posts = await refresh<MeteoFranceObs>(SOURCES.meteoFranceObs);
+  const grid = await refresh<GridWeather>(SOURCES.openMeteoMap);
+  const publicCache = { cacheControl: 'public, max-age=300' };
+
+  // Hauteurs de neige mesurées : postes météo, et bulletins des stations.
+  const snowPoints: SnowPoint[] = [...(posts?.data.snowPoints ?? [])];
+  for (const station of stations) {
+    const bulletin = observations?.data[station.id];
+    if (!bulletin) continue;
+    const add = (depthCm?: number, altM?: number, where = ''): void => {
+      if (depthCm === undefined || altM === undefined) return;
+      snowPoints.push({
+        name: `${station.name} (${where})`,
+        ...station.coords,
+        altM,
+        depthCm,
+        time: `${bulletin.date}T08:00`,
+        kind: 'station',
+      });
+    };
+    add(bulletin.depthTopCm, bulletin.altTopM, 'haut');
+    add(bulletin.depthBottomCm, bulletin.altBottomM, 'bas');
+  }
 
   // La météo est indispensable ; bulletin et relevés réels l'affinent.
   if (weather && result.refreshed.length > 0) {
-    const forecast = buildForecast({
+    const { forecast, details } = buildOutputs({
       stations,
       weather: weather.data,
       weatherFetchedAt: weather.fetchedAt,
       observations: observations?.data,
       observationsFetchedAt: observations?.fetchedAt,
-      posts: posts?.data,
+      posts: posts?.data.byStation,
       postsFetchedAt: posts?.fetchedAt,
+      snowPoints,
       now,
     });
-    await storage.put(KEYS.forecast, JSON.stringify(forecast), {
-      cacheControl: 'public, max-age=300',
-    });
+    await storage.put(KEYS.forecast, JSON.stringify(forecast), publicCache);
+    for (const detail of details) {
+      await storage.put(
+        KEYS.station(detail.stationId),
+        JSON.stringify(detail),
+        publicCache,
+      );
+    }
     result.published = true;
+  }
+
+  // La carte est un plus : elle se passe de la météo des stations.
+  if (grid && result.refreshed.length > 0) {
+    const map = buildSnowMap({
+      grid: MAP_GRID,
+      weather: grid.data,
+      points: snowPoints,
+      today: parisDate(now),
+      now,
+    });
+    await storage.put(KEYS.map, JSON.stringify(map), publicCache);
   }
 
   await storage.put(KEYS.state, JSON.stringify(state, null, 2));

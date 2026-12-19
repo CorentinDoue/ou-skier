@@ -69,7 +69,11 @@ const OBS_CSV = [
   '38005402;AIGLETON-NIVOSE;45.231;6.038;2240;2026121904;;2.9;6.8;-4.5;93;117',
 ].join('\n');
 
-const fakeFetch = (calls: { meteo: number; skipass: number }): typeof fetch =>
+const fakeFetch = (calls: {
+  meteo: number;
+  skipass: number;
+  map?: number;
+}): typeof fetch =>
   (async (input: string | URL | Request) => {
     const url = new URL(String(input));
     if (url.hostname.includes('skipass')) {
@@ -83,8 +87,22 @@ const fakeFetch = (calls: { meteo: number; skipass: number }): typeof fetch =>
     if (url.searchParams.get('hourly')?.includes('hPa')) {
       return new Response('indisponible', { status: 400 });
     }
-    calls.meteo += 1;
     const points = url.searchParams.get('latitude')!.split(',').length;
+    // Grille de la carte : prévisions journalières.
+    if (url.searchParams.has('daily')) {
+      calls.map = (calls.map ?? 0) + 1;
+      const daily = {
+        time: ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'],
+        snowfall_sum: [0, 10, 5, 20],
+        weather_code: [0, 73, 3, 85],
+        sunshine_duration: [30000, 0, 10000, 0],
+        daylight_duration: [31000, 31000, 31000, 31000],
+      };
+      return new Response(
+        JSON.stringify(Array(points).fill({ elevation: 1500, daily })),
+      );
+    }
+    calls.meteo += 1;
     const time = Array.from({ length: 5 * 24 }, (_, index) => {
       const day = String(17 + Math.floor(index / 24)).padStart(2, '0');
       return `2026-12-${day}T${String(index % 24).padStart(2, '0')}:00`;
@@ -147,11 +165,16 @@ describe('relevés Météo-France', () => {
     async function* lines() {
       yield* OBS_CSV.split('\n');
     }
-    const posts = await readPosts(
+    const { posts, snowPoints } = await readPosts(
       lines(),
       new Set(['38567002', '38005402']),
       '2026120800',
+      '2026121700',
     );
+    // Hauteurs de neige : postes de montagne seulement, relevé récent.
+    expect([...snowPoints.values()].map((point) => point.depthCm)).toEqual([
+      29, 117,
+    ]);
     expect([...posts.keys()]).toEqual(['38567002', '38005402']);
     expect(posts.get('38567002')).toMatchObject({
       name: 'CHAMROUSSE',
@@ -191,6 +214,27 @@ describe('runCollect', () => {
       'open-meteo',
       'skipass',
       'meteo-france-obs',
+      'open-meteo-map',
+    ]);
+    // Fiche détaillée de la station et carte : des fichiers statiques de plus.
+    const detail = JSON.parse(storage.files.get(KEYS.station('chamrousse'))!);
+    expect(detail.history).toHaveLength(2);
+    expect(detail.series.high.tempC.length).toBe(
+      detail.series.high.depthCm.length,
+    );
+    expect(detail.posts[0].latest.snowDepthCm).toBe(29);
+    const map = JSON.parse(storage.files.get(KEYS.map)!);
+    expect(map.days.map((day: { date: string }) => day.date)).toEqual([
+      '2026-12-19',
+      '2026-12-20',
+    ]);
+    // Cumul de trois jours : 17, 18 et 19 décembre.
+    expect(map.days[0].freshCm[0]).toBe(15);
+    expect(map.points.map((point: { kind: string }) => point.kind)).toEqual([
+      'post',
+      'post',
+      'station',
+      'station',
     ]);
     expect(
       JSON.parse(storage.files.get(KEYS.forecast)!).stations[0].weatherPosts,
@@ -213,6 +257,7 @@ describe('runCollect', () => {
       'open-meteo',
       'skipass',
       'meteo-france-obs',
+      'open-meteo-map',
     ]);
     expect(second.published).toBe(false);
 
@@ -223,9 +268,10 @@ describe('runCollect', () => {
       fetchImpl,
       now: paris('2026-12-19', 17, 10),
     });
-    expect(third.refreshed).toEqual(['open-meteo']);
+    expect(third.refreshed).toEqual(['open-meteo', 'open-meteo-map']);
     expect(third.skipped).toEqual(['skipass', 'meteo-france-obs']);
-    expect(calls).toEqual({ meteo: 2, skipass: 1 });
+    // La grille de la carte tient en cinq requêtes de cent points.
+    expect(calls).toEqual({ meteo: 2, skipass: 1, map: 10 });
   });
 
   it('relit tout de suite quand une station est ajoutée', async () => {

@@ -58,7 +58,8 @@ export const parseSkipassSnowReport = (
     fetchedAt: now.toISOString(),
     date: parisDate(now),
   };
-  if (top) {
+  // « 0 cm » en haut comme en bas : la station n'a pas renseigné ses hauteurs.
+  if (top && Number(top[1]) + Number(top[3]) > 0) {
     observation.depthTopCm = toNumber(top[1]);
     observation.altTopM = toNumber(top[2]);
     observation.depthBottomCm = toNumber(top[3]);

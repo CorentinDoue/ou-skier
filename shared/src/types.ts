@@ -78,6 +78,40 @@ export const CLOUD_LAYER_LABEL: Record<CloudLayer, string> = {
   below: 'Sous les nuages',
 };
 
+/** Ciel dominant d'une journée ou d'un créneau, pour les pictogrammes. */
+export type SkyKind =
+  'sun' | 'partly' | 'cloud' | 'snow' | 'rain' | 'fog' | 'above';
+export const SKY_KINDS: SkyKind[] = [
+  'sun',
+  'partly',
+  'cloud',
+  'snow',
+  'rain',
+  'fog',
+  'above',
+];
+export const SKY_LABEL: Record<SkyKind, string> = {
+  sun: 'Soleil',
+  partly: 'Éclaircies',
+  cloud: 'Couvert',
+  snow: 'Neige',
+  rain: 'Pluie',
+  fog: 'Dans les nuages',
+  above: 'Mer de nuages en dessous',
+};
+
+/** Hauteur de neige mesurée en un point (poste météo ou bulletin de station). */
+export interface SnowPoint {
+  name: string;
+  lat: number;
+  lon: number;
+  altM: number;
+  depthCm: number;
+  /** Heure du relevé (heure de Paris) */
+  time: string;
+  kind: 'post' | 'station';
+}
+
 /** Relevé horaire d'un poste météo (heure de Paris). */
 export interface ObservedHour {
   time: string;
@@ -94,6 +128,8 @@ export interface WeatherPostSeries {
   id: string;
   name: string;
   altM: number;
+  lat?: number;
+  lon?: number;
   hours: ObservedHour[];
 }
 
@@ -190,6 +226,11 @@ export interface DayForecast {
 export interface StationForecast {
   stationId: string;
   observation?: StationObservation;
+  /**
+   * D'où vient la hauteur de neige : le bulletin de la station, ou à défaut
+   * une estimation d'après les postes de mesure voisins.
+   */
+  depthSource?: 'bulletin' | 'posts';
   /** Postes météo dont les relevés réels ont corrigé les derniers jours */
   weatherPosts?: { name: string; altM: number; lastTime: string }[];
   days: DayForecast[];
@@ -201,4 +242,85 @@ export interface Forecast {
   today: string;
   sources: Record<string, { fetchedAt: string }>;
   stations: StationForecast[];
+}
+
+/** Série horaire d'une tranche d'altitude, des derniers jours aux prochains. */
+export interface DetailSeries {
+  altM: number;
+  /** Première heure de la série (`YYYY-MM-DDTHH:00`, heure de Paris) */
+  start: string;
+  tempC: number[];
+  snowCm: number[];
+  rainMm: number[];
+  windKmh: number[];
+  gustKmh: number[];
+  /** Ensoleillement de l'heure, de 0 à 100 */
+  sunPct: number[];
+  /** Fraîche encore skiable et hauteur totale estimée */
+  powderCm: number[];
+  depthCm: (number | null)[];
+  /** Position par rapport aux nuages (vide si inconnue) */
+  cloudLayer: (CloudLayer | '')[];
+  /** Nombre d'heures, depuis le début, corrigées par des relevés réels */
+  observedHours: number;
+}
+
+/** Résumé d'une journée de relevés d'un poste météo. */
+export interface PostDay {
+  date: string;
+  tMinC?: number;
+  tMaxC?: number;
+  precipMm?: number;
+  gustMaxKmh?: number;
+  /** Hauteur de neige au sol en fin de journée */
+  snowDepthCm?: number;
+}
+
+export interface PostDetail {
+  name: string;
+  altM: number;
+  latest?: ObservedHour;
+  days: PostDay[];
+}
+
+/** Tout ce qu'on sait d'une station : fichier chargé par sa fiche. */
+export interface StationDetail {
+  stationId: string;
+  generatedAt: string;
+  today: string;
+  series: Partial<Record<BandId, DetailSeries>>;
+  /** Jours écoulés, rejoués avec les relevés réels */
+  history: { date: string; bands: Partial<Record<BandId, BandDay>> }[];
+  posts: PostDetail[];
+}
+
+/** Grille régulière de la carte : centres des mailles, du sud-ouest au nord-est. */
+export interface MapGrid {
+  lat0: number;
+  lon0: number;
+  dLat: number;
+  dLon: number;
+  rows: number;
+  cols: number;
+}
+
+export interface SnowMapDay {
+  date: string;
+  /** Neige tombée sur trois jours, ce jour compris (cm), par maille */
+  freshCm: number[];
+  /** Ciel dominant, indice dans `SKY_KINDS`, par maille */
+  sky: number[];
+}
+
+/** Couches de la carte, publiées en fichier statique. */
+export interface SnowMap {
+  generatedAt: string;
+  today: string;
+  grid: MapGrid;
+  elevM: number[];
+  /** Neige au sol estimée d'après les mesures (cm), par maille */
+  depthCm: number[];
+  days: SnowMapDay[];
+  /** Mesures ayant servi à l'estimation */
+  points: SnowPoint[];
 }

@@ -24,6 +24,8 @@ export interface Station {
    * relevés horaires réels remplacent le modèle pour les jours passés.
    */
   weatherPosts?: { id: string; dept: string }[];
+  /** Site officiel et page des webcams */
+  links?: { site: string; webcams?: string };
   /** Identifiant de la station sur skipass.com (bulletin d'enneigement) */
   skipassSlug?: string;
   /** Date d'ouverture du domaine alpin si connue (YYYY-MM-DD) */
@@ -82,6 +84,10 @@ export const STATIONS: Station[] = [
       { id: '38567002', dept: '38' },
       { id: '38005402', dept: '38' },
     ],
+    links: {
+      site: 'https://www.chamrousse.com/',
+      webcams: 'https://www.chamrousse.com/webcams.html',
+    },
     skipassSlug: 'chamrousse',
     opensOn: '2026-12-05',
     note: 'La plus proche des grandes stations. Fond sur le plateau de l’Arselle (~1 600 m), souvent le plus fiable des sites proches.',
@@ -110,8 +116,19 @@ export const STATIONS: Station[] = [
     nordicAlt: 1250,
     coords: { lat: 45.045, lon: 5.555 },
     driveMin: { grenoble: 50, praz: 160 },
+    // Villard-de-Lans (1 027 m) et la Nivôse du Gua (1 646 m).
+    weatherPosts: [
+      { id: '38548001', dept: '38' },
+      { id: '38187400', dept: '38' },
+    ],
+    links: {
+      site: 'https://www.villarddelans-correnconenvercors.com/',
+      webcams:
+        'https://www.villarddelans-correnconenvercors.com/live/webcams-2/',
+    },
+    skipassSlug: 'villard-de-lans',
     note: 'Grand domaine familial, versants nord. Fond du Haut-Vercors à Corrençon, avec accès aux Hauts-Plateaux.',
-    enabled: false,
+    enabled: true,
   },
   {
     id: 'autrans-meaudre',
@@ -135,9 +152,19 @@ export const STATIONS: Station[] = [
     alt: { low: 1350, high: 2400 },
     coords: { lat: 45.257, lon: 5.993 },
     driveMin: { grenoble: 60, praz: 110 },
+    // Pipay (1 578 m) et la Nivôse de l'Aigleton (2 240 m).
+    weatherPosts: [
+      { id: '38504002', dept: '38' },
+      { id: '38005402', dept: '38' },
+    ],
+    links: {
+      site: 'https://www.les7laux.com/hiver/',
+      webcams: 'https://www.les7laux.com/pratique/webcams/',
+    },
+    skipassSlug: 'les-sept-laux',
     opensOn: '2026-12-19',
     note: 'Bon enneigement pour sa distance.',
-    enabled: false,
+    enabled: true,
   },
   {
     id: 'collet-d-allevard',
@@ -223,8 +250,18 @@ export const STATIONS: Station[] = [
     alt: { low: 1100, high: 3330 },
     coords: { lat: 45.092, lon: 6.068 },
     driveMin: { grenoble: 80, praz: 175 },
+    // Alpe d'Huez (1 860 m) et la Nivôse des Écrins (2 970 m, à 25 km).
+    weatherPosts: [
+      { id: '38191002', dept: '38' },
+      { id: '38375402', dept: '38' },
+    ],
+    links: {
+      site: 'https://www.alpedhuez.com/fr/',
+      webcams: 'https://www.alpedhuez.com/fr/webcams/',
+    },
+    skipassSlug: 'alpe-d-huez',
     note: 'Proche et très enneigée : le meilleur compromis.',
-    enabled: false,
+    enabled: true,
   },
   {
     id: 'la-grave',
@@ -248,8 +285,18 @@ export const STATIONS: Station[] = [
     nordicAlt: 1650,
     coords: { lat: 45.758, lon: 6.537 },
     driveMin: { grenoble: 105, praz: 35 },
+    // Col des Saisies (1 614 m) et la Nivôse de la Grande Parei (2 260 m).
+    weatherPosts: [
+      { id: '73132003', dept: '73' },
+      { id: '73093001', dept: '73' },
+    ],
+    links: {
+      site: 'https://www.lessaisies.com/',
+      webcams: 'https://www.lessaisies.com/webcams/',
+    },
+    skipassSlug: 'les-saisies',
     note: 'Très enneigé, grand domaine de fond. Relié à Praz-sur-Arly par l’Espace Diamant.',
-    enabled: false,
+    enabled: true,
   },
   {
     id: 'praz-sur-arly',
@@ -261,8 +308,18 @@ export const STATIONS: Station[] = [
     nordicAlt: 1040,
     coords: { lat: 45.837, lon: 6.572 },
     driveMin: { grenoble: 105, praz: 0 },
+    // Combloux (1 183 m) et le Mont d'Arbois (1 833 m).
+    weatherPosts: [
+      { id: '74083002', dept: '74' },
+      { id: '74236002', dept: '74' },
+    ],
+    links: {
+      site: 'https://www.prazsurarly.com/fr',
+      webcams: 'https://www.prazsurarly.com/fr/webcams',
+    },
+    skipassSlug: 'praz-sur-arly',
     note: 'Village bas, mais forfait Espace Diamant dont les hauts sont bien enneigés. Fond sur place, et Les Saisies à côté.',
-    enabled: false,
+    enabled: true,
   },
   {
     id: 'serre-chevalier',

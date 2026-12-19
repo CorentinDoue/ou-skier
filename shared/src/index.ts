@@ -9,9 +9,15 @@ export * from './engine/daily';
 export * from './engine/observed';
 export * from './engine/clouds';
 export * from './engine/score';
+export * from './engine/sky';
+export * from './engine/snowMap';
+export * from './engine/detail';
 export {
+  HISTORY_DAYS,
   buildForecast,
+  buildOutputs,
   confidenceFor,
   observedDepthAt,
+  type ForecastArgs,
   type StationBandWeather,
 } from './engine/forecast';

@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import type { BandDay, SnowPoint } from '../types';
+import { skyFromCode, skyOf } from './sky';
+import { MAP_GRID, buildSnowMap, estimateDepth, gridPoints } from './snowMap';
+
+const point = (
+  altM: number,
+  depthCm: number,
+  lat = 45.1,
+  lon = 5.9,
+): SnowPoint => ({
+  name: `poste ${altM}`,
+  lat,
+  lon,
+  altM,
+  depthCm,
+  time: '2026-12-19T08:00',
+  kind: 'post',
+});
+
+describe('hauteur de neige estimée', () => {
+  // 20 cm à 1 400 m, 100 cm à 2 200 m : 10 cm de plus tous les 100 m.
+  const points = [point(1400, 20), point(1800, 60), point(2200, 100)];
+
+  it('interpole selon l’altitude entre les mesures voisines', () => {
+    expect(estimateDepth(points, { lat: 45.1, lon: 5.9 }, 2000)).toBe(80);
+    expect(estimateDepth(points, { lat: 45.1, lon: 5.9 }, 1000)).toBe(0);
+  });
+
+  it('n’extrapole pas indéfiniment au-dessus du plus haut poste', () => {
+    expect(estimateDepth(points, { lat: 45.1, lon: 5.9 }, 3500)).toBe(130);
+  });
+
+  it('donne plus de poids aux mesures proches', () => {
+    const snowy = [1400, 1800, 2200].map((alt) =>
+      point(alt, (alt - 1000) / 5, 45.9, 6.9),
+    );
+    const all = [...points, ...snowy];
+    const near = estimateDepth(all, { lat: 45.1, lon: 5.9 }, 2000) as number;
+    const far = estimateDepth(all, { lat: 45.9, lon: 6.9 }, 2000) as number;
+    expect(near).toBeLessThan(100);
+    expect(far).toBeGreaterThan(180);
+  });
+
+  it('s’abstient sans mesures étagées en altitude', () => {
+    expect(estimateDepth([point(1800, 60)], { lat: 45, lon: 6 }, 1800)).toBe(
+      undefined,
+    );
+    const flat = [point(1800, 60), point(1810, 50), point(1820, 70)];
+    expect(estimateDepth(flat, { lat: 45.1, lon: 5.9 }, 2500)).toBe(undefined);
+  });
+});
+
+describe('pictogramme du ciel', () => {
+  const band = (overrides: Partial<BandDay>): BandDay =>
+    ({
+      rainDayMm: 0,
+      precipDayMm: 0,
+      snowDayCm: 0,
+      sunFrac: 0.9,
+      ...overrides,
+    }) as BandDay;
+
+  it('la pluie et la neige priment sur la lumière', () => {
+    expect(skyOf(band({ rainDayMm: 4, precipDayMm: 4 }))).toBe('rain');
+    expect(skyOf(band({ snowDayCm: 8, precipDayMm: 6, sunFrac: 0.1 }))).toBe(
+      'snow',
+    );
+  });
+
+  it('situe la journée par rapport aux nuages quand le profil est connu', () => {
+    expect(skyOf(band({ sunFrac: 0, cloudLayer: 'in' }))).toBe('fog');
+    expect(skyOf(band({ sunFrac: 0.2, cloudLayer: 'above' }))).toBe('above');
+    expect(skyOf(band({ sunFrac: 0.1, cloudLayer: 'below' }))).toBe('cloud');
+  });
+
+  it('distingue soleil, éclaircies et ciel couvert', () => {
+    expect(skyOf(band({}))).toBe('sun');
+    expect(skyOf(band({ sunFrac: 0.4 }))).toBe('partly');
+    expect(skyFromCode(3, 0.1)).toBe('cloud');
+    expect(skyFromCode(73, 0.5)).toBe('snow');
+    expect(skyFromCode(61, 0)).toBe('rain');
+  });
+});
+
+describe('carte', () => {
+  it('cumule la neige fraîche sur trois jours et ne garde que les jours à venir', () => {
+    const cells = gridPoints(MAP_GRID).length;
+    const fill = (value: number): number[] => Array(cells).fill(value);
+    const map = buildSnowMap({
+      grid: MAP_GRID,
+      weather: {
+        elevM: fill(2000),
+        days: [
+          ['2026-12-17', 10],
+          ['2026-12-18', 0],
+          ['2026-12-19', 5],
+          ['2026-12-20', 20],
+        ].map(([date, snow]) => ({
+          date: date as string,
+          snowfallCm: fill(snow as number),
+          weatherCode: fill(3),
+          sunFrac: fill(0.8),
+        })),
+      },
+      points: [point(1400, 20), point(1800, 60), point(2200, 100)],
+      today: '2026-12-19',
+      now: new Date('2026-12-19T10:00:00Z'),
+    });
+    expect(cells).toBe(441);
+    expect(map.days.map((day) => [day.date, day.freshCm[0]])).toEqual([
+      ['2026-12-19', 15],
+      ['2026-12-20', 25],
+    ]);
+    // Maille proche des mesures, à 2 000 m.
+    const near = gridPoints(MAP_GRID).findIndex(
+      (cell) =>
+        Math.abs(cell.lat - 45.1) < 0.03 && Math.abs(cell.lon - 5.9) < 0.04,
+    );
+    expect(map.depthCm[near]).toBe(80);
+  });
+});

@@ -6,6 +6,7 @@ import type {
   HourWindow,
   Surface,
 } from '../types';
+import { daysBetween } from '../time';
 import { SNOW_PARAMS, simulateSnowpack, type HourlySnow } from './snowpack';
 import { WEATHER, dayWeather } from './weather';
 
@@ -115,6 +116,8 @@ export const buildBandDays = (
   hours: HourlyInput[],
   fromDate: string,
   observedDepth?: ObservedDepth,
+  /** Premier jour détaillé en créneaux (par défaut `fromDate`) */
+  slotsFrom: string = fromDate,
 ): Record<string, BandDayWithSlots> => {
   const snow = simulateSnowpack(hours);
   const indexByTime = new Map(hours.map((hour, index) => [hour.time, index]));
@@ -218,13 +221,14 @@ export const buildBandDays = (
     };
   };
 
-  dates.forEach((date, dayIndex) => {
+  dates.forEach((date) => {
+    const dayIndex = daysBetween(slotsFrom, date);
     const start = indexByTime.get(`${date}T00:00`);
     if (start === undefined || start + SKI_DAY[1] >= hours.length) return;
     const day = summarize(start, SKI_DAY, WEATHER.dayHours);
     if (!day) return;
     days[date] = day;
-    if (dayIndex >= SLOT_DAYS) return;
+    if (dayIndex < 0 || dayIndex >= SLOT_DAYS) return;
     const slots = SLOTS.flatMap((window): BandSlot[] => {
       const slot = summarize(start, window, window);
       return slot ? [{ ...slot, window }] : [];

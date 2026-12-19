@@ -1,6 +1,7 @@
 import type { Station } from '@ski-planner/shared';
 import { fetchMeteoFranceObs } from './meteoFranceObs';
 import { fetchOpenMeteo } from './openMeteo';
+import { fetchOpenMeteoMap } from './openMeteoMap';
 import { fetchSkipass } from './skipass';
 
 export interface Source<T = unknown> {
@@ -48,6 +49,15 @@ export const SOURCES = {
     id: 'meteo-france-obs',
     refreshAtHours: [8],
     fetch: fetchMeteoFranceObs,
+  },
+  /**
+   * Grille de la carte (chutes de neige et ciel par jour). Une vue d'ensemble
+   * à l'échelle du jour : deux lectures suffisent.
+   */
+  openMeteoMap: {
+    id: 'open-meteo-map',
+    refreshAtHours: [6, 17],
+    fetch: fetchOpenMeteoMap,
   },
   // À venir : bulletin d'avalanche Météo-France, publié vers 16 h → [17]
 } satisfies Record<string, Source>;

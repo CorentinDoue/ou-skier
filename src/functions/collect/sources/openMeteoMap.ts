@@ -1,0 +1,80 @@
+import { MAP_GRID, gridPoints, type GridWeather } from '@ski-planner/shared';
+
+const ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
+const DAILY = [
+  'snowfall_sum',
+  'weather_code',
+  'sunshine_duration',
+  'daylight_duration',
+] as const;
+const MAX_POINTS_PER_REQUEST = 100;
+/** Deux jours passés pour le cumul de neige fraîche du premier jour affiché. */
+const PAST_DAYS = 2;
+const FORECAST_DAYS = 7;
+
+interface DailyLocation {
+  elevation: number;
+  daily: { time: string[] } & Record<string, (number | null)[]>;
+}
+
+export const buildMapUrl = (points: { lat: number; lon: number }[]): string => {
+  const params = new URLSearchParams({
+    latitude: points.map((point) => point.lat).join(','),
+    longitude: points.map((point) => point.lon).join(','),
+    daily: DAILY.join(','),
+    past_days: String(PAST_DAYS),
+    forecast_days: String(FORECAST_DAYS),
+    timezone: 'Europe/Paris',
+  });
+  return `${ENDPOINT}?${params.toString()}`;
+};
+
+/**
+ * Prévisions journalières sur la grille de la carte : chutes de neige et ciel.
+ * Un seul modèle (le meilleur disponible par maille) : la carte donne une vue
+ * d'ensemble, pas une note.
+ */
+export const fetchOpenMeteoMap = async (
+  _stations: unknown,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GridWeather> => {
+  const points = gridPoints(MAP_GRID);
+  const locations: DailyLocation[] = [];
+  for (let start = 0; start < points.length; start += MAX_POINTS_PER_REQUEST) {
+    const chunk = points.slice(start, start + MAX_POINTS_PER_REQUEST);
+    const response = await fetchImpl(buildMapUrl(chunk));
+    if (!response.ok) {
+      throw new Error(
+        `Open-Meteo (carte) a répondu ${response.status} : ${await response.text()}`,
+      );
+    }
+    const body = (await response.json()) as DailyLocation | DailyLocation[];
+    const list = Array.isArray(body) ? body : [body];
+    if (list.length !== chunk.length) {
+      throw new Error(
+        `Open-Meteo (carte) a renvoyé ${list.length} points pour ${chunk.length} demandés`,
+      );
+    }
+    locations.push(...list);
+  }
+  const dates = locations[0]?.daily.time ?? [];
+  return {
+    elevM: locations.map((location) => location.elevation),
+    days: dates.map((date, day) => ({
+      date,
+      snowfallCm: locations.map(
+        (location) => location.daily.snowfall_sum?.[day] ?? 0,
+      ),
+      weatherCode: locations.map(
+        (location) => location.daily.weather_code?.[day] ?? 3,
+      ),
+      sunFrac: locations.map((location) => {
+        const sun = location.daily.sunshine_duration?.[day] ?? 0;
+        const daylight = location.daily.daylight_duration?.[day] ?? 0;
+        return daylight > 0
+          ? Math.round(Math.min(1, sun / daylight) * 100) / 100
+          : 0;
+      }),
+    })),
+  };
+};
