@@ -37,7 +37,12 @@ En bref :
   de Météo-France dit si l'on skie dans la couche, au-dessus ou en dessous.
 - Les jours déjà écoulés sont rejoués avec les relevés réels des postes
   météo proches (`weatherPosts` dans le catalogue), pas avec le modèle.
-- La carte (`snowMap.ts`) a trois couches sur une grille d'environ 6 km :
+- Le bulletin d'avalanche de Météo-France, rédigé chaque après-midi par un
+  prévisionniste pour chaque massif, prime sur les modèles là où il se
+  prononce (`bulletin.ts`) : limite pluie-neige (semaine écoulée et
+  prévision), mer de nuages, risque d'avalanche par altitude, enneigement.
+  Il demande une clé d'API gratuite (voir « Clé Météo-France »).
+- La carte (`snowMap.ts`) a trois couches sur une grille d'environ 3 km :
   neige au sol (estimée d'après les hauteurs mesurées par les postes
   Météo-France et les bulletins, selon l'altitude), neige fraîche sur trois
   jours et ciel du jour (modèle Open-Meteo). Le fond de carte vient des tuiles
@@ -84,3 +89,15 @@ ajuster sont dans `SNOW_PARAMS` (neige) et `SCORING` (barèmes).
   semaine à Chamrousse ; la « semaine de référence » des tests en garde la trace.
 - Les temps de route depuis Praz-sur-Arly et les coordonnées des stations
   sont des estimations.
+
+## Clé Météo-France
+
+Les bulletins d'avalanche passent par l'API publique de Météo-France, gratuite
+mais à clé personnelle :
+
+1. créer un compte sur <https://portail-api.meteofrance.fr>, s'abonner à l'API
+   « Bulletin Risque Avalanche (BRA) » et générer une clé d'API ;
+2. en local : `METEOFRANCE_API_KEY=<clé> pnpm collect:local --force` ;
+3. en production : `pnpm sst secret set MeteoFranceApiKey <clé> --stage prod`.
+
+Sans clé, cette source est simplement ignorée et le reste fonctionne.

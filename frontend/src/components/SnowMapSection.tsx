@@ -235,7 +235,9 @@ const MapView = ({
     }
   }, [map, forecast, layer, date, navigate]);
 
-  return <div ref={container} className="isolate h-[min(60dvh,30rem)] w-full" />;
+  return (
+    <div ref={container} className="isolate h-[min(60dvh,30rem)] w-full" />
+  );
 };
 
 /**

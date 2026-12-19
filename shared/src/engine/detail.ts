@@ -3,6 +3,7 @@ import type {
   BandDay,
   BandId,
   DetailSeries,
+  MassifBulletin,
   PostDay,
   PostDetail,
   StationDetail,
@@ -114,6 +115,7 @@ export const buildStationDetail = (args: {
   history: { date: string; bands: Partial<Record<BandId, BandDay>> }[];
   today: string;
   now: Date;
+  massif?: MassifBulletin;
 }): StationDetail => {
   const { today, history } = args;
   const from = history[0]?.date ?? today;
@@ -130,5 +132,6 @@ export const buildStationDetail = (args: {
     series,
     history,
     posts: args.posts.map((post) => summarizePost(post, from)),
+    ...(args.massif ? { massif: args.massif } : {}),
   };
 };

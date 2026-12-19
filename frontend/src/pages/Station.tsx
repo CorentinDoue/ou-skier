@@ -11,6 +11,7 @@ import {
   type BandId,
   type DayForecast,
   type DetailSeries,
+  type MassifBulletin,
   type Origin,
   type PostDetail,
   type Station,
@@ -96,6 +97,9 @@ const Links = ({ station }: { station: Station }) => {
   return (
     <div className="mt-3 flex flex-wrap gap-2">
       {links?.webcams && <ExternalLink href={links.webcams} label="Webcams" />}
+      {links?.meteoFrance && (
+        <ExternalLink href={links.meteoFrance} label="Météo-France montagne" />
+      )}
       {links && <ExternalLink href={links.site} label="Site de la station" />}
       {skipassSlug && (
         <>
@@ -397,6 +401,116 @@ const HistoryCard = ({ detail }: { detail: StationDetail }) => (
   </Card>
 );
 
+/**
+ * Les notes viennent de modèles : avant de partir, l'avis d'un prévisionniste
+ * reste la référence. Tendance à quelques jours, puis bulletin du massif.
+ */
+const Forecasters = () => (
+  <div className="rounded-2xl bg-white p-4 text-xs text-slate-600 ring-1 ring-slate-200">
+    <p>
+      Ces notes sont calculées à partir de modèles. Pour la tendance à quelques
+      jours, croisez-les avec l’avis d’un prévisionniste :
+    </p>
+    <div className="mt-2 flex flex-wrap gap-2">
+      <ExternalLink
+        href="https://meteofrance.com/meteo-montagne/alpes-du-nord"
+        label="Bulletins d’avalanche par massif"
+      />
+      <ExternalLink href="https://www.meteoalpes.fr/" label="Météo Alpes" />
+      <ExternalLink
+        href="https://www.skipass.com/meteo/"
+        label="Prévisions Skipass"
+      />
+    </div>
+  </div>
+);
+
+const RISK_LABEL = ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'];
+
+/** Bulletin du prévisionniste nivologue de Météo-France pour le massif. */
+const MassifCard = ({
+  bulletin,
+  today,
+}: {
+  bulletin: MassifBulletin;
+  today: string;
+}) => {
+  const { risk } = bulletin;
+  const upcoming = bulletin.weather.filter(
+    (step) => step.time.slice(0, 10) >= today,
+  );
+  return (
+    <Card title={`Massif ${bulletin.massif} · bulletin Météo-France`}>
+      <p className="text-xs text-slate-500">
+        Rédigé par un prévisionniste le{' '}
+        {formatDay(bulletin.issuedAt.slice(0, 10)).toLowerCase()}, pour le{' '}
+        {formatDay(bulletin.validDate).toLowerCase()}.
+      </p>
+      <p className="mt-2">
+        <span className="font-medium">
+          Risque d’avalanche {risk.max}/5 ({RISK_LABEL[risk.max]})
+        </span>
+        {risk.high !== undefined &&
+          ` : ${risk.low} sous ${risk.splitAltM} m, ${risk.high} au-dessus`}
+        {bulletin.nextDay && ` · lendemain ${bulletin.nextDay.max}/5`}
+      </p>
+      {bulletin.quality && (
+        <p className="mt-2 text-slate-700">
+          <span className="font-medium">Qualité de la neige.</span>{' '}
+          {bulletin.quality}
+        </p>
+      )}
+      {bulletin.summary && (
+        <p className="mt-2 whitespace-pre-line text-xs text-slate-600">
+          {bulletin.summary}
+        </p>
+      )}
+      <ul className="mt-2 space-y-1 text-xs text-slate-700">
+        {bulletin.snowLine && (
+          <li>
+            Enneigement skiable dès {bulletin.snowLine.northM ?? '?'} m au nord,{' '}
+            {bulletin.snowLine.southM ?? '?'} m au sud.
+          </li>
+        )}
+        {bulletin.depths.length > 0 && (
+          <li>
+            Neige au sol (nord / sud) :{' '}
+            {bulletin.depths
+              .map(
+                (level) =>
+                  `${level.altM} m : ${level.northCm} / ${level.southCm} cm`,
+              )
+              .join(' · ')}
+          </li>
+        )}
+        {bulletin.fresh.length > 0 && (
+          <li>
+            Neige fraîche à {bulletin.freshAltM ?? 1800} m :{' '}
+            {bulletin.fresh
+              .slice(-4)
+              .map(
+                (day) =>
+                  `${shortDay(day.date)} ${day.minCm === day.maxCm ? day.maxCm : `${day.minCm}–${day.maxCm}`} cm`,
+              )
+              .join(' · ')}
+          </li>
+        )}
+        {upcoming.map((step) => (
+          <li key={step.time}>
+            {hourLabel(step.time)} : iso 0° {step.iso0M ?? '?'} m
+            {step.rainSnowLimitM !== undefined &&
+              ` · pluie-neige ${step.rainSnowLimitM} m`}
+            {step.seaOfCloudsM !== undefined &&
+              ` · mer de nuages ${step.seaOfCloudsM} m`}
+            {step.windKmh !== undefined &&
+              ` · vent ${step.windKmh} km/h à ${step.windAltM} m`}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+};
+
 const ObservationCard = ({
   observation,
 }: {
@@ -517,6 +631,15 @@ export const StationPage = () => {
           estimée d’après les postes de mesure voisins.
         </p>
       )}
+      {stationForecast?.depthSource === 'massif' && (
+        <p className="px-1 text-xs text-amber-800">
+          Le bulletin de la station ne donne pas de hauteur de neige : elle
+          vient du bulletin Météo-France du massif.
+        </p>
+      )}
+      {detail?.massif && (
+        <MassifCard bulletin={detail.massif} today={forecast.today} />
+      )}
       {detail && <NowCard detail={detail} />}
       {detail && <SeriesCharts detail={detail} />}
       {detail && detail.history.length > 0 && <HistoryCard detail={detail} />}
@@ -527,6 +650,7 @@ export const StationPage = () => {
       ) : (
         <>
           <h2 className="px-1 pt-1 font-semibold">Jours à venir</h2>
+          <Forecasters />
           {days.map((day) => (
             <DayBlock key={day.date} day={day} />
           ))}

@@ -6,6 +6,7 @@ import {
   parisDate,
   parisParts,
   type GridWeather,
+  type MassifBulletin,
   type SnowPoint,
   type Station,
   type StationBandWeather,
@@ -32,6 +33,8 @@ interface Stored<T> {
 
 export interface CollectResult {
   refreshed: string[];
+  /** Sources laissées de côté faute de clé d'accès */
+  unconfigured: string[];
   skipped: string[];
   failed: Record<string, string>;
   published: boolean;
@@ -62,6 +65,7 @@ export const runCollect = async (args: {
   const state = JSON.parse((await storage.get(KEYS.state)) ?? '{}') as State;
   const result: CollectResult = {
     refreshed: [],
+    unconfigured: [],
     skipped: [],
     failed: {},
     published: false,
@@ -71,6 +75,10 @@ export const runCollect = async (args: {
   const refresh = async <T>(
     source: Source<T>,
   ): Promise<Stored<T> | undefined> => {
+    if (source.isConfigured && !source.isConfigured()) {
+      result.unconfigured.push(source.id);
+      return undefined;
+    }
     const sourceState = (state[source.id] ??= {});
     const latestRaw = await storage.get(KEYS.latest(source.id));
     const latest = latestRaw ? (JSON.parse(latestRaw) as Stored<T>) : undefined;
@@ -116,6 +124,7 @@ export const runCollect = async (args: {
   );
   const posts = await refresh<MeteoFranceObs>(SOURCES.meteoFranceObs);
   const grid = await refresh<GridWeather>(SOURCES.openMeteoMap);
+  const massifs = await refresh<Record<string, MassifBulletin>>(SOURCES.bera);
   const publicCache = { cacheControl: 'public, max-age=300' };
 
   // Hauteurs de neige mesurées : postes météo, et bulletins des stations.
@@ -149,6 +158,8 @@ export const runCollect = async (args: {
       posts: posts?.data.byStation,
       postsFetchedAt: posts?.fetchedAt,
       snowPoints,
+      massifs: massifs?.data,
+      massifsFetchedAt: massifs?.fetchedAt,
       now,
     });
     await storage.put(KEYS.forecast, JSON.stringify(forecast), publicCache);

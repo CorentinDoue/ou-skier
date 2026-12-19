@@ -8,6 +8,7 @@ import {
   type DayForecast,
   type Forecast,
   type HourlyInput,
+  type MassifBulletin,
   type PracticeScore,
   type Practice,
   type SlotForecast,
@@ -22,6 +23,11 @@ import {
   type BandDayWithSlots,
   type ObservedDepth,
 } from './daily';
+import {
+  applyBulletinWeather,
+  bulletinDepthAt,
+  bulletinRiskOn,
+} from './bulletin';
 import { buildStationDetail } from './detail';
 import { applyObservedWeather } from './observed';
 import { scorePractice } from './score';
@@ -98,9 +104,9 @@ export interface PreparedStation {
 
 /**
  * Prépare les tranches d'altitude d'une station : météo corrigée par les
- * relevés, et hauteur de neige de référence. Celle-ci vient du bulletin de la
- * station ; s'il n'en donne pas, elle est estimée d'après les postes de mesure
- * voisins.
+ * relevés et par le bulletin du massif, et hauteur de neige de référence.
+ * Celle-ci vient du bulletin de la station ; à défaut, du bulletin du massif ;
+ * à défaut encore, elle est estimée d'après les postes de mesure voisins.
  */
 export const prepareStation = (
   station: Station,
@@ -109,6 +115,7 @@ export const prepareStation = (
   posts: WeatherPostSeries[],
   snowPoints: SnowPoint[],
   today: string,
+  massif?: MassifBulletin,
 ): PreparedStation => {
   let depthSource: StationForecast['depthSource'];
   const bands = (Object.keys(stationBands(station)) as BandId[]).flatMap(
@@ -121,17 +128,23 @@ export const prepareStation = (
       if (observedDepth) {
         depthSource = 'bulletin';
       } else {
-        const estimate = estimateDepth(snowPoints, station.coords, entry.altM);
+        const fromMassif = bulletinDepthAt(massif, entry.altM);
+        const estimate =
+          fromMassif ?? estimateDepth(snowPoints, station.coords, entry.altM);
         if (estimate !== undefined) {
           observedDepth = { cm: estimate, date: today };
-          depthSource = 'posts';
+          depthSource = fromMassif === undefined ? 'posts' : 'massif';
         }
       }
       return [
         {
           band,
           altM: entry.altM,
-          hours: applyObservedWeather(entry.hours, posts, entry.altM),
+          hours: applyBulletinWeather(
+            applyObservedWeather(entry.hours, posts, entry.altM),
+            massif,
+            entry.altM,
+          ),
           observedDepth,
         },
       ];
@@ -146,6 +159,7 @@ const buildStationForecast = (
   observation: StationObservation | undefined,
   posts: WeatherPostSeries[],
   today: string,
+  massif?: MassifBulletin,
 ): {
   forecast: StationForecast;
   history: { date: string; bands: Partial<Record<BandId, BandDay>> }[];
@@ -180,6 +194,11 @@ const buildStationForecast = (
         leadDays,
         bands,
         observation,
+        avalancheRisk: bulletinRiskOn(
+          massif,
+          date,
+          bands.high?.altM ?? station.alt.high,
+        ),
       });
       if (score) practices[practice] = score;
     }
@@ -275,6 +294,9 @@ export interface ForecastArgs {
   postsFetchedAt?: string;
   /** Hauteurs de neige mesurées, pour les stations sans bulletin chiffré */
   snowPoints?: SnowPoint[];
+  /** Bulletins d'avalanche Météo-France, par numéro de massif */
+  massifs?: Record<string, MassifBulletin>;
+  massifsFetchedAt?: string;
   now: Date;
 }
 
@@ -289,6 +311,9 @@ export const buildOutputs = (
   if (args.observationsFetchedAt) {
     sources.skipass = { fetchedAt: args.observationsFetchedAt };
   }
+  if (args.massifsFetchedAt) {
+    sources.bera = { fetchedAt: args.massifsFetchedAt };
+  }
   if (args.postsFetchedAt) {
     sources['meteo-france-obs'] = { fetchedAt: args.postsFetchedAt };
   }
@@ -297,6 +322,9 @@ export const buildOutputs = (
   for (const station of args.stations) {
     const observation = args.observations?.[station.id];
     const posts = args.posts?.[station.id] ?? [];
+    const massif = station.bera
+      ? args.massifs?.[String(station.bera.id)]
+      : undefined;
     const prepared = prepareStation(
       station,
       args.weather,
@@ -304,6 +332,7 @@ export const buildOutputs = (
       posts,
       args.snowPoints ?? [],
       today,
+      massif,
     );
     const { forecast, history } = buildStationForecast(
       station,
@@ -311,6 +340,7 @@ export const buildOutputs = (
       observation,
       posts,
       today,
+      massif,
     );
     stations.push(forecast);
     details.push(
@@ -321,6 +351,7 @@ export const buildOutputs = (
         history,
         today,
         now: args.now,
+        massif,
       }),
     );
   }

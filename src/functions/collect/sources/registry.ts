@@ -1,4 +1,5 @@
 import type { Station } from '@ski-planner/shared';
+import { beraApiKey, fetchBera } from './bera';
 import { fetchMeteoFranceObs } from './meteoFranceObs';
 import { fetchOpenMeteo } from './openMeteo';
 import { fetchOpenMeteoMap } from './openMeteoMap';
@@ -12,6 +13,8 @@ export interface Source<T = unknown> {
    * toutes les heures une information publiée une fois par jour.
    */
   refreshAtHours: number[];
+  /** Source à clé : ignorée sans bruit tant que la clé n'est pas fournie */
+  isConfigured?: () => boolean;
   fetch: (
     stations: Station[],
     fetchImpl?: typeof fetch,
@@ -61,5 +64,14 @@ export const SOURCES = {
     refreshAtHours: [6, 17],
     fetch: fetchOpenMeteoMap,
   },
-  // À venir : bulletin d'avalanche Météo-France, publié vers 16 h → [17]
+  /**
+   * Bulletin d'avalanche Météo-France par massif : rédigé une fois par jour,
+   * publié vers 16 h pour le lendemain.
+   */
+  bera: {
+    id: 'bera',
+    refreshAtHours: [17],
+    isConfigured: () => beraApiKey() !== undefined,
+    fetch: fetchBera,
+  },
 } satisfies Record<string, Source>;

@@ -24,8 +24,10 @@ export interface Station {
    * relevés horaires réels remplacent le modèle pour les jours passés.
    */
   weatherPosts?: { id: string; dept: string }[];
-  /** Site officiel et page des webcams */
-  links?: { site: string; webcams?: string };
+  /** Massif du bulletin d'avalanche Météo-France (numéro et nom officiels) */
+  bera?: { id: number; name: string };
+  /** Site officiel, page des webcams, et page montagne de Météo-France */
+  links?: { site: string; webcams?: string; meteoFrance?: string };
   /** Identifiant de la station sur skipass.com (bulletin d'enneigement) */
   skipassSlug?: string;
   /** Date d'ouverture du domaine alpin si connue (YYYY-MM-DD) */
@@ -84,9 +86,11 @@ export const STATIONS: Station[] = [
       { id: '38567002', dept: '38' },
       { id: '38005402', dept: '38' },
     ],
+    bera: { id: 8, name: 'Belledonne' },
     links: {
       site: 'https://www.chamrousse.com/',
       webcams: 'https://www.chamrousse.com/webcams.html',
+      meteoFrance: 'https://meteofrance.com/meteo-montagne/chamrousse/385671',
     },
     skipassSlug: 'chamrousse',
     opensOn: '2026-12-05',
@@ -121,10 +125,13 @@ export const STATIONS: Station[] = [
       { id: '38548001', dept: '38' },
       { id: '38187400', dept: '38' },
     ],
+    bera: { id: 14, name: 'Vercors' },
     links: {
       site: 'https://www.villarddelans-correnconenvercors.com/',
       webcams:
         'https://www.villarddelans-correnconenvercors.com/live/webcams-2/',
+      meteoFrance:
+        'https://meteofrance.com/meteo-montagne/villard-de-lans/385481',
     },
     skipassSlug: 'villard-de-lans',
     note: 'Grand domaine familial, versants nord. Fond du Haut-Vercors à Corrençon, avec accès aux Hauts-Plateaux.',
@@ -157,9 +164,11 @@ export const STATIONS: Station[] = [
       { id: '38504002', dept: '38' },
       { id: '38005402', dept: '38' },
     ],
+    bera: { id: 8, name: 'Belledonne' },
     links: {
       site: 'https://www.les7laux.com/hiver/',
       webcams: 'https://www.les7laux.com/pratique/webcams/',
+      meteoFrance: 'https://meteofrance.com/meteo-montagne/les-7-laux/380021',
     },
     skipassSlug: 'les-sept-laux',
     opensOn: '2026-12-19',
@@ -255,9 +264,11 @@ export const STATIONS: Station[] = [
       { id: '38191002', dept: '38' },
       { id: '38375402', dept: '38' },
     ],
+    bera: { id: 12, name: 'Grandes-Rousses' },
     links: {
       site: 'https://www.alpedhuez.com/fr/',
       webcams: 'https://www.alpedhuez.com/fr/webcams/',
+      meteoFrance: 'https://meteofrance.com/meteo-montagne/alpe-d-huez/381911',
     },
     skipassSlug: 'alpe-d-huez',
     note: 'Proche et très enneigée : le meilleur compromis.',
@@ -290,9 +301,11 @@ export const STATIONS: Station[] = [
       { id: '73132003', dept: '73' },
       { id: '73093001', dept: '73' },
     ],
+    bera: { id: 5, name: 'Beaufortain' },
     links: {
       site: 'https://www.lessaisies.com/',
       webcams: 'https://www.lessaisies.com/webcams/',
+      meteoFrance: 'https://meteofrance.com/meteo-montagne/les-saisies/731321',
     },
     skipassSlug: 'les-saisies',
     note: 'Très enneigé, grand domaine de fond. Relié à Praz-sur-Arly par l’Espace Diamant.',
@@ -313,9 +326,12 @@ export const STATIONS: Station[] = [
       { id: '74083002', dept: '74' },
       { id: '74236002', dept: '74' },
     ],
+    bera: { id: 5, name: 'Beaufortain' },
     links: {
       site: 'https://www.prazsurarly.com/fr',
       webcams: 'https://www.prazsurarly.com/fr/webcams',
+      meteoFrance:
+        'https://meteofrance.com/meteo-montagne/praz-sur-arly/742151',
     },
     skipassSlug: 'praz-sur-arly',
     note: 'Village bas, mais forfait Espace Diamant dont les hauts sont bien enneigés. Fond sur place, et Les Saisies à côté.',

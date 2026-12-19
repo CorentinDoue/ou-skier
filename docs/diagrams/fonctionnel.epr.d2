@@ -2,6 +2,7 @@
 meteo: "<b>Météo horaire</b><br><small>3 modèles, par altitude<br>10 jours passés + 16 à venir</small>"
 releves: "<b>Relevés réels</b><br><small>postes Météo-France :<br>température, pluie, vent, neige</small>"
 nuages: "<b>Profil des nuages</b><br><small>nébulosité par altitude<br>à 4 jours</small>"
+massif: "<b>Bulletin du massif</b><br><small>prévisionniste Météo-France :<br>pluie-neige, mer de nuages,<br>risque, enneigement</small>"
 bulletin: "<b>Bulletin station</b><br><small>hauteurs, ouverture,<br>risque d'avalanche</small>"
 moyenne: "<b>Moyenne des modèles</b><br><small>et mesure de leur désaccord</small>"
 neige: "<b>Surface de neige</b><br><small>heure par heure : chutes,<br>dégel, regel, vent<br>passé rejoué sur relevés</small>"
@@ -22,6 +23,8 @@ releves -> neige
 releves -> hauteur
 nuages -> ciel
 bulletin -> hauteur
+massif -> neige
+massif -> hauteur
 hauteur -> carte
 neige -> hauteur
 neige -> jour
@@ -39,6 +42,7 @@ Sources: "Sources, lues chacune à son rythme" {
   meteo
   nuages
   releves
+  massif
   bulletin
 }
 Moteur: "Moteur de calcul (Lambda, fonctions pures)" {

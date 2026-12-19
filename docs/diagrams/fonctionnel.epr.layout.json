@@ -1,12 +1,13 @@
 {
   "gridSize": 40,
   "nodes": {
-    "bulletin": { "cx": 4, "cy": 21, "w": 6, "h": 3, "borderColor": "orange" },
+    "bulletin": { "cx": 4, "cy": 27, "w": 6, "h": 3, "borderColor": "orange" },
     "carte": { "cx": 55, "cy": 17, "w": 6, "h": 3, "borderColor": "green" },
     "ciel": { "cx": 24, "cy": 9, "w": 6, "h": 3, "borderColor": "purple" },
     "classement": { "cx": 55, "cy": 9, "w": 6, "h": 3, "borderColor": "green" },
     "hauteur": { "cx": 24, "cy": 17, "w": 7, "h": 3, "borderColor": "purple" },
     "jour": { "cx": 34, "cy": 9, "w": 6, "h": 3, "borderColor": "purple" },
+    "massif": { "cx": 4, "cy": 21, "w": 6, "h": 4, "borderColor": "orange" },
     "meteo": { "cx": 4, "cy": 3, "w": 6, "h": 3, "borderColor": "orange" },
     "moyenne": { "cx": 14, "cy": 3, "w": 6, "h": 3, "borderColor": "purple" },
     "neige": { "cx": 24, "cy": 3, "w": 6, "h": 4, "borderColor": "purple" },
@@ -33,6 +34,8 @@
     "jour->nordique": { "sourceSide": "E", "targetSide": "W" },
     "jour->piste": { "sourceSide": "E", "targetSide": "W" },
     "jour->poudreuse": { "sourceSide": "E", "targetSide": "W" },
+    "massif->hauteur": { "sourceSide": "E", "targetSide": "W" },
+    "massif->neige": { "sourceSide": "E", "targetSide": "W" },
     "meteo->moyenne": { "sourceSide": "E", "targetSide": "W" },
     "moyenne->ciel": { "sourceSide": "S", "targetSide": "W" },
     "moyenne->neige": { "sourceSide": "E", "targetSide": "W" },

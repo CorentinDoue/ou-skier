@@ -216,6 +216,7 @@ export const Page = ({
   const weather = forecast?.sources['open-meteo'];
   const bulletin = forecast?.sources.skipass;
   const posts = forecast?.sources['meteo-france-obs'];
+  const bera = forecast?.sources.bera;
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
       <header className="sticky top-0 z-10 bg-night px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
@@ -266,6 +267,8 @@ export const Page = ({
                 ` Bulletins Skipass lus ${formatAgo(bulletin.fetchedAt)}.`}
               {posts &&
                 ` Relevés Météo-France lus ${formatAgo(posts.fetchedAt)}.`}
+              {bera &&
+                ` Bulletins d’avalanche lus ${formatAgo(bera.fetchedAt)}.`}
             </p>
           )}
           <p>

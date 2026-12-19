@@ -175,6 +175,8 @@ export const scorePractice = (args: {
   leadDays: number;
   bands: Partial<Record<BandId, BandDay>>;
   observation?: StationObservation;
+  /** Risque d'avalanche du bulletin du massif pour ce jour, s'il est connu */
+  avalancheRisk?: number;
 }): PracticeScore | undefined => {
   const { practice, station, date, leadDays, bands } = args;
   if (!station.practices.includes(practice)) return undefined;
@@ -273,7 +275,7 @@ export const scorePractice = (args: {
       );
     }
     if (practice === 'powder') {
-      const risk = observation?.avalancheRisk?.max;
+      const risk = args.avalancheRisk ?? observation?.avalancheRisk?.max;
       if (risk !== undefined && risk >= SCORING.avalancheHighLevel) {
         score *= SCORING.avalancheHighFactor;
         warnings.push(

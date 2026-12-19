@@ -57,6 +57,11 @@ export interface HourlyInput {
   freezingLevelM: number | null;
   /** Position par rapport à la couche nuageuse (prévision à courte échéance) */
   cloudLayer?: CloudLayer;
+  /**
+   * Altitude de la tranche moins la limite pluie-neige donnée par le
+   * prévisionniste du massif (m) : prime sur la température humide du modèle.
+   */
+  rainSnowMarginM?: number;
   /** Heure corrigée par un relevé réel d'un poste météo */
   observed?: boolean;
   /** Valeur de chaque modèle, pour mesurer leur désaccord */
@@ -230,7 +235,7 @@ export interface StationForecast {
    * D'où vient la hauteur de neige : le bulletin de la station, ou à défaut
    * une estimation d'après les postes de mesure voisins.
    */
-  depthSource?: 'bulletin' | 'posts';
+  depthSource?: 'bulletin' | 'massif' | 'posts';
   /** Postes météo dont les relevés réels ont corrigé les derniers jours */
   weatherPosts?: { name: string; altM: number; lastTime: string }[];
   days: DayForecast[];
@@ -283,8 +288,51 @@ export interface PostDetail {
   days: PostDay[];
 }
 
+/**
+ * Bulletin d'estimation du risque d'avalanche de Météo-France pour un massif,
+ * rédigé chaque après-midi par un prévisionniste nivologue. Heures locales.
+ */
+export interface MassifBulletin {
+  massifId: number;
+  massif: string;
+  issuedAt: string;
+  /** Jour couvert par le bulletin (YYYY-MM-DD) */
+  validDate: string;
+  /** Risque sur 5 : sous l'altitude charnière, au-dessus, et maximum */
+  risk: {
+    low: number;
+    high?: number;
+    splitAltM?: number;
+    max: number;
+    comment?: string;
+  };
+  /** Risque maximal annoncé pour le lendemain du jour couvert */
+  nextDay?: { date: string; max: number };
+  summary?: string;
+  stability?: string;
+  /** Qualité de la neige, en clair */
+  quality?: string;
+  /** Limite de l'enneigement skiable par versant */
+  snowLine?: { northM?: number; southM?: number };
+  depths: { altM: number; northCm: number; southCm: number }[];
+  /** Neige fraîche par jour à `freshAltM` : mesurée, puis prévue */
+  freshAltM?: number;
+  fresh: { date: string; minCm: number; maxCm: number }[];
+  /** Semaine écoulée puis prévision, toutes les six heures */
+  weather: {
+    time: string;
+    iso0M?: number;
+    rainSnowLimitM?: number;
+    seaOfCloudsM?: number;
+    windKmh?: number;
+    windAltM?: number;
+  }[];
+}
+
 /** Tout ce qu'on sait d'une station : fichier chargé par sa fiche. */
 export interface StationDetail {
+  /** Bulletin Météo-France du massif, s'il a pu être lu */
+  massif?: MassifBulletin;
   stationId: string;
   generatedAt: string;
   today: string;

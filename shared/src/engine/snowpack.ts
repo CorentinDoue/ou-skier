@@ -99,6 +99,16 @@ export interface HourlySnow {
 export const snowRatio = (tempC: number): number =>
   100 / (67.9 + 51.25 * Math.exp(Math.min(tempC, 2) / 2.59));
 
+/**
+ * Part de neige d'après la limite pluie-neige d'un prévisionniste : tout en
+ * neige 100 m au-dessus, tout en pluie 200 m en dessous.
+ */
+export const snowFractionAtMargin = (marginM: number): number =>
+  Math.min(1, Math.max(0, (marginM + 200) / 300));
+
+/** Marge au-dessus de la limite pluie-neige pour que la neige tombe sèche (m). */
+export const DRY_SNOW_MARGIN_M = 300;
+
 export const snowFraction = (wetBulbC: number): number => {
   const { snowBelowWetBulbC: low, rainAboveWetBulbC: high } = SNOW_PARAMS;
   if (wetBulbC <= low) return 1;
@@ -140,7 +150,11 @@ export const simulateSnowpack = (hours: HourlyInput[]): HourlySnow[] => {
   let depthDeltaCm = 0;
 
   return hours.map((hour) => {
-    const fraction = snowFraction(hour.wetBulbC);
+    // La limite pluie-neige du prévisionniste, quand on l'a, prime sur le modèle.
+    const fraction =
+      hour.rainSnowMarginM === undefined
+        ? snowFraction(hour.wetBulbC)
+        : snowFractionAtMargin(hour.rainSnowMarginM);
     const snowCm = hour.precipMm * fraction * snowRatio(hour.tempC);
     const rainMm = hour.precipMm * (1 - fraction);
 
@@ -201,7 +215,11 @@ export const simulateSnowpack = (hours: HourlyInput[]): HourlySnow[] => {
       freshCm += snowCm;
       // Une chute, même humide, recouvre la croûte.
       if (freshCm >= p.coverCrustCm) crust = false;
-      if (hour.wetBulbC <= p.drySnowMaxWetBulbC && wetness < p.moistThreshold) {
+      const dryAir =
+        hour.wetBulbC <= p.drySnowMaxWetBulbC &&
+        (hour.rainSnowMarginM === undefined ||
+          hour.rainSnowMarginM >= DRY_SNOW_MARGIN_M);
+      if (dryAir && wetness < p.moistThreshold) {
         powderCm += snowCm;
         drift *= Math.exp(-snowCm / p.calmCoverCm);
       }
