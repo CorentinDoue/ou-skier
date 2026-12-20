@@ -419,6 +419,9 @@ const build = async (): Promise<void> => {
           name: origin.name,
           kind: origin.kind,
           ...(origin.dept ? { dept: origin.dept } : {}),
+          // Position du départ, pour le placer sur la carte (~10 m près).
+          lat: Math.round(origin.lat * 1e4) / 1e4,
+          lon: Math.round(origin.lon * 1e4) / 1e4,
           min,
           ...(Object.keys(via).length > 0 ? { via } : {}),
         };
@@ -450,6 +453,8 @@ const build = async (): Promise<void> => {
         {
           id: first.id,
           name: first.name,
+          lat: first.lat,
+          lon: first.lon,
           min,
           ...(first.via ? { via: first.via } : {}),
         },

@@ -16,8 +16,8 @@ import { useNavigate } from '@tanstack/react-router';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
-import { useSnowMap } from '../data';
-import { shownPractices, type PracticeFilter } from '../prefs';
+import { useOrigins, useSnowMap } from '../data';
+import { shownPractices, usePrefs, type PracticeFilter } from '../prefs';
 import { formatDay } from '../format';
 import { scoreFill } from '../scoreColor';
 import { Tabs, bandFor, scoreWhy } from './ui';
@@ -25,9 +25,9 @@ import { Tabs, bandFor, scoreWhy } from './ui';
 type LayerId = 'depth' | 'fresh' | 'sky';
 
 const LAYERS: { id: LayerId; label: string }[] = [
+  { id: 'sky', label: 'Météo' },
   { id: 'depth', label: 'Neige au sol' },
   { id: 'fresh', label: 'Neige fraîche' },
-  { id: 'sky', label: 'Météo' },
 ];
 
 /** Échelles séquentielles : une seule teinte, du clair au foncé. */
@@ -92,6 +92,47 @@ const Legend = ({ layer }: { layer: LayerId }) => {
   );
 };
 
+/** Pastille d'une station : sa note, agrandie et cerclée quand on la désigne. */
+const stationIcon = (score: number, focused: boolean): L.DivIcon => {
+  const size = focused ? 44 : 34;
+  const { background, color } = scoreFill(score);
+  const ring = focused
+    ? 'border:3px solid #0f2a43;box-shadow:0 0 0 4px rgba(255,255,255,.9),0 2px 8px rgba(0,0,0,.5)'
+    : 'border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)';
+  return L.divIcon({
+    className: '',
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    html: `<div style="width:${size}px;height:${size}px;border-radius:50%;box-sizing:border-box;background:${background};color:${color};font:600 ${focused ? 15 : 13}px system-ui;display:flex;align-items:center;justify-content:center;${ring}">${score}</div>`,
+  });
+};
+
+/** Point de départ : une maison, dans la couleur de l'en-tête. */
+const DEPARTURE_ICON = L.divIcon({
+  className: '',
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
+  html: '<div style="width:28px;height:28px;border-radius:8px;background:#0f2a43;border:2px solid #fff;box-sizing:border-box;box-shadow:0 1px 4px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg></div>',
+});
+
+/** Où placer le départ : sa position, ou celle de la station qui sert de départ. */
+const useDepartureCoords = ():
+  { name: string; lat: number; lon: number } | undefined => {
+  const { origin } = usePrefs();
+  const station = origin.id.startsWith('station:')
+    ? STATIONS_BY_ID[origin.id.slice('station:'.length)]
+    : undefined;
+  const known =
+    origin.lat !== undefined && origin.lon !== undefined
+      ? { lat: origin.lat, lon: origin.lon }
+      : station?.coords;
+  // Départ enregistré avant l'ajout des positions : on le retrouve dans la table.
+  const { data: table } = useOrigins(known === undefined);
+  const found = table?.origins.find((item) => item.id === origin.id);
+  const coords = known ?? found;
+  return coords && { name: origin.name, lat: coords.lat, lon: coords.lon };
+};
+
 const hoursText = ([from, to]: HourWindow): string =>
   `entre ${from} h et ${to} h`;
 
@@ -130,6 +171,8 @@ const MapView = ({
   date,
   slot,
   practice,
+  focus,
+  onMapTap,
 }: {
   map: SnowMap;
   forecast: Forecast;
@@ -137,11 +180,21 @@ const MapView = ({
   date: string;
   slot: number | undefined;
   practice: PracticeFilter;
+  focus: string | undefined;
+  onMapTap: (() => void) | undefined;
 }) => {
   const container = useRef<HTMLDivElement>(null);
   const leaflet = useRef<L.Map | null>(null);
   const overlay = useRef<L.LayerGroup | null>(null);
+  /** Pastilles affichées, par station, avec leur note : pour la mise en avant. */
+  const markers = useRef(
+    new Map<string, { marker: L.Marker; score: number }>(),
+  );
   const navigate = useNavigate();
+  const departure = useDepartureCoords();
+  // Dernier rappel connu, lu au moment du clic : la carte n'est créée qu'une fois.
+  const tap = useRef(onMapTap);
+  tap.current = onMapTap;
 
   useEffect(() => {
     if (!container.current) return undefined;
@@ -166,6 +219,8 @@ const MapView = ({
       attribution: '© OpenStreetMap',
     }).addTo(instance);
     overlay.current = L.layerGroup().addTo(instance);
+    // Un appui sur la carte (hors pastille) retire l'épingle.
+    instance.on('click', () => tap.current?.());
     leaflet.current = instance;
     return () => {
       instance.remove();
@@ -177,6 +232,7 @@ const MapView = ({
     const group = overlay.current;
     if (!group) return;
     group.clearLayers();
+    markers.current.clear();
     const { grid } = map;
     const day = map.days.find((item) => item.date === date);
     const detail = slotOf(day, slot);
@@ -282,20 +338,74 @@ const MapView = ({
           tip.append(row);
         }
       }
-      L.marker([station.coords.lat, station.coords.lon], {
-        icon: L.divIcon({
-          className: '',
-          iconSize: [34, 34],
-          iconAnchor: [17, 17],
-          html: `<div style="width:34px;height:34px;border-radius:17px;background:${scoreFill(best).background};color:${scoreFill(best).color};font:600 13px system-ui;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)">${best}</div>`,
-        }),
+      const marker = L.marker([station.coords.lat, station.coords.lon], {
+        icon: stationIcon(best, false),
         alt: station.name,
       })
         .bindTooltip(tip, { direction: 'top', offset: [0, -16] })
         .bindPopup(popup)
         .addTo(group);
+      markers.current.set(station.id, { marker, score: best });
     }
-  }, [map, forecast, layer, date, slot, practice, navigate]);
+
+    if (departure) {
+      // Au-dessus des pastilles (autour de Grenoble elles se chevauchent),
+      // mais sous la station mise en avant.
+      L.marker([departure.lat, departure.lon], {
+        icon: DEPARTURE_ICON,
+        alt: `Départ : ${departure.name}`,
+        zIndexOffset: 500,
+      })
+        .bindTooltip(`Départ : ${departure.name}`, {
+          direction: 'top',
+          offset: [0, -14],
+        })
+        .addTo(group);
+    }
+  }, [
+    map,
+    forecast,
+    layer,
+    date,
+    slot,
+    practice,
+    navigate,
+    departure?.name,
+    departure?.lat,
+    departure?.lon,
+  ]);
+
+  // Station désignée dans la recommandation ou le classement : agrandie et
+  // passée devant, les autres estompées.
+  useEffect(() => {
+    for (const [id, { marker, score }] of markers.current) {
+      const focused = id === focus;
+      marker.setIcon(stationIcon(score, focused));
+      marker.setZIndexOffset(focused ? 1000 : 0);
+      marker.setOpacity(focus === undefined || focused ? 1 : 0.55);
+      // Station hors du cadre (carte zoomée ailleurs) : on la ramène au centre.
+      const view = leaflet.current;
+      if (
+        focused &&
+        view &&
+        !view.getBounds().pad(-0.1).contains(marker.getLatLng())
+      ) {
+        view.panTo(marker.getLatLng());
+      }
+    }
+  }, [
+    focus,
+    map,
+    forecast,
+    layer,
+    date,
+    slot,
+    practice,
+    navigate,
+    departure?.name,
+    departure?.lat,
+    departure?.lon,
+  ]);
 
   // Sur grand écran, la carte prend la hauteur que laisse la fenêtre : 32rem
   // vont à l'en-tête, à la frise, au titre et à la légende de la carte, et à
@@ -317,15 +427,21 @@ const SnowMapSection = ({
   date,
   slot,
   practice,
+  focus,
+  onMapTap,
 }: {
   forecast: Forecast;
   date: string;
   /** Créneau choisi (0 à 2) ; la journée entière sinon */
   slot?: number;
   practice: PracticeFilter;
+  /** Station mise en avant (survolée dans la recommandation ou le classement) */
+  focus?: string;
+  /** Appui sur la carte hors des pastilles */
+  onMapTap?: () => void;
 }) => {
   const { data: map, isPending } = useSnowMap();
-  const [layer, setLayer] = useState<LayerId>('depth');
+  const [layer, setLayer] = useState<LayerId>('sky');
 
   if (!map) {
     return (
@@ -356,6 +472,8 @@ const SnowMapSection = ({
         date={date}
         slot={slot}
         practice={practice}
+        focus={focus}
+        onMapTap={onMapTap}
       />
       <div className="space-y-2 px-4 py-3">
         <Legend layer={layer} />
@@ -366,7 +484,7 @@ const SnowMapSection = ({
           {mapped &&
             missingSlot &&
             'Pas encore de détail par créneau sur la carte : elle montre la journée. '}
-          Les pastilles donnent la{' '}
+          La maison marque le départ. Les pastilles donnent la{' '}
           {practice === 'all'
             ? 'meilleure note de chaque station'
             : `note de chaque station en ${PRACTICE_LABEL[practice].toLowerCase()}`}
