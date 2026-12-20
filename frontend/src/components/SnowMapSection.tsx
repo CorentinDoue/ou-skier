@@ -172,6 +172,7 @@ const MapView = ({
   slot,
   practice,
   focus,
+  onMapTap,
 }: {
   map: SnowMap;
   forecast: Forecast;
@@ -180,6 +181,7 @@ const MapView = ({
   slot: number | undefined;
   practice: PracticeFilter;
   focus: string | undefined;
+  onMapTap: (() => void) | undefined;
 }) => {
   const container = useRef<HTMLDivElement>(null);
   const leaflet = useRef<L.Map | null>(null);
@@ -190,6 +192,9 @@ const MapView = ({
   );
   const navigate = useNavigate();
   const departure = useDepartureCoords();
+  // Dernier rappel connu, lu au moment du clic : la carte n'est créée qu'une fois.
+  const tap = useRef(onMapTap);
+  tap.current = onMapTap;
 
   useEffect(() => {
     if (!container.current) return undefined;
@@ -214,6 +219,8 @@ const MapView = ({
       attribution: '© OpenStreetMap',
     }).addTo(instance);
     overlay.current = L.layerGroup().addTo(instance);
+    // Un appui sur la carte (hors pastille) retire l'épingle.
+    instance.on('click', () => tap.current?.());
     leaflet.current = instance;
     return () => {
       instance.remove();
@@ -376,6 +383,15 @@ const MapView = ({
       marker.setIcon(stationIcon(score, focused));
       marker.setZIndexOffset(focused ? 1000 : 0);
       marker.setOpacity(focus === undefined || focused ? 1 : 0.55);
+      // Station hors du cadre (carte zoomée ailleurs) : on la ramène au centre.
+      const view = leaflet.current;
+      if (
+        focused &&
+        view &&
+        !view.getBounds().pad(-0.1).contains(marker.getLatLng())
+      ) {
+        view.panTo(marker.getLatLng());
+      }
     }
   }, [
     focus,
@@ -412,6 +428,7 @@ const SnowMapSection = ({
   slot,
   practice,
   focus,
+  onMapTap,
 }: {
   forecast: Forecast;
   date: string;
@@ -420,6 +437,8 @@ const SnowMapSection = ({
   practice: PracticeFilter;
   /** Station mise en avant (survolée dans la recommandation ou le classement) */
   focus?: string;
+  /** Appui sur la carte hors des pastilles */
+  onMapTap?: () => void;
 }) => {
   const { data: map, isPending } = useSnowMap();
   const [layer, setLayer] = useState<LayerId>('depth');
@@ -454,6 +473,7 @@ const SnowMapSection = ({
         slot={slot}
         practice={practice}
         focus={focus}
+        onMapTap={onMapTap}
       />
       <div className="space-y-2 px-4 py-3">
         <Legend layer={layer} />

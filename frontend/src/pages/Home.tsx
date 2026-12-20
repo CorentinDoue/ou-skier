@@ -210,15 +210,65 @@ const MomentStrip = ({
   </div>
 );
 
-/** Désigner une station sur la carte, le temps du survol (souris ou clavier). */
-type OnFocus = (stationId: string | undefined) => void;
+/**
+ * Lien entre la liste et la carte : survoler une station (souris ou clavier)
+ * la met en avant ; sur téléphone, sans survol, l'épingle fait de même.
+ */
+interface MapLink {
+  hover: (stationId: string | undefined) => void;
+  /** Épingle (ou désépingle) une station et fait défiler jusqu'à la carte */
+  pin: (stationId: string) => void;
+  pinned: string | undefined;
+}
 
-const focusProps = (onFocus: OnFocus, stationId: string) => ({
-  onMouseEnter: () => onFocus(stationId),
-  onMouseLeave: () => onFocus(undefined),
-  onFocus: () => onFocus(stationId),
-  onBlur: () => onFocus(undefined),
+const hoverProps = (map: MapLink, stationId: string) => ({
+  onMouseEnter: () => map.hover(stationId),
+  onMouseLeave: () => map.hover(undefined),
+  onFocus: () => map.hover(stationId),
+  onBlur: () => map.hover(undefined),
 });
+
+/** Épingle « voir sur la carte », sur téléphone seulement (pas de survol). */
+const PinButton = ({
+  map,
+  station,
+  label,
+}: {
+  map: MapLink;
+  station: { id: string; name: string };
+  label?: string;
+}) => {
+  const active = map.pinned === station.id;
+  return (
+    <button
+      type="button"
+      onClick={() => map.pin(station.id)}
+      aria-pressed={active}
+      aria-label={`Voir ${station.name} sur la carte`}
+      className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ring-1 lg:hidden ${
+        active
+          ? 'bg-night text-white ring-night'
+          : 'bg-white text-night ring-slate-200'
+      }`}
+    >
+      <svg
+        aria-hidden
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+        <circle cx="12" cy="9.5" r="2.5" />
+      </svg>
+      {label}
+    </button>
+  );
+};
 
 /** Ligne d'une option : note, discipline ou station, conditions. */
 const OptionRow = ({
@@ -227,7 +277,7 @@ const OptionRow = ({
   subtitle,
   date,
   toRanking,
-  onFocus,
+  map,
 }: {
   entry: RankedStation;
   title: string;
@@ -235,7 +285,7 @@ const OptionRow = ({
   date: string;
   /** Mène au classement du jour plutôt qu'à la fiche de la station */
   toRanking: boolean;
-  onFocus: OnFocus;
+  map: MapLink;
 }) => {
   const content = (
     <>
@@ -255,28 +305,34 @@ const OptionRow = ({
       </span>
     </>
   );
-  const className =
-    'flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 active:bg-slate-50';
-  const focus = focusProps(onFocus, entry.station.id);
-  return toRanking ? (
-    <Link
-      {...focus}
-      to="/jour/$date"
-      params={{ date }}
-      search={{ p: entry.practice }}
-      className={className}
+  const className = 'flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-4';
+  // L'épingle est un bouton à côté du lien, pas dedans : un bouton dans un
+  // lien n'est pas valide et son appui suivrait le lien.
+  return (
+    <div
+      className="flex items-center gap-2 pr-4 hover:bg-slate-50 active:bg-slate-50"
+      {...hoverProps(map, entry.station.id)}
     >
-      {content}
-    </Link>
-  ) : (
-    <Link
-      {...focus}
-      to="/station/$id"
-      params={{ id: entry.station.id }}
-      className={className}
-    >
-      {content}
-    </Link>
+      {toRanking ? (
+        <Link
+          to="/jour/$date"
+          params={{ date }}
+          search={{ p: entry.practice }}
+          className={className}
+        >
+          {content}
+        </Link>
+      ) : (
+        <Link
+          to="/station/$id"
+          params={{ id: entry.station.id }}
+          className={className}
+        >
+          {content}
+        </Link>
+      )}
+      <PinButton map={map} station={entry.station} />
+    </div>
   );
 };
 
@@ -317,7 +373,7 @@ const DayCard = ({
   origin,
   filter,
   window,
-  onFocus,
+  map,
 }: {
   plan: DayPlan;
   forecast: Forecast;
@@ -325,7 +381,7 @@ const DayCard = ({
   filter: PracticeFilter;
   /** Créneau affiché ; la journée entière sinon */
   window?: HourWindow;
-  onFocus: OnFocus;
+  map: MapLink;
 }) => {
   const reco = window ? 'Reco du créneau :' : 'Reco du jour :';
   const { best, topConditions } = plan;
@@ -366,7 +422,7 @@ const DayCard = ({
       {best && (
         <div
           className="space-y-2 px-4 py-3"
-          {...focusProps(onFocus, best.station.id)}
+          {...hoverProps(map, best.station.id)}
         >
           <div className="flex items-start gap-3">
             <ScoreBadge score={best.result.score} size="lg" why={why(best)} />
@@ -390,11 +446,14 @@ const DayCard = ({
                   convaincant, mieux vaut attendre.
                 </p>
               )}
-              <p className="mt-1 text-xs text-slate-500">
-                {formatDrive(best.driveMin)}
-                {best.driveMin > 0 && ' de route'}
-                {best.via && `, par ${best.via}`}
-              </p>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <p className="text-xs text-slate-500">
+                  {formatDrive(best.driveMin)}
+                  {best.driveMin > 0 && ' de route'}
+                  {best.via && `, par ${best.via}`}
+                </p>
+                <PinButton map={map} station={best.station} label="Carte" />
+              </div>
               <div className="mt-1.5">
                 <Conditions band={bandFor(best.day, best.practice)} />
               </div>
@@ -419,11 +478,8 @@ const DayCard = ({
                   to="/station/$id"
                   params={{ id: topElsewhere.station.id }}
                   // La meilleure note est ailleurs : c'est elle qu'on désigne.
-                  onMouseEnter={(event) => {
-                    event.stopPropagation();
-                    onFocus(topElsewhere.station.id);
-                  }}
-                  onMouseLeave={() => onFocus(best.station.id)}
+                  onMouseEnter={() => map.hover(topElsewhere.station.id)}
+                  onMouseLeave={() => map.hover(best.station.id)}
                 >
                   <Badge
                     tone="blue"
@@ -464,7 +520,7 @@ const DayCard = ({
                     subtitle={`${entry.station.name} · ${formatDrive(entry.driveMin, entry.via)}`}
                     date={plan.date}
                     toRanking
-                    onFocus={onFocus}
+                    map={map}
                   />
                 ) : (
                   <OptionRow
@@ -473,7 +529,7 @@ const DayCard = ({
                     subtitle={`${entry.station.massif} · ${formatDrive(entry.driveMin, entry.via)}`}
                     date={plan.date}
                     toRanking={false}
-                    onFocus={onFocus}
+                    map={map}
                   />
                 )}
               </li>
@@ -508,14 +564,18 @@ const defaultSlot = (moments: Moment[], isToday: boolean): number => {
   return current < 0 ? moments.length - 1 : current;
 };
 
+/** Ancre de la carte, où mène l'épingle « voir sur la carte ». */
+const MAP_ID = 'carte';
+
 export const HomePage = () => {
   const { data: forecast, isPending } = useForecast();
   const { origin, practice: filter } = usePrefs();
   const { d: wanted, c: wantedSlot } = useSearch({ from: '/' });
   const navigate = useNavigate();
-  // Station survolée dans la recommandation ou le classement, mise en avant
-  // sur la carte.
-  const [focus, setFocus] = useState<string>();
+  // Station mise en avant sur la carte : survolée, sinon épinglée (téléphone),
+  // sinon la recommandation.
+  const [hovered, setHovered] = useState<string>();
+  const [pinned, setPinned] = useState<string>();
 
   if (!forecast) return <Loading isPending={isPending} title="Où skier" />;
 
@@ -555,12 +615,31 @@ export const HomePage = () => {
   if (!moment) return <Loading isPending={false} title="Où skier" />;
   const shown =
     slot === undefined ? forecast : forecastAtSlot(forecast, moment.date, slot);
-  const go = (date: string, c: number | undefined): void =>
+  const go = (date: string, c: number | undefined): void => {
+    setPinned(undefined);
     void navigate({
       to: '/',
       search: { d: date, ...(c === undefined ? {} : { c }) },
       replace: true,
     });
+  };
+  const { best } = moment.plan;
+  const reco =
+    best && best.result.score >= WORTH_IT_SCORE ? best.station.id : undefined;
+  const mapLink: MapLink = {
+    hover: setHovered,
+    pinned,
+    pin: (stationId) => {
+      if (pinned === stationId) {
+        setPinned(undefined);
+        return;
+      }
+      setPinned(stationId);
+      document
+        .getElementById(MAP_ID)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+  };
 
   return (
     <Page
@@ -579,16 +658,17 @@ export const HomePage = () => {
           origin={origin}
           filter={filter}
           window={moment.window}
-          onFocus={setFocus}
+          map={mapLink}
         />
-        <div className="lg:sticky lg:top-28">
+        <div id={MAP_ID} className="lg:sticky lg:top-28">
           <Suspense fallback={null}>
             <SnowMapSection
               forecast={shown}
               date={moment.date}
               slot={slot}
               practice={filter}
-              focus={focus}
+              focus={hovered ?? pinned ?? reco}
+              onMapTap={() => setPinned(undefined)}
             />
           </Suspense>
         </div>
