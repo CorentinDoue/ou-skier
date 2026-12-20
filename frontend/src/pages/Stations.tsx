@@ -6,6 +6,7 @@ import {
   type Practice,
 } from '@ski-planner/shared';
 import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import { SkyIcon } from '../components/icons';
 import {
   Conditions,
@@ -19,6 +20,7 @@ import {
 import { useForecast } from '../data';
 import { formatDrive, formatTemp } from '../format';
 import { shownPractices, usePrefs } from '../prefs';
+import { matchesQuery } from '../search';
 
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'short',
@@ -94,6 +96,7 @@ const Timeline = ({
 export const StationsPage = () => {
   const { data: forecast, isPending } = useForecast();
   const { origin, practice: filter } = usePrefs();
+  const [query, setQuery] = useState('');
   if (!forecast) return <Loading isPending={isPending} title="Stations" />;
   const practices = shownPractices(filter);
 
@@ -110,15 +113,46 @@ export const StationsPage = () => {
         (origin.min[a.station.id] ?? Infinity) -
         (origin.min[b.station.id] ?? Infinity),
     );
+  const shown = entries.filter(({ station }) => matchesQuery(station, query));
 
   return (
     <Page title="Stations" when="aujourd’hui" forecast={forecast} wide>
       <PracticeTabs />
-      <p className="text-sm text-slate-600">
-        Conditions d’aujourd’hui, de la plus proche à la plus lointaine.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-600">
+          Conditions d’aujourd’hui, de la plus proche à la plus lointaine.
+        </p>
+        <label className="relative w-full sm:w-72">
+          <span className="sr-only">Rechercher une station</span>
+          <svg
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 fill-none stroke-slate-400 stroke-2"
+          >
+            <circle cx="9" cy="9" r="6" />
+            <path d="m14 14 4 4" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Station ou massif"
+            autoComplete="off"
+            enterKeyHint="search"
+            className="w-full rounded-full bg-white py-2 pl-9 pr-3 text-base ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 sm:text-sm"
+          />
+        </label>
+      </div>
+      {shown.length === 0 && (
+        <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
+          Aucune station ne correspond à « {query.trim()} »
+          {filter !== 'all' &&
+            ` pour la pratique ${PRACTICE_SHORT[filter].toLowerCase()}`}
+          .
+        </p>
+      )}
       <ul className="grid gap-3 lg:grid-cols-2">
-        {entries.map(({ station, today, days }) => (
+        {shown.map(({ station, today, days }) => (
           <li key={station.id} className="min-w-0">
             <Link
               to="/station/$id"
