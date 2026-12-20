@@ -309,6 +309,35 @@ describe('runCollect', () => {
     );
   });
 
+  it('ne relit que les sources forcées, puis republie sans rien relire', async () => {
+    const storage = memoryStorage();
+    const fetchImpl = fakeFetch({ meteo: 0, skipass: 0 });
+    const now = paris('2026-12-19', 11, 10);
+    const run = (options: { force?: string[]; republish?: boolean }) =>
+      runCollect({
+        pause: async () => {},
+        storage,
+        stations,
+        fetchImpl,
+        now,
+        ...options,
+      });
+    await run({});
+    const forced = await run({ force: ['skipass'] });
+    expect(forced.refreshed).toEqual(['skipass']);
+    expect(forced.published).toBe(true);
+
+    storage.files.delete(KEYS.forecast);
+    const idle = await run({});
+    expect(idle.refreshed).toEqual([]);
+    expect(storage.files.has(KEYS.forecast)).toBe(false);
+    const republished = await run({ republish: true });
+    expect(republished.refreshed).toEqual([]);
+    expect(republished.published).toBe(true);
+    expect(storage.files.has(KEYS.forecast)).toBe(true);
+    expect(storage.files.has(KEYS.map)).toBe(true);
+  });
+
   it('publie quand même si seul le bulletin échoue', async () => {
     const storage = memoryStorage();
     const meteo = fakeFetch({ meteo: 0, skipass: 0 });

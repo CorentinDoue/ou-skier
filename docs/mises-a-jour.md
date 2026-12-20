@@ -27,8 +27,9 @@ Règles communes (`src/functions/collect/schedule.ts` et `run.ts`) :
   relue : la plupart des réveils horaires ne font rien et ne coûtent rien ;
 - une lecture en échec est retentée au réveil suivant, une heure plus tard ;
   en attendant, la dernière lecture réussie reste utilisée ;
-- une station ajoutée au catalogue fait relire toutes les sources au réveil
-  suivant, sans attendre leurs créneaux ;
+- une station ajoutée au catalogue fait relire toutes les sources qui
+  dépendent des stations au réveil suivant, sans attendre leurs créneaux (la
+  carte, qui n'en dépend pas, attend le sien) ;
 - le bulletin d'avalanche lu à 17 h vaut pour le lendemain : celui de la
   veille est conservé et sert pour la journée en cours.
 
@@ -70,6 +71,64 @@ Ce que cela donne pour qui consulte le site :
 | Masque de la carte (`mapMask.ts`)         | Écrit en dur ; à refaire si la grille change ou si une station est ajoutée loin des autres                                                                  |
 | Catalogue des stations (`stations.ts`)    | À la main, puis déploiement                                                                                                                                 |
 | Le site lui-même                          | `pnpm deploy`                                                                                                                                               |
+
+## Forcer une mise à jour
+
+Pour ne pas attendre le prochain réveil ou le prochain créneau, la fonction
+de production se lance à la main avec des consignes :
+
+```bash
+pnpm collect:prod                           # exécution normale, tout de suite
+pnpm collect:prod --force skipass,skiradar  # relit ces sources
+pnpm collect:prod --republish               # recalcule avec les dernières lectures, sans rien relire
+pnpm collect:prod --force all               # relit tout : à éviter (quota)
+```
+
+Il faut des identifiants AWS (profil `ski-planner-sst`) : cela ne s'ouvre pas
+au site, qui reste en lecture seule. L'appel attend la fin de l'exécution
+(jusqu'à quinze minutes) et affiche son résumé : sources relues, ignorées, en
+échec, et si les fichiers ont été republiés. Le site les montre au plus tard
+cinq minutes après. Les mêmes options existent en local avec
+`pnpm collect:local`.
+
+Identifiants des sources : `open-meteo`, `open-meteo-map`, `meteo-france-obs`,
+`skipass`, `skiradar`, `bera`. Une faute de frappe fait échouer l'appel sans
+rien lancer.
+
+### Quoi lancer selon le changement
+
+| Changement déployé                                                 | Commande après le déploiement                           | Pourquoi                                                                                          |
+| ------------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Station ajoutée ou retirée                                         | `pnpm collect:prod`                                     | Le catalogue a changé : les sources des stations sont relues d'office, la carte n'en a pas besoin |
+| Calcul modifié : moteur, `SNOW_PARAMS`, `WEATHER`, `SCORING`       | `pnpm collect:prod --republish`                         | Les dernières lectures suffisent ; aucun appel aux sources                                        |
+| Coordonnées, altitudes ou postes météo d'une station               | `pnpm collect:prod --force open-meteo,meteo-france-obs` | Ce qui est demandé aux sources change                                                             |
+| Lecture d'une source modifiée (analyse d'une page, champs ajoutés) | `pnpm collect:prod --force <source>`                    | Seule cette source doit être relue                                                                |
+| Modèles météo, variables ou période demandés à Open-Meteo          | `pnpm collect:prod --force open-meteo`                  | Environ 550 appels                                                                                |
+| Grille ou masque de la carte                                       | `pnpm collect:prod --force open-meteo-map`              | Environ 2 950 appels : sinon la carte reste vide jusqu'à son créneau (6 h ou 17 h)                |
+| Interface seule (`frontend/`)                                      | rien                                                    | Le déploiement suffit                                                                             |
+
+### Ajouter une station, de bout en bout
+
+1. Ajouter la fiche dans `shared/src/stations.ts` et ses accès éventuels ;
+   lancer `pnpm collect:local` et comparer ce qui est calculé à la réalité
+   avant de la passer à `enabled: true`.
+2. `pnpm origins` pour les temps de route (reprend son cache : seuls les
+   trajets vers la nouvelle station sont calculés), puis reporter ses temps
+   depuis Grenoble dans `driveMin`.
+3. Refaire le masque de la carte si la station est loin des autres.
+4. `pnpm test:all`, puis `pnpm deploy`.
+5. `pnpm collect:prod` : la station a ses prévisions, son bulletin et ses
+   relevés tout de suite. Ajouter `--force open-meteo-map` si le masque a
+   changé.
+
+### Attention au quota
+
+Une lecture forcée compte dans le quota Open-Meteo du jour, déjà consommé
+aux quatre cinquièmes par les lectures prévues. Une lecture forcée de la
+carte, plus une de trop dans la journée, peut le dépasser : les lectures
+suivantes échouent alors jusqu'au lendemain, et le site garde les dernières
+données publiées. D'où `--force` source par source plutôt que `all`, et
+`--republish` dès qu'aucune donnée nouvelle n'est nécessaire.
 
 ## Quota Open-Meteo
 
