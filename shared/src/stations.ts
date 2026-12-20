@@ -612,6 +612,7 @@ export const STATIONS: Station[] = [
       { name: 'Bourg-Saint-Maurice (funiculaire)', lat: 45.6138, lon: 6.7731 },
       { name: 'Montchavin', lat: 45.5599, lon: 6.7366 },
       { name: 'Plagne Centre', lat: 45.5059, lon: 6.6744 },
+      { name: 'Champagny (télécabine)', lat: 45.4552, lon: 6.6942 },
     ],
     driveMin: { grenoble: 120, praz: 110 },
     // La Plagne (2 120 m) et la Nivôse de la Grande Parei (2 260 m).
@@ -627,7 +628,7 @@ export const STATIONS: Station[] = [
     },
     skiradarId: 'les-arcs',
     skipassSlug: 'les-arcs',
-    note: 'Très grand domaine, neige fiable en altitude. Champagny, dans une autre vallée, a sa propre fiche.',
+    note: 'Très grand domaine, neige fiable en altitude. Champagny, dans la vallée voisine, y donne accès par télécabine.',
     enabled: true,
   },
   {
@@ -1382,20 +1383,20 @@ export const STATIONS: Station[] = [
     enabled: true,
   },
   {
-    id: 'champagny',
-    name: 'Champagny-en-Vanoise',
-    at: 'à Champagny',
-    massif: 'Vanoise (Paradiski)',
+    id: 'champagny-le-haut',
+    name: 'Champagny-le-Haut',
+    at: 'à Champagny-le-Haut',
+    massif: 'Vanoise',
     group: 'loin',
-    practices: AN,
-    alt: { low: 1250, high: 2700 },
+    practices: N,
+    alt: { low: 1400, high: 1550 },
     nordicAlt: 1450,
-    // Village et télécabine qui monte au domaine de La Plagne.
-    coords: { lat: 45.4552, lon: 6.6942 },
-    access: [{ name: 'Champagny-le-Haut (fond)', lat: 45.4607, lon: 6.7437 }],
-    driveMin: { grenoble: 125, praz: 90 },
+    // Fond de la vallée de Champagny, au-dessus du village. L'alpin de
+    // Champagny est un accès au domaine des Arcs / La Plagne.
+    coords: { lat: 45.4607, lon: 6.7437 },
+    driveMin: { grenoble: 135, praz: 100 },
     driveEstimated: true,
-    // La Plagne (2 120 m, à 5 km) et Peisey-Nancroix (1 557 m).
+    // La Plagne (2 120 m, hauteur de neige) et Peisey-Nancroix (1 557 m).
     weatherPosts: [
       { id: '73150004', dept: '73' },
       { id: '73197002', dept: '73' },
@@ -1403,14 +1404,11 @@ export const STATIONS: Station[] = [
     bera: { id: 10, name: 'Vanoise' },
     links: {
       site: 'https://www.la-plagne.com/champagny-en-vanoise',
-      webcams:
-        'https://www.la-plagne.com/decouvrir-la-plagne/domaine-skiable/webcams',
       meteoFrance:
         'https://meteofrance.com/meteo-montagne/champagny-en-vanoise/730711',
     },
-    skiradarId: 'champagny-en-vanoise',
     skipassSlug: 'champagny-en-vanoise',
-    note: 'Accès à La Plagne par la vallée de Bozel, sans monter jusqu’aux stations ; fond à Champagny-le-Haut (1 450 m).',
+    note: 'Domaine de fond au calme, au fond de la vallée de Champagny (1 450 m).',
     enabled: true,
   },
 ];
