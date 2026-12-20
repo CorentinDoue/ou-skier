@@ -7,6 +7,12 @@ export interface StationAccess {
   name: string;
   lat: number;
   lon: number;
+  /**
+   * Minutes de remontée avant d'être sur les pistes, quand l'accès n'est
+   * qu'une remontée sans piste de retour qu'on puisse compter ouverte. Elles
+   * s'ajoutent au temps de route. Absent pour un accès skiable.
+   */
+  liftMin?: number;
 }
 
 export interface Station {
@@ -416,7 +422,9 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 3600 },
     coords: { lat: 45.007, lon: 6.122 },
-    access: [{ name: 'Venosc (télécabine)', lat: 44.9902, lon: 6.116 }],
+    access: [
+      { name: 'Venosc (télécabine)', lat: 44.9902, lon: 6.116, liftMin: 20 },
+    ],
     driveMin: { grenoble: 75, praz: 160 },
     // Alpe d'Huez (1 860 m, à 9 km) et la Nivôse des Écrins (2 970 m).
     weatherPosts: [
@@ -609,7 +617,12 @@ export const STATIONS: Station[] = [
     alt: { low: 1200, high: 3250 },
     coords: { lat: 45.572, lon: 6.79 },
     access: [
-      { name: 'Bourg-Saint-Maurice (funiculaire)', lat: 45.6138, lon: 6.7731 },
+      {
+        name: 'Bourg-Saint-Maurice (funiculaire)',
+        lat: 45.6138,
+        lon: 6.7731,
+        liftMin: 10,
+      },
       { name: 'Montchavin', lat: 45.5599, lon: 6.7366 },
       { name: 'Plagne Centre', lat: 45.5059, lon: 6.6744 },
       { name: 'Champagny (télécabine)', lat: 45.4552, lon: 6.6942 },
@@ -829,7 +842,12 @@ export const STATIONS: Station[] = [
     alt: { low: 1100, high: 2350 },
     coords: { lat: 45.857, lon: 6.617 },
     access: [
-      { name: 'Saint-Gervais (télécabine)', lat: 45.8929, lon: 6.7113 },
+      {
+        name: 'Saint-Gervais (télécabine)',
+        lat: 45.8929,
+        lon: 6.7113,
+        liftMin: 15,
+      },
       { name: 'Combloux', lat: 45.8949, lon: 6.6448 },
     ],
     driveMin: { grenoble: 90, praz: 10 },
@@ -922,8 +940,8 @@ export const STATIONS: Station[] = [
     coords: { lat: 46.006, lon: 6.69 },
     access: [
       { name: 'Les Carroz', lat: 46.0255, lon: 6.6384 },
-      { name: 'Samoëns', lat: 46.0834, lon: 6.7269 },
-      { name: 'Morillon', lat: 46.0838, lon: 6.6773 },
+      { name: 'Samoëns', lat: 46.0834, lon: 6.7269, liftMin: 15 },
+      { name: 'Morillon', lat: 46.0838, lon: 6.6773, liftMin: 10 },
     ],
     driveMin: { grenoble: 145, praz: 70 },
     driveEstimated: true,
@@ -1012,7 +1030,12 @@ export const STATIONS: Station[] = [
     alt: { low: 1400, high: 2950 },
     coords: { lat: 45.397, lon: 6.566 },
     access: [
-      { name: 'Brides-les-Bains (télécabine)', lat: 45.4525, lon: 6.5668 },
+      {
+        name: 'Brides-les-Bains (télécabine)',
+        lat: 45.4525,
+        lon: 6.5668,
+        liftMin: 25,
+      },
     ],
     driveMin: { grenoble: 95, praz: 75 },
     driveEstimated: true,

@@ -18,7 +18,7 @@ export const DEFAULT_DEPARTURE: Departure = {
     "gresse-en-vercors": 50,
     "desert-d-entremont": 90,
     "le-barioz": 80,
-    "les-2-alpes": 70,
+    "les-2-alpes": 80,
     "alpe-d-huez": 55,
     "la-grave": 85,
     "les-saisies": 100,
@@ -39,7 +39,7 @@ export const DEFAULT_DEPARTURE: Departure = {
     "grand-massif": 130,
     "portes-du-soleil": 140,
     "courchevel": 100,
-    "meribel": 85,
+    "meribel": 100,
     "la-rosiere": 130,
     "valloire-valmeinier": 105,
     "les-sybelles": 85,
@@ -56,7 +56,6 @@ export const DEFAULT_DEPARTURE: Departure = {
     "champagny-le-haut": 105
   },
   "via": {
-    "les-2-alpes": "Venosc (télécabine)",
     "alpe-d-huez": "Oz-en-Oisans",
     "serre-chevalier": "Le Monêtier-les-Bains",
     "val-thorens": "Saint-Martin-de-Belleville",
@@ -67,7 +66,6 @@ export const DEFAULT_DEPARTURE: Departure = {
     "grand-massif": "Les Carroz",
     "portes-du-soleil": "Les Gets",
     "courchevel": "Le Praz",
-    "meribel": "Brides-les-Bains (télécabine)",
     "les-sybelles": "Saint-Colomban-des-Villards",
     "valmorel": "Saint-François-Longchamp"
   }

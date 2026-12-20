@@ -341,6 +341,7 @@ const build = async (): Promise<void> => {
       name: access.name,
       lat: access.lat,
       lon: access.lon,
+      liftMin: access.liftMin,
     })),
   ];
   const targets = STATIONS.flatMap((station) =>
@@ -393,11 +394,15 @@ const build = async (): Promise<void> => {
           // les temps, le sien remplace le calcul pour l'accès principal.
           let best: { seconds: number; name?: string } | undefined;
           for (const access of accessesOf(station)) {
-            const seconds =
+            const drive =
               known && !station.driveEstimated && access.id === station.id
                 ? station.driveMin[known] * 60
                 : cache[`${origin.id}>${access.id}`];
-            if (seconds === undefined) continue;
+            if (drive === undefined || drive < 0) continue;
+            // Ce qui compte est le temps pour être sur les pistes : la
+            // remontée d'un accès non skiable s'ajoute à la route.
+            const seconds =
+              drive + ('liftMin' in access ? (access.liftMin ?? 0) : 0) * 60;
             if (!best || seconds < best.seconds) {
               best = {
                 seconds,
