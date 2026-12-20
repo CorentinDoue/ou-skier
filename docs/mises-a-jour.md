@@ -61,7 +61,14 @@ Ce que cela donne pour qui consulte le site :
   après.
 - Hors connexion, l'application installée montre les dernières données
   chargées.
-- Le pied de page indique l'heure de la dernière lecture de chaque source.
+- Chaque page dit de quand datent les prévisions. Un bandeau prévient quand
+  l'appareil est hors connexion, ou quand la météo a plus de douze heures
+  (`STALE_HOURS`, dans `frontend/src/freshness.ts`) : elle est lue à 5, 11, 17
+  et 21 h, donc une lecture a manqué.
+- L'heure de la dernière lecture de chaque source est dans « Comment lire les
+  notes », le « ? » de la barre du haut.
+- Le code de la carte n'est pas téléchargé d'avance : hors connexion, elle ne
+  s'affiche que si elle a déjà été ouverte une fois.
 
 ## Ce qui ne se met pas à jour tout seul
 

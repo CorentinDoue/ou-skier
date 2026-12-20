@@ -115,7 +115,6 @@ export const gradientColor =
     return last[1];
   };
 
-/** Légende d'un graphique : pastilles de couleur et leur sens. */
 /**
  * Sur téléphone les graphiques défilent horizontalement : titres et légendes
  * restent collés à gauche, sur la largeur visible (`--view`, posée par le
@@ -124,13 +123,14 @@ export const gradientColor =
 export const STICKY_LEFT =
   'sticky left-0 w-[var(--view,100%)] lg:static lg:w-auto';
 
+/** Légende d'un graphique : pastilles de couleur et leur sens. */
 export const ChartLegend = ({
   items,
 }: {
   items: { color: string; label: string }[];
 }) => (
   <div
-    className={`mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600 ${STICKY_LEFT}`}
+    className={`mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-base-content/70 ${STICKY_LEFT}`}
   >
     {items.map((item) => (
       <span key={item.label} className="flex items-center gap-1">
@@ -143,6 +143,48 @@ export const ChartLegend = ({
     ))}
   </div>
 );
+
+const NUMBER = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const spoken = (value: number): string =>
+  NUMBER.format(value).replace('-', '−');
+
+/**
+ * Un graphique en une phrase, pour qui ne le voit pas : l'étendue de chaque
+ * courbe, ou le maximum pour des barres (leur minimum est presque toujours 0).
+ */
+export const chartSummary = (
+  title: string,
+  unit: string,
+  series: Pick<ChartSeries, 'label' | 'values' | 'kind'>[],
+  emptyLabel?: string,
+): string => {
+  const ranges = series.flatMap(({ label, values, kind }) => {
+    const known = values.filter((value): value is number => value !== null);
+    if (known.length === 0) return [];
+    const min = Math.min(...known);
+    const max = Math.max(...known);
+    const range =
+      kind === 'bar'
+        ? `jusqu’à ${spoken(max)}`
+        : min === max
+          ? `${spoken(min)} tout du long`
+          : `de ${spoken(min)} à ${spoken(max)}`;
+    return [{ label, range, max }];
+  });
+  if (ranges.length === 0) return `${title} : pas de donnée sur la période.`;
+  if (emptyLabel && ranges.every(({ max }) => max === 0)) {
+    return `${emptyLabel}.`;
+  }
+  const text = ranges
+    .map(({ label, range }) =>
+      series.length > 1
+        ? // La première lettre seulement : « iso 0 °C » garde son unité.
+          `${label.charAt(0).toLowerCase()}${label.slice(1)} ${range}`
+        : range,
+    )
+    .join(', ');
+  return `${title}, en ${unit} : ${text}.`;
+};
 
 const WIDTH = 360;
 const HEIGHT = 96;
@@ -272,14 +314,17 @@ export const TimeChart = ({
   };
 
   return (
-    <figure>
+    // daisyUI met en ligne et rogne les `figure` d'une carte, pour y loger des
+    // images : un graphique garde sa mise en page et ses libellés collants.
+    <figure className="block overflow-visible rounded-none">
       <figcaption
         className={`flex flex-wrap items-baseline justify-between gap-x-3 text-xs ${STICKY_LEFT}`}
       >
-        <span className="font-medium text-slate-900">
-          {title} <span className="font-normal text-slate-500">({unit})</span>
+        <span className="font-medium text-base-content">
+          {title}{' '}
+          <span className="font-normal text-base-content/70">({unit})</span>
         </span>
-        <span className="flex gap-3 text-slate-600">
+        <span className="flex gap-3 text-base-content/70">
           {series.map((item) => {
             const value = hover === null ? null : item.values[hover];
             const last = [...item.values].reverse().find((v) => v !== null);
@@ -294,7 +339,7 @@ export const TimeChart = ({
                 />
                 {series.length > 1 && item.label}
                 {value !== null && value !== undefined && (
-                  <span className="font-semibold tabular-nums text-slate-900">
+                  <span className="font-semibold tabular-nums text-base-content">
                     {value}
                   </span>
                 )}
@@ -312,7 +357,7 @@ export const TimeChart = ({
             {ticks.map((tick) => (
               <span
                 key={tick}
-                className="absolute right-1 text-[11px] leading-none tabular-nums text-slate-500"
+                className="absolute right-1 text-[11px] leading-none tabular-nums text-base-content/70"
                 style={{ top: y(tick) - 5 }}
               >
                 {Math.round(tick * 10) / 10}
@@ -325,7 +370,7 @@ export const TimeChart = ({
         viewBox={`0 0 ${W} ${H}`}
         className="block w-full touch-manipulation select-none"
         role="img"
-        aria-label={title}
+        aria-label={chartSummary(title, unit, series, emptyLabel)}
         onPointerMove={(event) => locate(event.clientX, event.currentTarget)}
         onPointerDown={(event) => locate(event.clientX, event.currentTarget)}
         onPointerLeave={() => onHover(null)}

@@ -1,209 +1,352 @@
 import {
   PRACTICE_SHORT,
   STATIONS_BY_ID,
-  skyOf,
   type DayForecast,
   type Practice,
+  type Station,
 } from '@ou-skier/shared';
-import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
-import { SkyIcon } from '../components/icons';
-import {
-  Conditions,
-  Loading,
-  Page,
-  PracticeTabs,
-  ScoreBadge,
-  bandFor,
-  scoreWhy,
-} from '../components/ui';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import { FavoriteButton } from '../components/FavoriteButton';
+import { SearchIcon } from '../components/icons';
+import { Outdated, Page, Waiting } from '../components/Page';
+import { PracticeSwitch, RadioTabs } from '../components/RadioTabs';
+import { StationsSkeleton } from '../components/states';
+import { COVER_LINK, ScoreBadge } from '../components/ui';
 import { useForecast } from '../data';
-import { formatDrive, formatTemp } from '../format';
+import { formatDay, formatDrive } from '../format';
+import { useNow } from '../hooks';
+import {
+  findMoment,
+  forecastAt,
+  isWeekend,
+  momentSearch,
+  timeline,
+  whenLabel,
+  type When,
+} from '../moment';
 import { shownPractices, usePrefs } from '../prefs';
+import { scoreFill } from '../scoreColor';
 import { matchesQuery } from '../search';
+import { sortStations, type StationSort } from '../stationSort';
+import { whyOf } from '../why';
 
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'short',
+  weekday: 'narrow',
   timeZone: 'UTC',
 });
 
+/** Jours montrés dans la mini-frise. */
+const STRIP_DAYS = 7;
+
+/** Meilleure note d'une journée parmi les disciplines montrées. */
+const bestScore = (
+  day: DayForecast | undefined,
+  practices: Practice[],
+): number | undefined => {
+  const scores = practices.flatMap((id) => day?.practices[id]?.score ?? []);
+  return scores.length > 0 ? Math.max(...scores) : undefined;
+};
+
 /**
- * Frise des dix prochains jours : ciel, température, neige tombée et meilleure
- * note, pour repérer d'un coup d'œil les bonnes fenêtres.
+ * Les sept prochains jours, une case de couleur chacun : un aperçu, pas un
+ * choix. Lu d'un bloc par les lecteurs d'écran, sans étape au clavier.
  */
-const Timeline = ({
+const MiniStrip = ({
   days,
   practices,
 }: {
   days: DayForecast[];
   practices: Practice[];
+}) => {
+  const cells = days.map(({ date, ...day }) => ({
+    date,
+    score: bestScore({ date, ...day }, practices),
+  }));
+  return (
+    <div
+      role="img"
+      aria-label={`Meilleures notes à venir : ${cells
+        .map(
+          ({ date, score }) =>
+            `${formatDay(date).toLowerCase()}, ${score ?? 'pas de note'}`,
+        )
+        .join(' ; ')}`}
+      className="mt-1.5 grid max-w-72 grid-cols-7 gap-0.5 text-center text-xs leading-5"
+    >
+      {cells.map(({ date, score }) => (
+        <span
+          key={date}
+          className={`rounded-sm ${isWeekend(date) ? 'font-bold' : ''} ${score === undefined ? 'bg-base-200' : ''}`}
+          style={score === undefined ? undefined : scoreFill(score)}
+        >
+          {WEEKDAY.format(new Date(`${date}T00:00:00Z`))}
+        </span>
+      ))}
+    </div>
+  );
+};
+
+/** Ligne de la liste, prête à trier. */
+interface Item {
+  station: Station;
+  name: string;
+  driveMin: number | undefined;
+  score: number | undefined;
+  /** Prévision au moment montré */
+  day: DayForecast | undefined;
+  days: DayForecast[];
+}
+
+const StationItem = ({
+  item: { station, driveMin, day, days },
+  when,
+  practices,
+  onFavorite,
+}: {
+  item: Item;
+  when: When;
+  practices: Practice[];
+  onFavorite: () => void;
 }) => (
-  <div className="-mx-4 mt-3 overflow-x-auto px-4">
-    <ol className="flex gap-1">
-      {days.map((day) => {
-        const [top] = practices
-          .flatMap((practice) => {
-            const result = day.practices[practice];
-            return result ? [{ practice, result }] : [];
-          })
-          .sort((a, b) => b.result.score - a.result.score);
-        const band = bandFor(day, top?.practice);
-        if (!band || !top) return null;
-        const snow = Math.round(band.snow24hCm);
-        const date = new Date(`${day.date}T00:00:00Z`);
-        const weekend = [0, 6].includes(date.getUTCDay());
-        return (
-          <li
-            key={day.date}
-            className={`flex w-11 shrink-0 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] tabular-nums ${
-              weekend ? 'bg-sky-100' : 'bg-slate-50'
-            }`}
-          >
-            <span className="text-slate-500">
-              {WEEKDAY.format(date).replace('.', '')}
-            </span>
-            <span className="font-medium text-slate-900">
-              {date.getUTCDate()}
-            </span>
-            <SkyIcon kind={skyOf(band)} size={20} />
-            <span className="text-slate-700">{formatTemp(band.tMeanDayC)}</span>
-            <span
-              className={
-                snow >= 1 ? 'font-semibold text-sky-700' : 'text-slate-300'
-              }
-              title="Neige tombée dans les 24 h précédentes"
-            >
-              {snow >= 1 ? `+${snow}` : '·'}
-            </span>
-            <span className="mt-0.5">
-              <ScoreBadge
-                score={top.result.score}
-                size="sm"
-                why={scoreWhy(top.result, band)}
-              />
-            </span>
+  <li className="card min-w-0 flex-row items-center gap-1 border border-base-300 bg-base-100 py-2 pl-1 pr-3">
+    <FavoriteButton
+      station={station}
+      onToggle={onFavorite}
+      className="relative z-1 shrink-0"
+    />
+    <div className="min-w-0 flex-1">
+      <h3 className="font-medium leading-snug">
+        <Link
+          to="/station/$id"
+          params={{ id: station.id }}
+          search={momentSearch(when)}
+          className={COVER_LINK}
+        >
+          {station.name}
+        </Link>
+      </h3>
+      <p className="truncate text-xs text-base-content/70">
+        {driveMin !== undefined && (
+          <span className="font-medium text-base-content">
+            {formatDrive(driveMin)}
+          </span>
+        )}
+        {driveMin !== undefined && ' · '}
+        {station.massif}
+      </p>
+      <MiniStrip days={days} practices={practices} />
+    </div>
+    <ul className="ml-2 flex shrink-0 gap-2">
+      {practices
+        .filter((practice) => station.practices.includes(practice))
+        .map((practice) => (
+          <li key={practice} className="flex flex-col items-center gap-1">
+            <ScoreBadge
+              score={day?.practices[practice]?.score}
+              why={day && whyOf(station, practice, day, when)}
+            />
+            {practices.length > 1 && (
+              <span className="text-xs">{PRACTICE_SHORT[practice]}</span>
+            )}
           </li>
-        );
-      })}
-    </ol>
-    <p className="mt-1 text-[10px] text-slate-400">
-      Ciel · température · neige tombée la veille (cm) · meilleure note
-    </p>
-  </div>
+        ))}
+    </ul>
+  </li>
 );
 
-/** Toutes les stations intégrées, avec leurs conditions du jour. */
-export const StationsPage = () => {
-  const { data: forecast, isPending } = useForecast();
-  const { origin, practice: filter } = usePrefs();
-  const [query, setQuery] = useState('');
-  if (!forecast) return <Loading isPending={isPending} title="Stations" />;
-  const practices = shownPractices(filter);
+const SORT_TABS: { id: StationSort; label: string }[] = [
+  { id: 'distance', label: 'Distance' },
+  { id: 'note', label: 'Note' },
+  { id: 'nom', label: 'A–Z' },
+];
 
-  const entries = forecast.stations
-    .flatMap((item) => {
-      const station = STATIONS_BY_ID[item.stationId];
-      return station &&
-        practices.some((practice) => station.practices.includes(practice))
-        ? [{ station, today: item.days[0], days: item.days.slice(0, 10) }]
-        : [];
-    })
-    .sort(
-      (a, b) =>
-        (origin.min[a.station.id] ?? Infinity) -
-        (origin.min[b.station.id] ?? Infinity),
+/** Toutes les stations intégrées, au moment par défaut de l'accueil. */
+export const StationsPage = () => {
+  const forecastQuery = useForecast();
+  const forecast = forecastQuery.data;
+  const { origin, practice: filter, setPractice, favorites } = usePrefs();
+  const { q = '', tri } = useSearch({ from: '/stations' });
+  const now = useNow();
+  const navigate = useNavigate();
+  const input = useRef<HTMLInputElement>(null);
+  // La saisie est locale, et recopiée dans l'adresse : elle est retrouvée au
+  // retour d'une fiche, sans attendre le routeur à chaque lettre.
+  const [query, setQuery] = useState(q);
+  useEffect(() => {
+    if (document.activeElement !== input.current) setQuery(q);
+  }, [q]);
+  // L'étoile change la ligne de liste : le clavier reste sur la même étoile.
+  const moved = useRef<string>(undefined);
+  useEffect(() => {
+    if (moved.current === undefined) return;
+    document
+      .querySelector<HTMLElement>(`[data-favorite="${moved.current}"]`)
+      ?.focus({ preventScroll: true });
+    moved.current = undefined;
+  }, [favorites]);
+
+  if (!forecast) {
+    return (
+      <Waiting
+        query={forecastQuery}
+        skeleton={<StationsSkeleton />}
+        title="Stations"
+        heading="Les stations"
+        wide
+      />
     );
-  const shown = entries.filter(({ station }) => matchesQuery(station, query));
+  }
+  const days = timeline(forecast, now);
+  const when = findMoment(days, {}, now);
+  if (!when) {
+    return (
+      <Outdated
+        title="Stations"
+        forecast={forecast}
+        onRetry={() => void forecastQuery.refetch()}
+      />
+    );
+  }
+  const sort = tri ?? 'distance';
+  const go = (change: { q?: string; tri?: StationSort }): void => {
+    const asked = { q: query, tri: sort, ...change };
+    void navigate({
+      to: '/stations',
+      search: {
+        ...(asked.q === '' ? {} : { q: asked.q }),
+        ...(asked.tri === 'distance' ? {} : { tri: asked.tri }),
+      },
+      replace: true,
+      resetScroll: false,
+    });
+  };
+  const search = (next: string): void => {
+    setQuery(next);
+    go({ q: next });
+  };
+
+  const practices = shownPractices(filter);
+  const atMoment = new Map(
+    forecastAt(forecast, when.date, when.slot).stations.map((item) => [
+      item.stationId,
+      item.days.find((day) => day.date === when.date),
+    ]),
+  );
+  const shown = sortStations(
+    forecast.stations.flatMap((item): Item[] => {
+      const station = STATIONS_BY_ID[item.stationId];
+      if (
+        !station ||
+        !practices.some((id) => station.practices.includes(id)) ||
+        !matchesQuery(station, query)
+      ) {
+        return [];
+      }
+      const day = atMoment.get(station.id);
+      return [
+        {
+          station,
+          name: station.name,
+          driveMin: origin.min[station.id],
+          score: bestScore(day, practices),
+          day,
+          days: item.days
+            .filter(({ date }) => date >= when.date)
+            .slice(0, STRIP_DAYS),
+        },
+      ];
+    }),
+    sort,
+  );
+  const isMine = ({ station }: Item): boolean => favorites.includes(station.id);
+  const mine = shown.filter(isMine);
+  const others = shown.filter((item) => !isMine(item));
+  const list = (items: Item[]) => (
+    <ul className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">
+      {items.map((item) => (
+        <StationItem
+          key={item.station.id}
+          item={item}
+          when={when}
+          practices={practices}
+          onFavorite={() => {
+            moved.current = item.station.id;
+          }}
+        />
+      ))}
+    </ul>
+  );
 
   return (
-    <Page title="Stations" when="aujourd’hui" forecast={forecast} wide>
-      <PracticeTabs />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600">
-          Conditions d’aujourd’hui, de la plus proche à la plus lointaine.
-        </p>
-        <label className="relative w-full sm:w-72">
+    <Page
+      title="Stations"
+      heading={`Les stations ${whenLabel(when.date, when.slot, days[0]![0]!.date)}`}
+      forecast={forecast}
+      wide
+    >
+      <PracticeSwitch value={filter} onChange={setPractice} />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-80">
+          <RadioTabs<StationSort>
+            label="Trier par"
+            options={SORT_TABS}
+            value={sort}
+            onChange={(id) => go({ tri: id })}
+          />
+        </div>
+        {/* Texte de 16 px : en dessous, iOS agrandit la page à la saisie. */}
+        <label className="input w-full text-base sm:ml-auto sm:w-72">
+          <SearchIcon />
           <span className="sr-only">Rechercher une station</span>
-          <svg
-            viewBox="0 0 20 20"
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 fill-none stroke-slate-400 stroke-2"
-          >
-            <circle cx="9" cy="9" r="6" />
-            <path d="m14 14 4 4" strokeLinecap="round" />
-          </svg>
           <input
+            ref={input}
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => search(event.target.value)}
             placeholder="Station ou massif"
             autoComplete="off"
             enterKeyHint="search"
-            className="w-full rounded-full bg-white py-2 pl-9 pr-3 text-base ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 sm:text-sm"
           />
         </label>
       </div>
+      <p className="text-sm">
+        Temps de route depuis {origin.name}. Les cases donnent la couleur de la
+        meilleure note de chacun des {STRIP_DAYS} prochains jours.
+      </p>
       {shown.length === 0 && (
-        <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
-          Aucune station ne correspond à « {query.trim()} »
-          {filter !== 'all' &&
-            ` pour la pratique ${PRACTICE_SHORT[filter].toLowerCase()}`}
-          .
-        </p>
+        <div className="card items-start gap-3 border border-base-300 bg-base-100 p-4 text-sm">
+          <p role="status">
+            {`Aucune station ne correspond à « ${query.trim()} »${
+              filter === 'all' ? '' : ` en ${PRACTICE_SHORT[filter]}`
+            }.`}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              search('');
+              input.current?.focus();
+            }}
+            className="btn btn-primary"
+          >
+            Effacer la recherche
+          </button>
+        </div>
       )}
-      <ul className="grid gap-3 lg:grid-cols-2">
-        {shown.map(({ station, today, days }) => (
-          <li key={station.id} className="min-w-0">
-            <Link
-              to="/station/$id"
-              params={{ id: station.id }}
-              className="block rounded-2xl bg-white p-4 ring-1 ring-slate-200 active:bg-slate-50"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium leading-snug">{station.name}</p>
-                  <p className="text-xs text-slate-500">
-                    {station.massif}
-                    {origin.min[station.id] !== undefined &&
-                      ` · ${formatDrive(origin.min[station.id] as number, origin.via?.[station.id])}`}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  {practices.map((practice) => {
-                    const result = today?.practices[practice];
-                    if (!result) return null;
-                    return (
-                      <div
-                        key={practice}
-                        className="flex flex-col items-center gap-1"
-                      >
-                        <ScoreBadge
-                          score={result.score}
-                          why={scoreWhy(
-                            result,
-                            today && bandFor(today, practice),
-                          )}
-                        />
-                        <span className="text-[10px] text-slate-500">
-                          {PRACTICE_SHORT[practice]}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              {today && (
-                <div className="mt-2">
-                  <Conditions
-                    band={bandFor(today, filter === 'all' ? undefined : filter)}
-                  />
-                </div>
-              )}
-              <Timeline days={days} practices={practices} />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {mine.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Mes stations</h2>
+          {list(mine)}
+        </section>
+      )}
+      {others.length > 0 && (
+        <section className="space-y-2">
+          <h2 className={mine.length > 0 ? 'font-semibold' : 'sr-only'}>
+            {mine.length > 0 ? 'Autres stations' : 'Toutes les stations'}
+          </h2>
+          {list(others)}
+        </section>
+      )}
     </Page>
   );
 };

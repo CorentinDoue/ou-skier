@@ -1,56 +1,82 @@
+import { WORTH_IT_SCORE } from '@ou-skier/shared';
 import { describe, expect, it } from 'vitest';
-import { scoreFill } from './scoreColor';
+import {
+  SCORE_BANDS,
+  scoreBand,
+  scoreBandRange,
+  scoreFill,
+  scoreName,
+} from './scoreColor';
 
-const rgb = (color: string): [number, number, number] =>
-  [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)) as [
-    number,
-    number,
-    number,
-  ];
-
-/** Luminosité perçue (0 à 255) d'une couleur `#rrggbb`. */
-const lightness = (color: string): number => {
-  const [r, g, b] = rgb(color);
-  return 0.299 * r + 0.587 * g + 0.114 * b;
+/** Luminance relative d'une couleur `#rrggbb` (WCAG 2.2). */
+const luminance = (color: string): number => {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const channel = parseInt(color.slice(at, at + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 };
 
-describe('couleur des notes', () => {
-  it('garde les repères : vert à 100, jaune à 60, orange à 50', () => {
-    expect(scoreFill(100).background).toBe('#059669');
-    expect(scoreFill(60).background).toBe('#facc15');
-    expect(scoreFill(50).background).toBe('#f97316');
+const contrast = (a: string, b: string): number => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+};
+
+describe('paliers des notes', () => {
+  it('calcule le contraste comme les WCAG', () => {
+    expect(contrast('#ffffff', '#000000')).toBeCloseTo(21, 5);
+    expect(contrast('#767676', '#ffffff')).toBeCloseTo(4.54, 2);
   });
 
-  it('éclaircit le vert de 100 à 70', () => {
-    const values = [100, 90, 80, 70].map((score) =>
-      lightness(scoreFill(score).background),
+  it.each(SCORE_BANDS.map((band) => [band.label, band] as const))(
+    'garde le texte lisible : %s (4,5:1 au moins)',
+    (_label, band) => {
+      expect(contrast(band.background, band.color)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it('place chaque note dans son palier, bornes comprises', () => {
+    const labels = [100, 80, 79, 70, 69, 55, 54, 40, 39, 0].map(
+      (score) => scoreBand(score).label,
     );
-    values.slice(1).forEach((value, i) => {
-      expect(value).toBeGreaterThan(values[i]!);
-    });
-    // Un 76 se distingue nettement d'un 100.
-    expect(lightness(scoreFill(76).background)).toBeGreaterThan(
-      lightness(scoreFill(100).background) + 30,
-    );
+    expect(labels).toEqual([
+      'Très bon',
+      'Très bon',
+      'Bon',
+      'Bon',
+      'Correct',
+      'Correct',
+      'Médiocre',
+      'Médiocre',
+      'Pas conseillé',
+      'Pas conseillé',
+    ]);
   });
 
-  it('tend vers le gris sous 50', () => {
-    const [r, g, b] = rgb(scoreFill(40).background);
-    const [r0, g0, b0] = rgb(scoreFill(50).background);
-    // Moins saturé qu'à 50 : écart entre composantes plus faible.
-    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(
-      Math.max(r0, g0, b0) - Math.min(r0, g0, b0),
-    );
-    expect(scoreFill(10)).toEqual(scoreFill(0));
+  it('ne conseille rien sous le seuil du moteur', () => {
+    expect(scoreBand(WORTH_IT_SCORE).id).not.toBe('no');
+    expect(scoreBand(WORTH_IT_SCORE - 1).id).toBe('no');
   });
 
-  it('garde le texte lisible : sombre sur fond clair, blanc sur fond foncé', () => {
-    for (let score = 0; score <= 100; score += 5) {
-      const { background, color } = scoreFill(score);
-      const light = lightness(background) > 150;
-      expect(color).toBe(light ? '#1f2937' : '#ffffff');
-    }
-    expect(scoreFill(100).color).toBe('#ffffff');
-    expect(scoreFill(60).color).toBe('#1f2937');
+  it('donne une couleur différente à chaque palier', () => {
+    const colors = SCORE_BANDS.map((band) => scoreFill(band.from).background);
+    expect(new Set(colors).size).toBe(SCORE_BANDS.length);
+  });
+
+  it('se lit à voix haute avec le mot du palier', () => {
+    expect(scoreName(85)).toBe('Note 85 sur 100, très bon');
+    expect(scoreName(12)).toBe('Note 12 sur 100, pas conseillé');
+  });
+
+  it('décrit les notes couvertes, sans trou entre les paliers', () => {
+    expect(SCORE_BANDS.map(scoreBandRange)).toEqual([
+      '80 à 100',
+      '70 à 79',
+      '55 à 69',
+      '40 à 54',
+      'moins de 40',
+    ]);
   });
 });

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { niceStep, onHourlyAxis, segmentsOf, stepColor } from './charts';
+import {
+  chartSummary,
+  niceStep,
+  onHourlyAxis,
+  segmentsOf,
+  stepColor,
+} from './charts';
+import { stripSummary } from './WeatherStrip';
 
 describe('graphiques', () => {
   it('coupe une ligne là où il manque des valeurs', () => {
@@ -46,5 +53,61 @@ describe('graphiques', () => {
     ];
     expect(stepColor(steps, -3)).toBe('vert');
     expect(stepColor(steps, 0)).toBe('rouge');
+  });
+});
+
+describe('résumés des graphiques', () => {
+  const line = (label: string, values: (number | null)[]) => ({
+    label,
+    values,
+    kind: 'line' as const,
+  });
+
+  it('donne l’étendue d’une courbe, sans les valeurs absentes', () => {
+    expect(
+      chartSummary('Température', '°C', [line('Température', [-9.5, null, 3])]),
+    ).toBe('Température, en °C : de −9,5 à 3.');
+  });
+
+  it('nomme chaque courbe quand il y en a plusieurs', () => {
+    expect(
+      chartSummary('Vent', 'km/h', [
+        line('Moyen', [5, 20]),
+        line('Iso 0 °C', [0]),
+        line('Rafales', [12, 64]),
+        line('Absente', [null]),
+      ]),
+    ).toBe(
+      'Vent, en km/h : moyen de 5 à 20, iso 0 °C 0 tout du long, rafales de 12 à 64.',
+    );
+  });
+
+  it('donne le maximum pour des barres, ou dit qu’il n’y a rien', () => {
+    const bars = (values: number[]) => [
+      { label: 'Neige', values, kind: 'bar' as const },
+    ];
+    expect(chartSummary('Neige', 'cm', bars([0, 1.2]), 'Pas de neige')).toBe(
+      'Neige, en cm : jusqu’à 1,2.',
+    );
+    expect(chartSummary('Neige', 'cm', bars([0, 0]), 'Pas de neige')).toBe(
+      'Pas de neige.',
+    );
+    expect(chartSummary('Neige', 'cm', [line('Neige', [null])])).toBe(
+      'Neige : pas de donnée sur la période.',
+    );
+  });
+
+  it('résume le bandeau météo', () => {
+    expect(
+      stripSummary(
+        [
+          { snowCm: 4.4, rainMm: 0 },
+          { snowCm: 3, rainMm: 1.2 },
+        ],
+        ['sun', 'cloud', 'cloud'],
+      ),
+    ).toBe(
+      'Météo : 7 cm de neige et 1 mm de pluie sur la période, ciel le plus fréquent : couvert.',
+    );
   });
 });

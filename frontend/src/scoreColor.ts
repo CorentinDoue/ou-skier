@@ -1,45 +1,86 @@
-/**
- * Couleur d'une note, en dégradé continu : vert à 100, de plus en plus clair
- * vers 70, jaune à 60, orange à 50, puis vers le gris en dessous. Le texte
- * passe en sombre sur les fonds clairs pour rester lisible.
- */
-const STOPS: [score: number, rgb: [number, number, number]][] = [
-  [30, [203, 213, 225]], // gris (slate-300)
-  [50, [249, 115, 22]], // orange (orange-500)
-  [60, [250, 204, 21]], // jaune (yellow-400)
-  [70, [163, 230, 53]], // vert très clair (lime-400)
-  [80, [34, 197, 94]], // vert clair (green-500)
-  [100, [5, 150, 105]], // vert (emerald-600)
-];
+import { WORTH_IT_SCORE } from '@ou-skier/shared';
+
+/** Paliers des notes, du meilleur au moins bon. */
+export type ScoreBandId = 'top' | 'good' | 'fair' | 'poor' | 'no';
+
+export interface ScoreBand {
+  id: ScoreBandId;
+  /** Première note du palier */
+  from: number;
+  /** Mot qui accompagne la couleur, pour ne jamais dépendre d'elle seule */
+  label: string;
+  background: string;
+  color: string;
+}
 
 const DARK_TEXT = '#1f2937';
 const LIGHT_TEXT = '#ffffff';
 
-/** Luminosité perçue, de 0 à 255. */
-const lightness = ([r, g, b]: number[]): number =>
-  0.299 * (r ?? 0) + 0.587 * (g ?? 0) + 0.114 * (b ?? 0);
+/**
+ * Cinq paliers plutôt qu'un dégradé : un vert qui s'éclaircit en continu passe
+ * par des teintes où ni le blanc ni le noir ne se lisent. Chaque palier a sa
+ * couleur de texte, contrastée d'au moins 4,5:1 (vérifié par les tests).
+ */
+export const SCORE_BANDS: readonly ScoreBand[] = [
+  {
+    id: 'top',
+    from: 80,
+    label: 'Très bon',
+    background: '#15803d',
+    color: LIGHT_TEXT,
+  },
+  {
+    id: 'good',
+    from: 70,
+    label: 'Bon',
+    background: '#86efac',
+    color: DARK_TEXT,
+  },
+  {
+    id: 'fair',
+    from: 55,
+    label: 'Correct',
+    background: '#facc15',
+    color: DARK_TEXT,
+  },
+  {
+    id: 'poor',
+    from: WORTH_IT_SCORE,
+    label: 'Médiocre',
+    background: '#fb923c',
+    color: DARK_TEXT,
+  },
+  {
+    id: 'no',
+    from: 0,
+    label: 'Pas conseillé',
+    background: '#cbd5e1',
+    color: DARK_TEXT,
+  },
+];
 
-const hex = (rgb: number[]): string =>
-  `#${rgb.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
-
-const fill = (rgb: number[]): { background: string; color: string } => ({
-  background: hex(rgb),
-  color: lightness(rgb) > 150 ? DARK_TEXT : LIGHT_TEXT,
-});
+/** Palier d'une note. */
+export const scoreBand = (score: number): ScoreBand =>
+  SCORE_BANDS.find((band) => score >= band.from) ??
+  SCORE_BANDS[SCORE_BANDS.length - 1]!;
 
 /** Fond et texte d'une pastille de note. */
 export const scoreFill = (
   score: number,
 ): { background: string; color: string } => {
-  const first = STOPS[0]!;
-  if (score <= first[0]) return fill(first[1]);
-  for (let i = 1; i < STOPS.length; i += 1) {
-    const [fromScore, from] = STOPS[i - 1]!;
-    const [toScore, to] = STOPS[i]!;
-    if (score <= toScore) {
-      const t = (score - fromScore) / (toScore - fromScore);
-      return fill(from.map((value, k) => value + t * (to[k]! - value)));
-    }
-  }
-  return fill(STOPS[STOPS.length - 1]![1]);
+  const { background, color } = scoreBand(score);
+  return { background, color };
+};
+
+/** Note lue à voix haute : « Note 85 sur 100, très bon ». */
+export const scoreName = (score: number): string =>
+  `Note ${score} sur 100, ${scoreBand(score).label.toLowerCase()}`;
+
+/** Notes couvertes par un palier : « 80 à 100 », « moins de 40 ». */
+export const scoreBandRange = (band: ScoreBand): string => {
+  const index = SCORE_BANDS.indexOf(band);
+  const above = SCORE_BANDS[index - 1];
+  if (!above) return `${band.from} à 100`;
+  if (index === SCORE_BANDS.length - 1) return `moins de ${above.from}`;
+  return `${band.from} à ${above.from - 1}`;
 };

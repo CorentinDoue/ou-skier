@@ -4,6 +4,8 @@ import {
   SKY_KINDS,
   SKY_LABEL,
   STATIONS_BY_ID,
+  WORTH_IT_SCORE,
+  enabledStations,
   gridPoints,
   type Forecast,
   type HourWindow,
@@ -12,15 +14,21 @@ import {
   type SnowMapDay,
   type SnowMapSlot,
 } from '@ou-skier/shared';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import { useSnowMap } from '../data';
 import { shownPractices, type PracticeFilter } from '../prefs';
 import { formatDay } from '../format';
-import { scoreFill } from '../scoreColor';
-import { Tabs, bandFor, scoreWhy } from './ui';
+import { PIN_SIZE, numberedPins } from '../mapPins';
+import { formatWindow, momentSearch } from '../moment';
+import { scoreFill, scoreName } from '../scoreColor';
+import { whyOf } from '../why';
+import { useDialogs } from './dialogs';
+import { MAP_ERROR, MapLoader } from './LazyMap';
+import { RadioTabs } from './RadioTabs';
+import { LoadError } from './states';
 
 type LayerId = 'depth' | 'fresh' | 'sky';
 
@@ -75,19 +83,20 @@ const Legend = ({ layer }: { layer: LayerId }) => {
         )
       : (layer === 'depth' ? DEPTH_SCALE : FRESH_SCALE).map((step) => ({
           color: step.color,
-          label: `${step.label} cm`,
+          label: step.label,
         }));
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-700">
+    <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-xs whitespace-nowrap">
       {items.map((item) => (
         <span key={item.label} className="flex items-center gap-1">
           <span
-            className="inline-block h-3 w-3 rounded-sm ring-1 ring-slate-300"
+            className="inline-block h-3 w-3 rounded-sm ring-1 ring-base-300"
             style={{ background: item.color }}
           />
           {item.label}
         </span>
       ))}
+      {layer !== 'sky' && <span>cm</span>}
     </div>
   );
 };
@@ -123,55 +132,135 @@ const slotOf = (
 ): SnowMapSlot | undefined =>
   slot === undefined ? undefined : day?.slots?.[slot];
 
+/** Cadre de départ : toutes les stations proposées, pas la grille de neige. */
+const stationBounds = (): L.LatLngBounds =>
+  L.latLngBounds(
+    enabledStations().map(({ coords }): [number, number] => [
+      coords.lat,
+      coords.lon,
+    ]),
+  );
+
+/** Contenu d'une pastille : sa note, ou un point quand la place manque. */
+const pinContent = (
+  station: string,
+  score: number,
+  numbered: boolean,
+): HTMLElement => {
+  const root = document.createElement('div');
+  root.className = 'flex size-[26px] items-center justify-center';
+  const mark = document.createElement('span');
+  mark.ariaHidden = 'true';
+  if (numbered) {
+    mark.className =
+      'flex size-full items-center justify-center rounded-full border-[1.5px] border-white text-xs font-semibold shadow-md tabular-nums';
+    mark.textContent = String(score);
+    Object.assign(mark.style, scoreFill(score));
+  } else {
+    // La zone à toucher garde la taille d'une pastille.
+    mark.className =
+      'size-3 rounded-full border-[1.5px] border-white bg-slate-500 shadow-md';
+    if (score >= WORTH_IT_SCORE) {
+      mark.style.background = scoreFill(score).background;
+    }
+  }
+  const name = document.createElement('span');
+  name.className = 'sr-only';
+  name.textContent = `${station} : ${scoreName(score)}`;
+  root.append(mark, name);
+  return root;
+};
+
+/** Durée d'affichage de l'aide, après un coup de molette sur la carte. */
+const HINT_MS = 1500;
+
 const MapView = ({
   map,
   forecast,
   layer,
   date,
   slot,
+  window,
   practice,
+  full,
 }: {
   map: SnowMap;
   forecast: Forecast;
   layer: LayerId;
   date: string;
   slot: number | undefined;
+  /** Heures du créneau choisi */
+  window: HourWindow | undefined;
   practice: PracticeFilter;
+  full: boolean;
 }) => {
   const container = useRef<HTMLDivElement>(null);
   const leaflet = useRef<L.Map | null>(null);
   const overlay = useRef<L.LayerGroup | null>(null);
+  const pins = useRef<L.LayerGroup | null>(null);
+  const [hint, setHint] = useState(false);
   const navigate = useNavigate();
+  const { openWhy } = useDialogs();
 
   useEffect(() => {
-    if (!container.current) return undefined;
-    const { grid } = map;
-    const instance = L.map(container.current, {
+    const element = container.current;
+    if (!element) return undefined;
+    const instance = L.map(element, {
       preferCanvas: true,
       zoomControl: false,
       minZoom: 7,
       maxZoom: 13,
-    }).fitBounds(
-      [
-        [grid.lat0, grid.lon0],
-        [
-          grid.lat0 + (grid.rows - 1) * grid.dLat,
-          grid.lon0 + (grid.cols - 1) * grid.dLon,
-        ],
-      ],
-      { padding: [0, 0] },
-    );
+      // Quarts de niveau : le cadre des stations remplit mieux la carte, et
+      // plus de notes y tiennent.
+      zoomSnap: 0.25,
+      // Dans une page, un doigt fait défiler la page ; deux doigts la carte.
+      dragging: full || !matchMedia('(pointer: coarse)').matches,
+    }).fitBounds(stationBounds(), {
+      padding: [PIN_SIZE / 2 + 1, PIN_SIZE / 2 + 1],
+    });
     L.control.zoom({ position: 'topright' }).addTo(instance);
+    // Sans la mention facultative de Leaflet, qui cachait une station au sud.
+    instance.attributionControl.setPrefix(false);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap',
     }).addTo(instance);
     overlay.current = L.layerGroup().addTo(instance);
+    pins.current = L.layerGroup().addTo(instance);
     leaflet.current = instance;
+    // La place de la carte change avec la légende, ou l'écran qu'on tourne.
+    const resize = new ResizeObserver(() =>
+      instance.invalidateSize({ pan: false }),
+    );
+    resize.observe(element);
+
+    // Dans une page, la molette fait défiler la page : le zoom de Leaflet n'en
+    // voit rien sans Ctrl ou ⌘ (le pincement d'un pavé tactile compte comme
+    // Ctrl). Une aide le dit un instant.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onWheel = (event: WheelEvent): void => {
+      clearTimeout(timer);
+      if (event.ctrlKey || event.metaKey) {
+        setHint(false);
+        return;
+      }
+      event.stopPropagation();
+      setHint(true);
+      timer = setTimeout(() => setHint(false), HINT_MS);
+    };
+    if (!full) {
+      element.addEventListener('wheel', onWheel, {
+        capture: true,
+        passive: true,
+      });
+    }
     return () => {
+      clearTimeout(timer);
+      element.removeEventListener('wheel', onWheel, { capture: true });
+      resize.disconnect();
       instance.remove();
       leaflet.current = null;
     };
-  }, [map]);
+  }, [full]);
 
   useEffect(() => {
     const group = overlay.current;
@@ -239,74 +328,153 @@ const MapView = ({
           .addTo(group);
       }
     }
+  }, [map, layer, date, slot]);
 
+  useEffect(() => {
+    const instance = leaflet.current;
+    const group = pins.current;
+    if (!instance || !group) return undefined;
+    group.clearLayers();
+    const entries: {
+      id: string;
+      name: string;
+      score: number;
+      marker: L.Marker;
+      numbered?: boolean;
+    }[] = [];
     for (const item of forecast.stations) {
       const station = STATIONS_BY_ID[item.stationId];
       const stationDay = item.days.find((entry) => entry.date === date);
       if (!station || !stationDay) continue;
       const scores = shownPractices(practice).flatMap((id) => {
         const result = stationDay.practices[id];
-        return result ? [{ practice: id, score: result.score, result }] : [];
+        return result ? [{ practice: id, score: result.score }] : [];
       });
       if (scores.length === 0) continue;
       const best = Math.max(0, ...scores.map((entry) => entry.score));
       const popup = document.createElement('div');
+      popup.className = 'space-y-2';
       const name = document.createElement('strong');
+      name.className = 'block text-sm';
       name.textContent = station.name;
-      const lines = document.createElement('div');
-      lines.textContent = scores
-        .map((entry) => `${PRACTICE_LABEL[entry.practice]} ${entry.score}`)
-        .join(' · ');
+      popup.append(name);
+      // Une ligne par discipline ; la note ouvre son explication.
+      for (const { practice: id, score } of scores) {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2';
+        const badge = document.createElement('button');
+        badge.type = 'button';
+        badge.className =
+          'badge h-7 min-w-9 cursor-pointer rounded-full border-0 px-1.5 text-xs font-semibold tabular-nums';
+        Object.assign(badge.style, scoreFill(score));
+        badge.textContent = String(score);
+        badge.setAttribute('aria-label', `${scoreName(score)} — pourquoi ?`);
+        badge.setAttribute('aria-haspopup', 'dialog');
+        const why = whyOf(station, id, stationDay, { slot, window });
+        badge.addEventListener('click', () => {
+          if (why) openWhy(why, badge);
+        });
+        const label = document.createElement('span');
+        label.textContent = PRACTICE_LABEL[id];
+        row.append(badge, label);
+        popup.append(row);
+      }
       const link = document.createElement('button');
       link.type = 'button';
-      link.textContent = 'Voir la station ›';
-      link.style.cssText = 'margin-top:6px;color:#0f2a43;font-weight:600';
+      link.className = 'btn btn-primary btn-sm';
+      link.textContent = 'Voir la station';
       link.addEventListener('click', () => {
-        void navigate({ to: '/station/$id', params: { id: station.id } });
+        void navigate({
+          to: '/station/$id',
+          params: { id: station.id },
+          search: momentSearch({ date, slot }),
+        });
       });
-      popup.append(name, lines, link);
-      // Au survol : pourquoi cette note, discipline par discipline.
-      const tip = document.createElement('div');
-      const tipName = document.createElement('strong');
-      tipName.textContent = station.name;
-      tip.append(tipName);
-      for (const entry of scores) {
-        const why = scoreWhy(entry.result, bandFor(stationDay, entry.practice));
-        const title = document.createElement('div');
-        title.style.cssText = 'margin-top:4px;font-weight:600';
-        title.textContent = `${PRACTICE_LABEL[entry.practice]} : ${entry.score}`;
-        tip.append(title);
-        for (const line of why ?? []) {
-          const row = document.createElement('div');
-          row.textContent = line;
-          tip.append(row);
-        }
-      }
-      L.marker([station.coords.lat, station.coords.lon], {
-        icon: L.divIcon({
-          className: '',
-          iconSize: [34, 34],
-          iconAnchor: [17, 17],
-          html: `<div style="width:34px;height:34px;border-radius:17px;background:${scoreFill(best).background};color:${scoreFill(best).color};font:600 13px system-ui;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)">${best}</div>`,
-        }),
-        alt: station.name,
-      })
-        .bindTooltip(tip, { direction: 'top', offset: [0, -16] })
-        .bindPopup(popup)
-        .addTo(group);
+      popup.append(link);
+      entries.push({
+        id: station.id,
+        name: station.name,
+        score: best,
+        marker: L.marker([station.coords.lat, station.coords.lon], {
+          riseOnHover: true,
+        }).bindPopup(popup),
+      });
     }
-  }, [map, forecast, layer, date, slot, practice, navigate]);
+    // Les notes qui tiennent dépendent du zoom : revues à chaque changement.
+    const draw = (): void => {
+      const numbered = numberedPins(
+        entries.map(({ id, score, marker }) => {
+          const { x, y } = instance.project(marker.getLatLng());
+          return { id, score, x, y };
+        }),
+      );
+      for (const entry of entries) {
+        const isNumbered = numbered.has(entry.id);
+        if (entry.numbered === isNumbered) continue;
+        entry.numbered = isNumbered;
+        entry.marker.setIcon(
+          L.divIcon({
+            className: '',
+            iconSize: [PIN_SIZE, PIN_SIZE],
+            iconAnchor: [PIN_SIZE / 2, PIN_SIZE / 2],
+            html: pinContent(entry.name, entry.score, isNumbered),
+          }),
+        );
+        // Les meilleures au-dessus, et toute note au-dessus des points.
+        entry.marker.setZIndexOffset(
+          (isNumbered ? 200_000 : 0) + entry.score * 1000,
+        );
+      }
+    };
+    draw();
+    for (const { marker } of entries) marker.addTo(group);
+    instance.on('zoomend', draw);
+    return () => {
+      instance.off('zoomend', draw);
+    };
+  }, [forecast, date, slot, window, practice, navigate, openWhy]);
 
-  // Sur grand écran, la carte prend la hauteur que laisse la fenêtre : 32rem
+  // Sur grand écran, la carte prend la hauteur que laisse la fenêtre : 35rem
   // vont à l'en-tête, à la frise, au titre et à la légende de la carte, et à
   // la marge du bas. Mesuré : sans ce compte, la page défile sans raison.
   return (
     <div
-      ref={container}
-      className="isolate h-[min(60dvh,30rem)] w-full lg:h-[calc(100dvh-32rem)] lg:min-h-80"
-    />
+      className={`relative isolate ${
+        full
+          ? 'min-h-72 flex-1'
+          : 'h-[min(60dvh,30rem)] lg:h-[calc(100dvh-35rem)] lg:min-h-80'
+      }`}
+    >
+      <div
+        ref={container}
+        role="region"
+        aria-label="Carte des stations"
+        // Prioritaire : la feuille de style de Leaflet impose sa position.
+        className="absolute! inset-0"
+      />
+      {hint && (
+        <p
+          aria-hidden
+          className="badge badge-neutral pointer-events-none absolute left-1/2 top-3 z-[1000] -translate-x-1/2 whitespace-nowrap"
+        >
+          Ctrl ou ⌘ + molette pour zoomer
+        </p>
+      )}
+    </div>
   );
 };
+
+export interface SnowMapProps {
+  forecast: Forecast;
+  date: string;
+  /** Créneau choisi (0 à 2) ; la journée entière sinon */
+  slot?: number;
+  /** Heures de ce créneau */
+  window?: HourWindow;
+  practice: PracticeFilter;
+  /** Page entière, tous les gestes permis ; sinon un encart dans une page */
+  full?: boolean;
+}
 
 /**
  * Carte des conditions : trois couches au choix, et les stations par-dessus.
@@ -316,62 +484,104 @@ const SnowMapSection = ({
   forecast,
   date,
   slot,
+  window,
   practice,
-}: {
-  forecast: Forecast;
-  date: string;
-  /** Créneau choisi (0 à 2) ; la journée entière sinon */
-  slot?: number;
-  practice: PracticeFilter;
-}) => {
-  const { data: map, isPending } = useSnowMap();
+  full = false,
+}: SnowMapProps) => {
+  const { data: map, isPending, refetch } = useSnowMap();
   const [layer, setLayer] = useState<LayerId>('depth');
 
   if (!map) {
-    return (
-      <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
-        {isPending ? 'Chargement de la carte…' : 'Carte indisponible.'}
-      </p>
+    return isPending ? (
+      <MapLoader full={full} />
+    ) : (
+      <div className={full ? 'px-4' : ''}>
+        <LoadError message={MAP_ERROR} onRetry={() => void refetch()} />
+      </div>
     );
   }
   const day = map.days.find((item) => item.date === date);
   const mapped = layer === 'depth' || day !== undefined;
   const detail = slotOf(day, slot);
-  const window = detail?.window;
+  const mappedWindow = detail?.window;
   // Carte publiée avant le détail par créneau : elle montre la journée.
   const missingSlot = layer !== 'depth' && slot !== undefined && !detail;
+  const about = (
+    <>
+      {mapped
+        ? note(layer, day, detail)
+        : 'Cette couche n’est cartographiée que sur les sept prochains jours.'}{' '}
+      {mapped &&
+        missingSlot &&
+        'Pas encore de détail par créneau sur la carte : elle montre la journée. '}
+      Les pastilles donnent la{' '}
+      {practice === 'all'
+        ? 'meilleure note de chaque station'
+        : `note de chaque station en ${PRACTICE_LABEL[practice].toLowerCase()}`}
+      . Point gris : note sous {WORTH_IT_SCORE}. Point de couleur : zoomez pour
+      lire sa note.
+    </>
+  );
+  const tabs = (
+    <RadioTabs<LayerId>
+      label="Couche de la carte"
+      options={LAYERS}
+      value={layer}
+      onChange={setLayer}
+    />
+  );
+  const view = (
+    <MapView
+      map={map}
+      forecast={forecast}
+      layer={layer}
+      date={date}
+      slot={slot}
+      window={window}
+      practice={practice}
+      full={full}
+    />
+  );
+  if (full) {
+    return (
+      <section aria-label="Carte" className="flex flex-1 flex-col bg-base-100">
+        <div className="mx-auto w-full max-w-2xl px-4 py-1.5">{tabs}</div>
+        {view}
+        {/* Une seule ligne : la légende, qui se déplie sur son explication. */}
+        <details className="collapse collapse-arrow rounded-none">
+          <summary className="collapse-title min-h-0 px-4 py-2.5 pr-10 after:top-4! after:end-4!">
+            <span className="sr-only">Lire cette carte. </span>
+            <Legend layer={layer} />
+          </summary>
+          <p className="collapse-content px-4 text-xs">{about}</p>
+        </details>
+      </section>
+    );
+  }
   return (
-    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+    <section className="card overflow-hidden border border-base-300 bg-base-100">
       <div className="space-y-2 px-4 pb-2 pt-3">
-        <h2 className="font-semibold">
-          Carte · {formatDay(date).toLowerCase()}
-          {window && layer !== 'depth' && ` · ${window[0]} h–${window[1]} h`}
-        </h2>
-        <Tabs<LayerId> options={LAYERS} value={layer} onChange={setLayer} />
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-semibold">
+            Carte · {formatDay(date).toLowerCase()}
+            {mappedWindow &&
+              layer !== 'depth' &&
+              ` · ${formatWindow(mappedWindow)}`}
+          </h2>
+          <Link
+            to="/carte"
+            search={momentSearch({ date, slot })}
+            className="link text-sm"
+          >
+            Agrandir
+          </Link>
+        </div>
+        {tabs}
       </div>
-      <MapView
-        map={map}
-        forecast={forecast}
-        layer={layer}
-        date={date}
-        slot={slot}
-        practice={practice}
-      />
+      {view}
       <div className="space-y-2 px-4 py-3">
         <Legend layer={layer} />
-        <p className="text-xs text-slate-500">
-          {mapped
-            ? note(layer, day, detail)
-            : 'Cette couche n’est cartographiée que sur les sept prochains jours.'}{' '}
-          {mapped &&
-            missingSlot &&
-            'Pas encore de détail par créneau sur la carte : elle montre la journée. '}
-          Les pastilles donnent la{' '}
-          {practice === 'all'
-            ? 'meilleure note de chaque station'
-            : `note de chaque station en ${PRACTICE_LABEL[practice].toLowerCase()}`}
-          .
-        </p>
+        <p className="text-xs text-base-content/70">{about}</p>
       </div>
     </section>
   );

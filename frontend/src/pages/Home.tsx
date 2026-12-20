@@ -1,265 +1,174 @@
 import {
-  PRACTICE_ACTIVITY,
   PRACTICE_LABEL,
   PRACTICE_SHORT,
-  PRACTICES,
+  SKY_LABEL,
   WORTH_IT_SCORE,
-  forecastAtSlot,
-  planDay,
-  parisParts,
-  planningDates,
+  parisDate,
   rankStations,
   skyOf,
-  slotWindow,
-  type DayPlan,
-  type Forecast,
+  type BandDay,
   type Departure,
-  type HourWindow,
+  type Forecast,
   type RankedStation,
 } from '@ou-skier/shared';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Suspense, lazy, type ReactNode } from 'react';
-import { PracticeIcon, SkyIcon } from '../components/icons';
+import { Link, useSearch } from '@tanstack/react-router';
+import { MapIcon, PracticeIcon, SkyIcon } from '../components/icons';
+import { LazyMap } from '../components/LazyMap';
+import { Announcer } from '../components/Announcer';
+import { MomentStrip } from '../components/MomentStrip';
+import { Outdated, Page, Waiting } from '../components/Page';
+import { PracticeSwitch } from '../components/RadioTabs';
+import { HomeSkeleton } from '../components/states';
 import {
+  AvalancheLabel,
+  COVER_LINK,
   Conditions,
   ConfidenceTag,
-  Loading,
-  Page,
-  PracticeTabs,
   ScoreBadge,
-  SlotStrip,
-  bandFor,
-  scoreWhy,
+  Warnings,
 } from '../components/ui';
 import { useForecast } from '../data';
-import { formatDay, formatDrive } from '../format';
+import { driveText, formatDay, formatTemp } from '../format';
+import { useNow, useWideScreen } from '../hooks';
+import {
+  buildMoments,
+  findMoment,
+  forecastAt,
+  formatWindow,
+  hoursOf,
+  momentSearch,
+  momentSummary,
+  nextGoodMoment,
+  whenLabel,
+  type Moment,
+} from '../moment';
+import { otherPractices, topElsewhere } from '../options';
 import { usePrefs, type PracticeFilter } from '../prefs';
+import { bandFor, whyOf } from '../why';
 
-// La carte embarque Leaflet : chargée après les recommandations.
-const SnowMapSection = lazy(() => import('../components/SnowMapSection'));
-
-const WEEKDAY = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'short',
-  timeZone: 'UTC',
-});
-
-const why = (entry: RankedStation | undefined) =>
-  entry && scoreWhy(entry.result, bandFor(entry.day, entry.practice));
-
-const LONG_DAY = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  timeZone: 'UTC',
-});
-
-const nextDate = (date: string): string => {
-  const next = new Date(`${date}T00:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return next.toISOString().slice(0, 10);
-};
-
-/** Le moment choisi, tel qu'il se lit dans le titre : « ce matin », « le … ». */
-const whenLabel = (
-  date: string,
-  slot: number | undefined,
-  today: string,
-): string => {
-  if (date === today) {
-    return slot === undefined
-      ? 'aujourd’hui'
-      : (['ce matin', 'ce midi', 'cet après-midi'][slot] ?? 'aujourd’hui');
-  }
-  if (date === nextDate(today)) {
-    return slot === undefined
-      ? 'demain'
-      : (['demain matin', 'demain midi', 'demain après-midi'][slot] ??
-          'demain');
-  }
-  const day = `le ${LONG_DAY.format(new Date(`${date}T00:00:00Z`))}`;
-  return slot === undefined
-    ? day
-    : `${day} ${['au matin', 'à midi', 'l’après-midi'][slot] ?? ''}`.trim();
-};
-
-const formatWindow = ([from, to]: HourWindow): string => `${from} h–${to} h`;
-
-/** Libellés courts des créneaux, dans les cases de la frise. */
-const SLOT_SHORT = ['Matin', 'Midi', 'Aprèm'];
-
-/** Une case de la frise : un jour entier, ou un créneau d'un jour détaillé. */
-interface Moment {
-  date: string;
-  slot?: number;
-  window?: HourWindow;
-  plan: DayPlan;
-}
-
-const DAY_CELL = 'w-14';
-const SLOT_CELL = 'w-12';
-
-const MomentButton = ({
-  moment,
-  name,
-  selected,
-  onSelect,
+/** Conditions en toutes lettres, pour la station recommandée. */
+const LabelledConditions = ({
+  band,
+  hours,
 }: {
-  moment: Moment;
-  name: string;
-  selected: boolean;
-  onSelect: () => void;
+  band: BandDay;
+  /** Durée du moment, pour juger du ciel dominant */
+  hours: number;
 }) => {
-  const { best } = moment.plan;
-  const band = best && bandFor(best.day, best.practice);
-  const hours = moment.window ? moment.window[1] - moment.window[0] : 9;
-  const label = moment.window
-    ? `${formatDay(moment.date)}, ${formatWindow(moment.window)}`
-    : formatDay(moment.date);
+  const sky = skyOf(band, hours);
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      aria-label={label}
-      title={label}
-      onClick={onSelect}
-      className={`flex ${moment.window ? SLOT_CELL : DAY_CELL} shrink-0 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs tabular-nums transition-colors ${
-        selected
-          ? 'bg-night text-white'
-          : 'bg-white text-slate-700 ring-1 ring-slate-200'
-      }`}
-    >
-      <span
-        className={`${selected ? 'text-white/80' : 'text-slate-500'} ${moment.window ? '' : 'font-semibold'}`}
-      >
-        {name}
-      </span>
-      {band ? (
-        <SkyIcon kind={skyOf(band, hours)} size={22} />
-      ) : (
-        <span className="h-[22px]" />
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm tabular-nums">
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden className="contents">
+          <SkyIcon kind={sky} size={24} />
+        </span>
+        {SKY_LABEL[sky]}
+      </li>
+      <li>
+        <span className="sr-only">Température : </span>
+        <span className="font-semibold">
+          {formatTemp(band.tMeanDayC).replace('°', '\u00a0°C')}
+        </span>
+      </li>
+      {band.depthCm !== null && (
+        <li>
+          Neige au sol{' '}
+          <span className="font-semibold">{band.depthCm}&nbsp;cm</span>
+        </li>
       )}
-      <ScoreBadge score={best?.result.score} size="sm" why={why(best)} />
-    </button>
+      <li>
+        Fraîche{' '}
+        <span className="font-semibold">
+          {Math.round(band.powderCm)}&nbsp;cm
+        </span>
+      </li>
+      <li>à {band.altM}&nbsp;m</li>
+      {band.avalancheRisk !== undefined && (
+        <li>
+          <AvalancheLabel risk={band.avalancheRisk} />
+        </li>
+      )}
+    </ul>
   );
 };
 
-/**
- * Frise des moments, commune aux recommandations et à la carte : trois cases
- * (matin, midi, après-midi) pour les jours détaillés, puis une par jour.
- */
-const MomentStrip = ({
-  days,
-  date,
-  slot,
-  onChange,
-}: {
-  days: Moment[][];
-  date: string;
-  slot: number | undefined;
-  onChange: (date: string, slot: number | undefined) => void;
-}) => (
-  <div
-    className="-mx-4 flex items-end gap-3 overflow-x-auto px-4 pb-1"
-    role="tablist"
-  >
-    {days.map((moments, index) => {
-      const first = moments[0];
-      if (!first) return null;
-      const day = new Date(`${first.date}T00:00:00Z`);
-      const dayName =
-        index === 0
-          ? 'Auj.'
-          : index === 1
-            ? 'Demain'
-            : WEEKDAY.format(day).replace('.', '');
-      const isSelected = (moment: Moment): boolean =>
-        moment.date === date && moment.slot === slot;
-      if (first.slot === undefined) {
-        return (
-          <MomentButton
-            key={first.date}
-            moment={first}
-            name={`${dayName} ${day.getUTCDate()}`}
-            selected={isSelected(first)}
-            onSelect={() => onChange(first.date, undefined)}
-          />
-        );
-      }
-      return (
-        <div key={first.date} className="flex shrink-0 flex-col gap-0.5">
-          <span
-            className={`text-center text-xs font-semibold ${first.date === date ? 'text-night' : 'text-slate-500'}`}
-          >
-            {dayName} {day.getUTCDate()}
-          </span>
-          <div className="flex gap-1">
-            {moments.map((moment) => (
-              <MomentButton
-                key={moment.slot}
-                moment={moment}
-                name={SLOT_SHORT[moment.slot ?? 0] ?? ''}
-                selected={isSelected(moment)}
-                onSelect={() => onChange(moment.date, moment.slot)}
-              />
-            ))}
-          </div>
-        </div>
-      );
-    })}
-  </div>
-);
-
-/** Ligne d'une option : note, discipline ou station, conditions. */
+/** Ligne d'une autre option : elle ouvre la station dont elle porte le nom. */
 const OptionRow = ({
   entry,
-  title,
-  subtitle,
-  date,
-  toRanking,
+  showPractice,
+  moment,
 }: {
   entry: RankedStation;
-  title: string;
-  subtitle: string;
-  date: string;
-  /** Mène au classement du jour plutôt qu'à la fiche de la station */
-  toRanking: boolean;
-}) => {
-  const content = (
-    <>
-      <ScoreBadge score={entry.result.score} why={why(entry)} />
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-sm font-medium">
-          {toRanking && <PracticeIcon practice={entry.practice} />}
-          {title}
-        </p>
-        <p className="truncate text-xs text-slate-500">{subtitle}</p>
-        <div className="mt-1">
-          <Conditions band={bandFor(entry.day, entry.practice)} />
-        </div>
+  /** Dit la discipline, quand les lignes n'ont pas toutes la même */
+  showPractice: boolean;
+  moment: Moment;
+}) => (
+  <li className="list-row items-center gap-3 px-4 py-2.5">
+    <ScoreBadge
+      score={entry.result.score}
+      why={whyOf(entry.station, entry.practice, entry.day, moment)}
+    />
+    <div className="min-w-0">
+      <p className="flex items-center gap-1.5 text-sm text-base-content/70">
+        {showPractice ? PRACTICE_LABEL[entry.practice] : entry.station.massif}
+        {/* Après le texte : il reste aligné sur le nom de la station. */}
+        {showPractice && <PracticeIcon practice={entry.practice} />}
+      </p>
+      <Link
+        to="/station/$id"
+        params={{ id: entry.station.id }}
+        search={momentSearch(moment)}
+        className={`font-medium ${COVER_LINK}`}
+      >
+        {entry.station.name}
+      </Link>
+      <p className="truncate text-xs text-base-content/70">
+        {driveText(entry.driveMin, entry.via)}
+      </p>
+      <div className="mt-1">
+        <Conditions
+          band={bandFor(entry.day, entry.practice)}
+          window={moment.window}
+        />
       </div>
-      <span aria-hidden className="text-slate-300">
-        ›
+    </div>
+    <span aria-hidden className="text-base-content/70">
+      ›
+    </span>
+  </li>
+);
+
+/** Rien ne vaut la sortie : le prochain moment qui la vaut, s'il y en a un. */
+const NextWindow = ({
+  next,
+  today,
+}: {
+  next: Moment | undefined;
+  today: string;
+}) => {
+  const best = next?.plan.best;
+  if (!next || !best) {
+    return (
+      <p className="rounded-xl bg-base-200 px-3 py-2.5 text-sm">
+        Aucune bonne fenêtre ensuite dans les prévisions disponibles.
+      </p>
+    );
+  }
+  return (
+    <Link
+      to="/"
+      search={momentSearch(next)}
+      replace
+      resetScroll={false}
+      className="flex items-center gap-3 rounded-xl bg-base-200 px-3 py-2.5 text-sm hover:bg-base-300 focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      <span className="min-w-0 flex-1">
+        Prochaine bonne fenêtre :{' '}
+        <span className="font-semibold">
+          {whenLabel(next.date, next.slot, today)} — {best.station.name}
+        </span>
       </span>
-    </>
-  );
-  const className = 'flex items-center gap-3 px-4 py-2.5 active:bg-slate-50';
-  return toRanking ? (
-    <Link
-      to="/jour/$date"
-      params={{ date }}
-      search={{ p: entry.practice }}
-      className={className}
-    >
-      {content}
-    </Link>
-  ) : (
-    <Link
-      to="/station/$id"
-      params={{ id: entry.station.id }}
-      className={className}
-    >
-      {content}
+      <ScoreBadge score={best.result.score} />
     </Link>
   );
 };
@@ -267,297 +176,272 @@ const OptionRow = ({
 /** Nombre d'options listées sous la recommandation, pour une discipline. */
 const NEXT_OPTIONS = 4;
 
-/** Badge de la recommandation, en bas de sa tuile. */
-const Badge = ({
-  tone,
-  title,
-  children,
-}: {
-  tone: 'green' | 'blue';
-  title: string;
-  children: ReactNode;
-}) => (
-  <span
-    title={title}
-    className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${
-      tone === 'green'
-        ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
-        : 'bg-sky-50 text-sky-900 ring-sky-200'
-    }`}
-  >
-    {children}
-  </span>
-);
-
 /**
  * Carte d'un jour (ou d'un créneau). En tête, la recommandation : le meilleur
  * compromis trajet / conditions. Dessous, ce qui vient ensuite, sans la
  * répéter : les autres disciplines (filtre « Toutes ») ou les options
- * suivantes du classement (une discipline). En bas, le classement complet.
+ * suivantes du classement (une discipline).
  */
 const DayCard = ({
-  plan,
+  moment,
+  next,
+  today,
   forecast,
   origin,
   filter,
-  window,
 }: {
-  plan: DayPlan;
+  moment: Moment;
+  /** Prochain moment qui vaut la sortie */
+  next: Moment | undefined;
+  /** Vrai jour à Paris */
+  today: string;
+  /** Prévision du moment (voir `forecastAt`) */
   forecast: Forecast;
   origin: Departure;
   filter: PracticeFilter;
-  /** Créneau affiché ; la journée entière sinon */
-  window?: HourWindow;
 }) => {
-  const reco = window ? 'Reco du créneau :' : 'Reco du jour :';
-  const { best, topConditions } = plan;
-  const worthIt = best !== undefined && best.result.score >= WORTH_IT_SCORE;
-  const topElsewhere =
-    topConditions !== undefined &&
-    best !== undefined &&
-    topConditions.result.score > best.result.score
-      ? topConditions
-      : undefined;
-  const rankingPractice = filter === 'all' ? best?.practice : filter;
-  const others: RankedStation[] = !best
-    ? []
-    : filter === 'all'
-      ? PRACTICES.flatMap((practice) => {
-          const entry = plan.byPractice[practice];
-          return entry && practice !== best.practice ? [entry] : [];
-        }).sort((a, b) => b.result.score - a.result.score)
-      : rankStations(forecast, plan.date, filter, origin)
+  const { plan, window, date, slot } = moment;
+  const { best } = plan;
+  const header = (
+    <div className="flex items-center justify-between gap-2 px-4 pt-3 text-sm">
+      <p className="text-base-content/70">
+        {formatDay(date)}
+        {window && ` · ${formatWindow(window)}`}
+      </p>
+      {best && <ConfidenceTag confidence={best.day.confidence} />}
+    </div>
+  );
+  if (!best) {
+    return (
+      <section className="card border border-base-300 bg-base-100">
+        {header}
+        <p className="px-4 py-3">Pas encore de prévision pour ce moment.</p>
+      </section>
+    );
+  }
+  const worthIt = best.result.score >= WORTH_IT_SCORE;
+  const band = bandFor(best.day, best.practice);
+  const top = topElsewhere(plan);
+  const others =
+    filter === 'all'
+      ? otherPractices(plan)
+      : rankStations(forecast, date, filter, origin)
           .filter((entry) => entry.station.id !== best.station.id)
           .slice(0, NEXT_OPTIONS);
   return (
-    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-      <div className="flex items-center justify-between gap-2 px-4 pt-3">
-        <h2 className="font-semibold">
-          {formatDay(plan.date)}
-          {window && ` · ${formatWindow(window)}`}
-        </h2>
-        {best && <ConfidenceTag confidence={best.day.confidence} />}
+    <section className="card overflow-hidden border border-base-300 bg-base-100">
+      {header}
+      <div className="space-y-3 px-4 py-3">
+        {!worthIt && (
+          <>
+            <p className="text-lg font-semibold leading-snug">
+              Rien de convaincant {whenLabel(date, slot, today)} : mieux vaut
+              attendre.
+            </p>
+            <NextWindow next={next} today={today} />
+            <p className="text-sm text-base-content/70">
+              Le moins mauvais choix :
+            </p>
+          </>
+        )}
+        <div className="flex items-center gap-4">
+          <ScoreBadge
+            score={best.result.score}
+            size="xl"
+            why={whyOf(best.station, best.practice, best.day, moment)}
+          />
+          <div className="min-w-0">
+            <h2
+              className={`font-semibold leading-tight ${worthIt ? 'text-2xl' : 'text-lg'}`}
+            >
+              <Link
+                to="/station/$id"
+                params={{ id: best.station.id }}
+                search={momentSearch(moment)}
+                className="link link-hover"
+              >
+                {best.station.name}
+              </Link>
+            </h2>
+            <p className="mt-0.5">
+              {PRACTICE_LABEL[best.practice]} ·{' '}
+              {driveText(best.driveMin, best.via)}
+            </p>
+          </div>
+        </div>
+        {band && <LabelledConditions band={band} hours={hoursOf(window)} />}
+        <Warnings warnings={best.result.warnings} />
+        {best.result.reasons.length > 0 && (
+          <p className="text-sm">{best.result.reasons.join(' · ')}</p>
+        )}
+        {best.practice === 'powder' && (
+          <p className="text-sm">
+            <Link
+              to="/station/$id"
+              params={{ id: best.station.id }}
+              search={momentSearch(moment)}
+              className="link"
+            >
+              Hors-piste : consultez le bulletin d’avalanche (BRA) avant de
+              partir
+            </Link>
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/station/$id"
+            params={{ id: best.station.id }}
+            search={momentSearch(moment)}
+            className="btn btn-primary flex-auto px-3 whitespace-nowrap"
+          >
+            Voir la station
+          </Link>
+          <Link
+            to="/jour/$date"
+            params={{ date }}
+            search={{
+              p: best.practice,
+              ...(slot === undefined ? {} : { c: slot }),
+            }}
+            className="btn btn-outline flex-auto px-3 whitespace-nowrap"
+          >
+            Classement {PRACTICE_SHORT[best.practice]}
+          </Link>
+        </div>
       </div>
 
-      {!best && (
-        <p className="px-4 py-3 text-sm text-slate-500">
-          Pas encore de prévision pour ce jour.
-        </p>
-      )}
-
-      {best && (
-        <div className="space-y-2 px-4 py-3">
-          <div className="flex items-start gap-3">
-            <ScoreBadge score={best.result.score} size="lg" why={why(best)} />
-            <div className="min-w-0">
-              {worthIt ? (
-                <p className="font-medium leading-snug">
-                  <span className="text-slate-500">{reco}</span> aller faire{' '}
-                  {PRACTICE_ACTIVITY[best.practice]}{' '}
-                  <Link
-                    to="/station/$id"
-                    params={{ id: best.station.id }}
-                    className="underline decoration-slate-300 underline-offset-2"
-                  >
-                    {best.station.at}
-                  </Link>
-                  .
-                </p>
-              ) : (
-                <p className="font-medium leading-snug text-slate-600">
-                  <span className="text-slate-500">{reco}</span> rien de
-                  convaincant, mieux vaut attendre.
-                </p>
-              )}
-              <p className="mt-1 text-xs text-slate-500">
-                {formatDrive(best.driveMin)}
-                {best.driveMin > 0 && ' de route'}
-                {best.via && `, par ${best.via}`}
-              </p>
-              <div className="mt-1.5">
-                <Conditions band={bandFor(best.day, best.practice)} />
-              </div>
-              <p className="mt-1 text-sm text-slate-600">
-                {best.result.reasons.join(' · ')}
-              </p>
-            </div>
-          </div>
-          {worthIt && !window && (
-            <SlotStrip slots={best.day.slots} practice={best.practice} />
-          )}
-          {worthIt && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge
-                tone="green"
-                title="Le meilleur équilibre entre le temps de route et les conditions"
-              >
-                Meilleur compromis
-              </Badge>
-              {topElsewhere ? (
-                <Link
-                  to="/station/$id"
-                  params={{ id: topElsewhere.station.id }}
-                >
-                  <Badge
-                    tone="blue"
-                    title="La meilleure note du jour, quel que soit le trajet"
-                  >
-                    Meilleure note : {topElsewhere.station.name}
-                    {topElsewhere.practice !== best.practice &&
-                      ` (${PRACTICE_SHORT[topElsewhere.practice]})`}{' '}
-                    {topElsewhere.result.score} ·{' '}
-                    {formatDrive(topElsewhere.driveMin, topElsewhere.via)}
-                  </Badge>
-                </Link>
-              ) : (
-                <Badge
-                  tone="green"
-                  title="Aucune station ne fait mieux ce jour-là, même plus loin"
-                >
-                  Meilleure note
-                </Badge>
-              )}
-            </div>
-          )}
+      {top && (
+        <div className="relative flex items-center gap-3 border-t border-base-300 bg-base-200 px-4 py-2.5 text-sm">
+          <ScoreBadge
+            score={top.result.score}
+            why={whyOf(top.station, top.practice, top.day, moment)}
+          />
+          <p className="min-w-0 flex-1">
+            Mieux noté, mais plus loin :{' '}
+            <Link
+              to="/station/$id"
+              params={{ id: top.station.id }}
+              search={momentSearch(moment)}
+              className={`font-semibold ${COVER_LINK}`}
+            >
+              {top.station.name}
+            </Link>
+            <span className="block text-base-content/70">
+              {top.practice !== best.practice &&
+                `${PRACTICE_LABEL[top.practice]} · `}
+              {driveText(top.driveMin, top.via)}
+            </span>
+          </p>
+          <span aria-hidden className="text-base-content/70">
+            ›
+          </span>
         </div>
       )}
 
-      {best && others.length > 0 && (
+      {others.length > 0 && (
         <>
-          <p className="border-t border-slate-100 px-4 pt-2.5 text-xs font-medium text-slate-500">
+          <h2 className="border-t border-base-300 px-4 pt-3 text-sm font-semibold">
             {filter === 'all' ? 'Autres disciplines' : 'Ensuite au classement'}
-          </p>
-          <ul className="divide-y divide-slate-100">
+          </h2>
+          <ul className="list">
             {others.map((entry) => (
-              <li key={`${entry.practice}-${entry.station.id}`}>
-                {filter === 'all' ? (
-                  <OptionRow
-                    entry={entry}
-                    title={PRACTICE_LABEL[entry.practice]}
-                    subtitle={`${entry.station.name} · ${formatDrive(entry.driveMin, entry.via)}`}
-                    date={plan.date}
-                    toRanking
-                  />
-                ) : (
-                  <OptionRow
-                    entry={entry}
-                    title={entry.station.name}
-                    subtitle={`${entry.station.massif} · ${formatDrive(entry.driveMin, entry.via)}`}
-                    date={plan.date}
-                    toRanking={false}
-                  />
-                )}
-              </li>
+              <OptionRow
+                key={`${entry.practice}-${entry.station.id}`}
+                entry={entry}
+                showPractice={filter === 'all'}
+                moment={moment}
+              />
             ))}
           </ul>
         </>
-      )}
-      {best && rankingPractice && (
-        <Link
-          to="/jour/$date"
-          params={{ date: plan.date }}
-          search={{ p: rankingPractice }}
-          className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-night active:bg-slate-50"
-        >
-          Classement complet
-          {filter === 'all' &&
-            ` · ${PRACTICE_LABEL[rankingPractice].toLowerCase()}`}{' '}
-          ›
-        </Link>
       )}
     </section>
   );
 };
 
-/** Créneau en cours (ou le dernier) d'aujourd'hui, à défaut le matin. */
-const defaultSlot = (moments: Moment[], isToday: boolean): number => {
-  if (!isToday) return 0;
-  const { hour } = parisParts(new Date());
-  const current = moments.findIndex(
-    (moment) => moment.window && hour < moment.window[1],
-  );
-  return current < 0 ? moments.length - 1 : current;
-};
-
 export const HomePage = () => {
-  const { data: forecast, isPending } = useForecast();
-  const { origin, practice: filter } = usePrefs();
-  const { d: wanted, c: wantedSlot } = useSearch({ from: '/' });
-  const navigate = useNavigate();
+  const query = useForecast();
+  const forecast = query.data;
+  const { origin, practice: filter, setPractice } = usePrefs();
+  const search = useSearch({ from: '/' });
+  const now = useNow();
+  // Pas seulement masquée : sur téléphone, la carte n'est pas téléchargée.
+  const wide = useWideScreen();
 
-  if (!forecast) return <Loading isPending={isPending} title="Où skier" />;
-
-  const only = filter === 'all' ? undefined : filter;
-  // Les trois premiers jours sont détaillés en créneaux ; les derniers jours
-  // n'ont pas toujours de prévision : on ne les montre pas.
-  const days: Moment[][] = planningDates(forecast.today)
-    .map((date): Moment[] => {
-      const slots = [0, 1, 2].flatMap((slot): Moment[] => {
-        const window = slotWindow(forecast, date, slot);
-        if (!window) return [];
-        const plan = planDay(
-          forecastAtSlot(forecast, date, slot),
-          date,
-          origin,
-          only,
-        );
-        return [{ date, slot, window, plan }];
-      });
-      return slots.length > 0
-        ? slots
-        : [{ date, plan: planDay(forecast, date, origin, only) }];
-    })
-    .filter(
-      (moments, index) =>
-        index === 0 || moments.some((moment) => moment.plan.best),
+  if (!forecast) {
+    return (
+      <Waiting
+        query={query}
+        skeleton={<HomeSkeleton />}
+        title="Où skier"
+        heading={'Où skier\u00a0?'}
+        wide
+      />
     );
-  const day =
-    days.find((moments) => moments[0]?.date === wanted) ?? days[0] ?? [];
-  const isDetailed = day[0]?.slot !== undefined;
-  const slot = isDetailed
-    ? wantedSlot !== undefined && wantedSlot < day.length
-      ? wantedSlot
-      : defaultSlot(day, day[0]?.date === forecast.today)
-    : undefined;
-  const moment = day.find((item) => item.slot === slot) ?? day[0];
-  if (!moment) return <Loading isPending={false} title="Où skier" />;
-  const shown =
-    slot === undefined ? forecast : forecastAtSlot(forecast, moment.date, slot);
-  const go = (date: string, c: number | undefined): void =>
-    void navigate({
-      to: '/',
-      search: { d: date, ...(c === undefined ? {} : { c }) },
-      replace: true,
-    });
+  }
+
+  const days = buildMoments(
+    forecast,
+    origin,
+    filter === 'all' ? undefined : filter,
+    now,
+  );
+  const moment = findMoment(days, search, now);
+  if (!moment) {
+    return (
+      <Outdated
+        title="Où skier"
+        forecast={forecast}
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
+  const today = parisDate(now);
+  const shown = forecastAt(forecast, moment.date, moment.slot);
 
   return (
     <Page
       title="Où skier"
-      when={whenLabel(moment.date, slot, forecast.today)}
+      heading={`Où skier ${whenLabel(moment.date, moment.slot, today)}\u00a0?`}
       forecast={forecast}
       wide
     >
-      <PracticeTabs />
-      <MomentStrip days={days} date={moment.date} slot={slot} onChange={go} />
+      <Announcer text={momentSummary(moment, today)} />
+      <PracticeSwitch value={filter} onChange={setPractice} />
+      <MomentStrip page="/" days={days} selected={moment} now={now} />
       {/* Sur grand écran : recommandation à gauche, carte fixe à droite. */}
       <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-4 lg:space-y-0">
         <DayCard
-          plan={moment.plan}
+          moment={moment}
+          next={nextGoodMoment(days, moment, now)}
+          today={today}
           forecast={shown}
           origin={origin}
           filter={filter}
-          window={moment.window}
         />
-        <div className="lg:sticky lg:top-28">
-          <Suspense fallback={null}>
-            <SnowMapSection
+        {wide ? (
+          <div className="sticky top-18">
+            <LazyMap
               forecast={shown}
               date={moment.date}
-              slot={slot}
+              slot={moment.slot}
+              window={moment.window}
               practice={filter}
             />
-          </Suspense>
-        </div>
+          </div>
+        ) : (
+          <Link
+            to="/carte"
+            search={momentSearch(moment)}
+            className="card flex-row items-center gap-3 border border-base-300 bg-base-100 px-4 py-3 font-medium active:bg-base-200"
+          >
+            <MapIcon size={22} />
+            <span className="flex-1">Voir la carte de la neige</span>
+            <span aria-hidden className="text-base-content/70">
+              ›
+            </span>
+          </Link>
+        )}
       </div>
     </Page>
   );
