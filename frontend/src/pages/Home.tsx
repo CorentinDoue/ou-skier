@@ -18,7 +18,7 @@ import {
   type RankedStation,
 } from '@ou-skier/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Suspense, lazy, type ReactNode } from 'react';
+import { Suspense, lazy, useState, type ReactNode } from 'react';
 import { PracticeIcon, SkyIcon } from '../components/icons';
 import {
   Conditions,
@@ -210,6 +210,16 @@ const MomentStrip = ({
   </div>
 );
 
+/** Désigner une station sur la carte, le temps du survol (souris ou clavier). */
+type OnFocus = (stationId: string | undefined) => void;
+
+const focusProps = (onFocus: OnFocus, stationId: string) => ({
+  onMouseEnter: () => onFocus(stationId),
+  onMouseLeave: () => onFocus(undefined),
+  onFocus: () => onFocus(stationId),
+  onBlur: () => onFocus(undefined),
+});
+
 /** Ligne d'une option : note, discipline ou station, conditions. */
 const OptionRow = ({
   entry,
@@ -217,6 +227,7 @@ const OptionRow = ({
   subtitle,
   date,
   toRanking,
+  onFocus,
 }: {
   entry: RankedStation;
   title: string;
@@ -224,6 +235,7 @@ const OptionRow = ({
   date: string;
   /** Mène au classement du jour plutôt qu'à la fiche de la station */
   toRanking: boolean;
+  onFocus: OnFocus;
 }) => {
   const content = (
     <>
@@ -243,9 +255,12 @@ const OptionRow = ({
       </span>
     </>
   );
-  const className = 'flex items-center gap-3 px-4 py-2.5 active:bg-slate-50';
+  const className =
+    'flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 active:bg-slate-50';
+  const focus = focusProps(onFocus, entry.station.id);
   return toRanking ? (
     <Link
+      {...focus}
       to="/jour/$date"
       params={{ date }}
       search={{ p: entry.practice }}
@@ -255,6 +270,7 @@ const OptionRow = ({
     </Link>
   ) : (
     <Link
+      {...focus}
       to="/station/$id"
       params={{ id: entry.station.id }}
       className={className}
@@ -301,6 +317,7 @@ const DayCard = ({
   origin,
   filter,
   window,
+  onFocus,
 }: {
   plan: DayPlan;
   forecast: Forecast;
@@ -308,6 +325,7 @@ const DayCard = ({
   filter: PracticeFilter;
   /** Créneau affiché ; la journée entière sinon */
   window?: HourWindow;
+  onFocus: OnFocus;
 }) => {
   const reco = window ? 'Reco du créneau :' : 'Reco du jour :';
   const { best, topConditions } = plan;
@@ -346,7 +364,10 @@ const DayCard = ({
       )}
 
       {best && (
-        <div className="space-y-2 px-4 py-3">
+        <div
+          className="space-y-2 px-4 py-3"
+          {...focusProps(onFocus, best.station.id)}
+        >
           <div className="flex items-start gap-3">
             <ScoreBadge score={best.result.score} size="lg" why={why(best)} />
             <div className="min-w-0">
@@ -397,6 +418,12 @@ const DayCard = ({
                 <Link
                   to="/station/$id"
                   params={{ id: topElsewhere.station.id }}
+                  // La meilleure note est ailleurs : c'est elle qu'on désigne.
+                  onMouseEnter={(event) => {
+                    event.stopPropagation();
+                    onFocus(topElsewhere.station.id);
+                  }}
+                  onMouseLeave={() => onFocus(best.station.id)}
                 >
                   <Badge
                     tone="blue"
@@ -437,6 +464,7 @@ const DayCard = ({
                     subtitle={`${entry.station.name} · ${formatDrive(entry.driveMin, entry.via)}`}
                     date={plan.date}
                     toRanking
+                    onFocus={onFocus}
                   />
                 ) : (
                   <OptionRow
@@ -445,6 +473,7 @@ const DayCard = ({
                     subtitle={`${entry.station.massif} · ${formatDrive(entry.driveMin, entry.via)}`}
                     date={plan.date}
                     toRanking={false}
+                    onFocus={onFocus}
                   />
                 )}
               </li>
@@ -484,6 +513,9 @@ export const HomePage = () => {
   const { origin, practice: filter } = usePrefs();
   const { d: wanted, c: wantedSlot } = useSearch({ from: '/' });
   const navigate = useNavigate();
+  // Station survolée dans la recommandation ou le classement, mise en avant
+  // sur la carte.
+  const [focus, setFocus] = useState<string>();
 
   if (!forecast) return <Loading isPending={isPending} title="Où skier" />;
 
@@ -547,6 +579,7 @@ export const HomePage = () => {
           origin={origin}
           filter={filter}
           window={moment.window}
+          onFocus={setFocus}
         />
         <div className="lg:sticky lg:top-28">
           <Suspense fallback={null}>
@@ -555,6 +588,7 @@ export const HomePage = () => {
               date={moment.date}
               slot={slot}
               practice={filter}
+              focus={focus}
             />
           </Suspense>
         </div>
