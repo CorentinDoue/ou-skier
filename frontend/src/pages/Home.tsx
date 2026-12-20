@@ -139,7 +139,13 @@ const MomentButton = ({
       ) : (
         <span className="h-[22px]" />
       )}
-      <ScoreBadge score={best?.result.score} size="sm" why={why(best)} />
+      {/* Dans le bouton du moment : l'appui choisit le moment et montre le détail. */}
+      <ScoreBadge
+        score={best?.result.score}
+        size="sm"
+        why={why(best)}
+        passClick
+      />
     </button>
   );
 };

@@ -20,6 +20,7 @@ import {
   ScoreBadge,
   SlotStrip,
   Tabs,
+  scoreWhy,
 } from '../components/ui';
 import { useForecast } from '../data';
 import { formatDay, formatDrive } from '../format';
@@ -39,7 +40,11 @@ const StationRow = ({
       className="block rounded-2xl bg-white p-4 ring-1 ring-slate-200 active:bg-slate-50"
     >
       <div className="flex items-center gap-3">
-        <ScoreBadge score={entry.result.score} size="lg" />
+        <ScoreBadge
+          score={entry.result.score}
+          size="lg"
+          why={scoreWhy(entry.result, bandFor(entry.day, entry.practice))}
+        />
         <div className="min-w-0 flex-1">
           <p className="font-medium leading-snug">
             <span className="text-slate-400">{rank}.</span> {entry.station.name}
