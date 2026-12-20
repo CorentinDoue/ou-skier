@@ -108,7 +108,7 @@ En bref :
   chaque pratique et la pratique la plus adaptée ; une station plus lointaine
   n'est préférée que si le gain de note justifie la route en plus.
 - Le point de départ se choisit dans une table statique des temps de route
-  (`frontend/public/origins.json`, produite par `pnpm origins`), chargée
+  (`frontend/src/origins.json`, produite par `pnpm origins`), chargée
   seulement à l'ouverture de la recherche. Rien de ce qui est calculé côté
   serveur n'en dépend ; les derniers départs choisis restent dans le
   navigateur.

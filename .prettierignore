@@ -6,5 +6,5 @@ sst-env.d.ts
 .local-data
 frontend/public/data
 frontend/dev-dist
-frontend/public/origins.json
+frontend/src/origins.json
 shared/src/defaultDeparture.ts

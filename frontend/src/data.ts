@@ -5,6 +5,10 @@ import type {
   StationDetail,
 } from '@ski-planner/shared';
 import { useQuery } from '@tanstack/react-query';
+// Table des temps de route : Vite la copie sous un nom qui change avec son
+// contenu, servi avec un cache d'un an. Une adresse fixe resterait en cache
+// dans le navigateur après une nouvelle table.
+import originsUrl from './origins.json?url';
 
 /**
  * Les prévisions sont un simple fichier statique, recalculé côté serveur à
@@ -54,7 +58,7 @@ export const useSnowMap = () =>
 export const useOrigins = (enabled: boolean) =>
   useQuery({
     queryKey: ['origins'],
-    queryFn: () => fetchJson<OriginsTable>('/origins.json'),
+    queryFn: () => fetchJson<OriginsTable>(originsUrl),
     staleTime: Infinity,
     enabled,
     retry: false,
