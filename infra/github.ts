@@ -11,6 +11,10 @@
 /** Seuls les workflows de ce dépôt lancés depuis sa branche main. */
 const REPOSITORY = 'CorentinDoue/ou-skier';
 const BRANCH = 'main';
+// Le dépôt émet des sujets OIDC « immuables » : propriétaire et dépôt suivis de
+// leurs identifiants numériques (GET repos/{dépôt}/actions/oidc/customization/sub).
+// Un dépôt renommé, ou recréé sous le même nom, ne peut donc pas endosser le rôle.
+const SUBJECT_PREFIX = 'repo:CorentinDoue@31917261/ou-skier@1503135877';
 export const DEPLOY_ROLE_NAME = 'ou-skier-github-deploy';
 
 export const setupGithubDeploy = () => {
@@ -37,7 +41,7 @@ export const setupGithubDeploy = () => {
             Condition: {
               StringEquals: {
                 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-                'token.actions.githubusercontent.com:sub': `repo:${REPOSITORY}:ref:refs/heads/${BRANCH}`,
+                'token.actions.githubusercontent.com:sub': `${SUBJECT_PREFIX}:ref:refs/heads/${BRANCH}`,
               },
             },
           },
