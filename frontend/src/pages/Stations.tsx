@@ -4,7 +4,7 @@ import {
   skyOf,
   type DayForecast,
   type Practice,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { SkyIcon } from '../components/icons';

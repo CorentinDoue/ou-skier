@@ -40,7 +40,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::500916450568:role/ski-planner-github-deploy
+          role-to-assume: arn:aws:iam::500916450568:role/ou-skier-github-deploy
           aws-region: eu-north-1
           role-session-name: ou-skier-deploy-${{ github.run_id }}
       # `pnpm run` : `pnpm deploy` seul est une commande intégrée de pnpm.

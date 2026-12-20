@@ -1,4 +1,4 @@
-import { SKY_LABEL, type Practice, type SkyKind } from '@ski-planner/shared';
+import { SKY_LABEL, type Practice, type SkyKind } from '@ou-skier/shared';
 import type { ReactNode } from 'react';
 
 const SUN = '#f2a600';

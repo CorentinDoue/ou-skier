@@ -6,7 +6,7 @@ import {
   type SnowPoint,
   type Station,
   type WeatherPostSeries,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 
 /**
  * « Données climatologiques de base — horaires » de Météo-France, publiées sur

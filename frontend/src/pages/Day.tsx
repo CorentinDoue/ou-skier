@@ -4,7 +4,7 @@ import {
   rankStations,
   type Practice,
   type RankedStation,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import {
   Link,
   useNavigate,

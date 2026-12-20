@@ -1,4 +1,4 @@
-import { addDays, parisParts } from '@ski-planner/shared';
+import { addDays, parisParts } from '@ou-skier/shared';
 
 /**
  * Créneau de rafraîchissement auquel appartient un instant : le dernier

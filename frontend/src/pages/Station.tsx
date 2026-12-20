@@ -15,7 +15,7 @@ import {
   type PostDetail,
   type Station,
   type StationDetail,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import {
   useEffect,

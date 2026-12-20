@@ -11,7 +11,7 @@
 /** Seuls les workflows de ce dépôt lancés depuis sa branche main. */
 const REPOSITORY = 'CorentinDoue/ou-skier';
 const BRANCH = 'main';
-export const DEPLOY_ROLE_NAME = 'ski-planner-github-deploy';
+export const DEPLOY_ROLE_NAME = 'ou-skier-github-deploy';
 
 export const setupGithubDeploy = () => {
   if ($app.stage !== 'prod') return undefined;

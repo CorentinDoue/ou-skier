@@ -1,4 +1,4 @@
-import type { MassifBulletin, Station } from '@ski-planner/shared';
+import type { MassifBulletin, Station } from '@ou-skier/shared';
 
 /**
  * Bulletin d'estimation du risque d'avalanche (BERA) de Météo-France, un par

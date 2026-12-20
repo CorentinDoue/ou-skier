@@ -1,4 +1,4 @@
-import { SKY_LABEL, type SkyKind, type Surface } from '@ski-planner/shared';
+import { SKY_LABEL, type SkyKind, type Surface } from '@ou-skier/shared';
 import type { ReactNode } from 'react';
 import { ChartLegend, STICKY_LEFT } from './charts';
 import { SkyIcon } from './icons';

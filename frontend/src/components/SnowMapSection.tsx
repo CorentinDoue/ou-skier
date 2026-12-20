@@ -11,7 +11,7 @@ import {
   type SnowMap,
   type SnowMapDay,
   type SnowMapSlot,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import { useNavigate } from '@tanstack/react-router';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';

@@ -16,7 +16,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { STATIONS } from '@ski-planner/shared';
+import { STATIONS } from '@ou-skier/shared';
 
 const root = path.resolve(import.meta.dirname, '..');
 const OUTPUT = path.join(root, 'frontend/src/origins.json');

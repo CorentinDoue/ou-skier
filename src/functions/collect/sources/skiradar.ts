@@ -4,7 +4,7 @@ import {
   type Station,
   type StationFacts,
   type StationObservation,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 
 /**
  * Flux ouvert de skiradar.fr : pour chaque station, le bulletin du jour

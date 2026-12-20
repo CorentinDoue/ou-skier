@@ -1,4 +1,4 @@
-import { STATIONS_BY_ID } from '@ski-planner/shared';
+import { STATIONS_BY_ID } from '@ou-skier/shared';
 import { describe, expect, it } from 'vitest';
 import { runCollect } from './run';
 import { gzipSync } from 'node:zlib';

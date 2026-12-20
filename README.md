@@ -142,7 +142,7 @@ Quand la session expire : `aws login --profile ski-planner`.
 - **CI** (`.github/workflows/ci.yml`) : format, types et tests sur chaque PR.
 - **CD** (`.github/workflows/deploy.yml`) : à chaque push sur `main`, la CI
   puis `pnpm run deploy`. Le job se connecte à AWS par OIDC : aucune clé
-  dans GitHub. Il endosse le rôle `ski-planner-github-deploy`, qui n'accepte
+  dans GitHub. Il endosse le rôle `ou-skier-github-deploy`, qui n'accepte
   que les workflows de ce dépôt lancés depuis `main`.
 - Le fournisseur OIDC et le rôle sont déclarés dans `infra/github.ts`, avec
   le stage prod. Le tout premier déploiement qui les crée se fait depuis un

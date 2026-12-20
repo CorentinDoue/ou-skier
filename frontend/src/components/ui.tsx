@@ -16,7 +16,7 @@ import {
   type DayForecast,
   type Practice,
   type SlotForecast,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import { Link } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
