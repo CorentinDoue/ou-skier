@@ -37,6 +37,7 @@ import {
   ThermometerIcon,
 } from './icons';
 import { usePrefs, type PracticeFilter } from '../prefs';
+import { useTripleTap, useVariant } from '../variant';
 import { scoreFill } from '../scoreColor';
 
 /** Mot pour le ciel dans l'explication d'une note. */
@@ -533,6 +534,8 @@ export const Page = ({
   children: ReactNode;
 }) => {
   const { origin } = usePrefs();
+  const variant = useVariant();
+  const taps = useTripleTap();
   const [picking, setPicking] = useState(false);
   const weather = forecast?.sources['open-meteo'];
   const bulletin = forecast?.sources.skipass;
@@ -556,7 +559,10 @@ export const Page = ({
             )}
             {when ? (
               <h1 className="text-lg font-semibold leading-snug">
-                Où skier depuis{' '}
+                <span className="select-none" {...taps}>
+                  {variant.on ? 'Où se faire un croisé' : 'Où skier'}
+                </span>{' '}
+                depuis{' '}
                 <button
                   type="button"
                   onClick={() => setPicking(!picking)}
@@ -569,7 +575,7 @@ export const Page = ({
                     {picking ? '▴' : '▾'}
                   </span>
                 </button>{' '}
-                {when}&nbsp;?
+                {when}&nbsp;?{variant.on && ' 🤕'}
               </h1>
             ) : (
               <h1 className="truncate text-lg font-semibold">{title}</h1>
