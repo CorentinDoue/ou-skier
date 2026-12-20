@@ -123,19 +123,19 @@ pnpm collect:prod           # lance la collecte de prod tout de suite (options :
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
 pnpm origins                # recalcule la table des temps de route (plusieurs heures)
-pnpm run deploy             # déploiement manuel (stage prod, eu-north-1, profil AWS ski-planner-sst)
+pnpm run deploy             # déploiement manuel (stage prod, eu-north-1, profil AWS ou-skier-sst)
 ```
 
-SST ne sait pas lire une session `aws login`. Le profil `ski-planner-sst`
+SST ne sait pas lire une session `aws login`. Le profil `ou-skier-sst`
 la lui relaie ; à déclarer dans `~/.aws/config` :
 
 ```ini
-[profile ski-planner-sst]
-credential_process = aws configure export-credentials --profile ski-planner --format process
+[profile ou-skier-sst]
+credential_process = aws configure export-credentials --profile ou-skier --format process
 region = eu-north-1
 ```
 
-Quand la session expire : `aws login --profile ski-planner`.
+Quand la session expire : `aws login --profile ou-skier`.
 
 ### Intégration et déploiement continus
 
