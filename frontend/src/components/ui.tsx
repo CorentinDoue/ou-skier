@@ -18,7 +18,13 @@ import {
   type SlotForecast,
 } from '@ou-skier/shared';
 import { Link } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useOrigins } from '../data';
 import { formatAgo, formatTemp } from '../format';
@@ -59,25 +65,105 @@ export const scoreWhy = (
 };
 
 /**
- * Bulle affichée au survol. Positionnée par rapport à la fenêtre pour ne pas
- * être rognée par les cartes ni par les listes défilantes.
+ * Bulle de détail d'une note. Positionnée par rapport à la fenêtre pour ne
+ * pas être rognée par les cartes ni par les listes défilantes.
+ *
+ * À la souris elle suit le survol ; au toucher (pas de survol) un appui
+ * l'ouvre et la garde ouverte jusqu'à un autre appui ou un défilement. Cet
+ * appui ne suit pas le lien qui contient la note, sauf avec `passClick`
+ * (la note est dans un bouton dont l'action doit aussi se faire).
  */
-const Tip = ({ lines, children }: { lines: string[]; children: ReactNode }) => {
+const Tip = ({
+  lines,
+  children,
+  passClick = false,
+}: {
+  lines: string[];
+  children: ReactNode;
+  passClick?: boolean;
+}) => {
+  const trigger = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState<{ x: number; y: number }>();
-  const show = (target: HTMLElement): void => {
-    const box = target.getBoundingClientRect();
+  /** Ouverte par un appui : reste affichée sans survol */
+  const [pinned, setPinned] = useState(false);
+  const show = (): void => {
+    const box = trigger.current?.getBoundingClientRect();
+    if (!box) return;
     setAt({
       x: Math.min(Math.max(box.left + box.width / 2, 120), innerWidth - 120),
       y: box.bottom + 6,
     });
   };
+  const hide = (): void => {
+    setAt(undefined);
+    setPinned(false);
+  };
+  const toggle = (): void => {
+    if (pinned) {
+      hide();
+      return;
+    }
+    show();
+    setPinned(true);
+  };
+
+  useEffect(() => {
+    if (!pinned) return undefined;
+    const outside = (event: Event): void => {
+      if (trigger.current?.contains(event.target as Node)) return;
+      setAt(undefined);
+      setPinned(false);
+    };
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') outside(event);
+    };
+    document.addEventListener('pointerdown', outside, true);
+    window.addEventListener('scroll', outside, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('scroll', outside, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [pinned]);
+
+  const own = passClick
+    ? {}
+    : {
+        role: 'button',
+        tabIndex: 0,
+        'aria-expanded': at !== undefined,
+        'aria-label': `Détail de la note : ${lines.join(', ')}`,
+        onKeyDown: (event: ReactKeyboardEvent<HTMLSpanElement>) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          event.stopPropagation();
+          toggle();
+        },
+      };
   return (
     <span
-      className="inline-flex"
-      onMouseEnter={(event) => show(event.currentTarget)}
-      onMouseLeave={() => setAt(undefined)}
-      onFocus={(event) => show(event.currentTarget)}
-      onBlur={() => setAt(undefined)}
+      ref={trigger}
+      className="inline-flex cursor-help"
+      {...own}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') show();
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse' && !pinned) setAt(undefined);
+      }}
+      onFocus={show}
+      onBlur={() => {
+        if (!pinned) setAt(undefined);
+      }}
+      onClick={(event) => {
+        if (!passClick) {
+          // Dans un lien : l'appui montre le détail, il n'ouvre pas la fiche.
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        toggle();
+      }}
     >
       {children}
       {at &&
@@ -103,11 +189,14 @@ export const ScoreBadge = ({
   score,
   size = 'md',
   why,
+  passClick,
 }: {
   score: number | undefined;
   size?: 'sm' | 'md' | 'lg';
-  /** Explication affichée au survol (voir `scoreWhy`) */
+  /** Explication affichée au survol ou à l'appui (voir `scoreWhy`) */
   why?: string[];
+  /** Dans un bouton : l'appui fait aussi l'action du bouton */
+  passClick?: boolean;
 }) => {
   const shape = {
     sm: 'h-5 min-w-7 px-1.5 text-xs',
@@ -124,7 +213,13 @@ export const ScoreBadge = ({
       {score ?? '–'}
     </span>
   );
-  return why ? <Tip lines={why}>{badge}</Tip> : badge;
+  return why ? (
+    <Tip lines={why} passClick={passClick}>
+      {badge}
+    </Tip>
+  ) : (
+    badge
+  );
 };
 
 /** Tranche d'altitude qui représente une pratique : le fond, sinon le haut. */

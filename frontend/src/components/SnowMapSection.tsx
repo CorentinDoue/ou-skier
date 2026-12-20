@@ -306,13 +306,30 @@ const MapView = ({
       });
       if (scores.length === 0) continue;
       const best = Math.max(0, ...scores.map((entry) => entry.score));
+      // Pourquoi cette note, discipline par discipline : au survol (bulle) et
+      // à l'appui (fenêtre, seule visible sur téléphone).
+      const explain = (target: HTMLElement): void => {
+        const tipName = document.createElement('strong');
+        tipName.textContent = station.name;
+        target.append(tipName);
+        for (const entry of scores) {
+          const why = scoreWhy(
+            entry.result,
+            bandFor(stationDay, entry.practice),
+          );
+          const title = document.createElement('div');
+          title.style.cssText = 'margin-top:4px;font-weight:600';
+          title.textContent = `${PRACTICE_LABEL[entry.practice]} : ${entry.score}`;
+          target.append(title);
+          for (const line of why ?? []) {
+            const row = document.createElement('div');
+            row.textContent = line;
+            target.append(row);
+          }
+        }
+      };
       const popup = document.createElement('div');
-      const name = document.createElement('strong');
-      name.textContent = station.name;
-      const lines = document.createElement('div');
-      lines.textContent = scores
-        .map((entry) => `${PRACTICE_LABEL[entry.practice]} ${entry.score}`)
-        .join(' · ');
+      explain(popup);
       const link = document.createElement('button');
       link.type = 'button';
       link.textContent = 'Voir la station ›';
@@ -320,24 +337,10 @@ const MapView = ({
       link.addEventListener('click', () => {
         void navigate({ to: '/station/$id', params: { id: station.id } });
       });
-      popup.append(name, lines, link);
-      // Au survol : pourquoi cette note, discipline par discipline.
+      link.style.display = 'block';
+      popup.append(link);
       const tip = document.createElement('div');
-      const tipName = document.createElement('strong');
-      tipName.textContent = station.name;
-      tip.append(tipName);
-      for (const entry of scores) {
-        const why = scoreWhy(entry.result, bandFor(stationDay, entry.practice));
-        const title = document.createElement('div');
-        title.style.cssText = 'margin-top:4px;font-weight:600';
-        title.textContent = `${PRACTICE_LABEL[entry.practice]} : ${entry.score}`;
-        tip.append(title);
-        for (const line of why ?? []) {
-          const row = document.createElement('div');
-          row.textContent = line;
-          tip.append(row);
-        }
-      }
+      explain(tip);
       const marker = L.marker([station.coords.lat, station.coords.lon], {
         icon: stationIcon(best, false),
         alt: station.name,

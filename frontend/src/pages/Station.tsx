@@ -48,6 +48,7 @@ import {
   SlotStrip,
   Tabs,
   bandFor,
+  scoreWhy,
 } from '../components/ui';
 import { useForecast, useStationDetail } from '../data';
 import { usePrefs } from '../prefs';
@@ -677,7 +678,11 @@ const DayBlock = ({ day }: { day: DayForecast }) => (
         if (!result) return null;
         return (
           <div key={practice} className="flex flex-col items-center gap-1">
-            <ScoreBadge score={result.score} />
+            {/* Dans l'en-tête du jour : l'appui sur la note ne déplie pas le jour. */}
+            <ScoreBadge
+              score={result.score}
+              why={scoreWhy(result, bandFor(day, practice))}
+            />
             <span className="text-[10px] text-slate-500">
               {PRACTICE_SHORT[practice]}
             </span>
@@ -748,7 +753,10 @@ const BestDays = ({ days }: { days: DayForecast[] }) => {
       <ul className="space-y-2">
         {best.map(({ practice, day, result }) => (
           <li key={practice} className="flex items-center gap-3">
-            <ScoreBadge score={result.score} />
+            <ScoreBadge
+              score={result.score}
+              why={scoreWhy(result, bandFor(day, practice))}
+            />
             <div className="min-w-0 text-sm">
               <p className="font-medium">
                 {PRACTICE_LABEL[practice]} · {formatDay(day.date).toLowerCase()}
