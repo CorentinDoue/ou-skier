@@ -22,6 +22,8 @@ export interface RankedStation {
   day: DayForecast;
   result: PracticeScore;
   driveMin: number;
+  /** Accès le plus rapide, quand ce n'est pas l'accès principal du domaine */
+  via?: string;
 }
 
 /**
@@ -33,6 +35,8 @@ export interface Departure {
   id: string;
   name: string;
   min: Record<string, number>;
+  /** Accès retenu par station, quand ce n'est pas l'accès principal */
+  via?: Record<string, string>;
 }
 
 /** Table des temps de route, fichier statique produit par `pnpm origins`. */
@@ -47,6 +51,8 @@ export interface OriginsTable {
     dept?: string;
     /** Minutes vers chaque station ; -1 si aucun itinéraire */
     min: number[];
+    /** Accès retenu par station (identifiant), quand ce n'est pas le principal */
+    via?: Record<string, string>;
   }[];
 }
 
@@ -62,6 +68,7 @@ export const toDeparture = (
       return minutes !== undefined && minutes >= 0 ? [[id, minutes]] : [];
     }),
   ),
+  ...(origin.via ? { via: origin.via } : {}),
 });
 
 /**
@@ -96,6 +103,9 @@ export const rankStations = (
           day,
           result,
           driveMin,
+          ...(origin.via?.[stationForecast.stationId]
+            ? { via: origin.via[stationForecast.stationId] }
+            : {}),
         },
       ];
     }),

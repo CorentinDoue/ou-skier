@@ -789,7 +789,10 @@ export const StationPage = () => {
           {origin.min[station.id] !== undefined && (
             <p className="mt-2 text-xs text-slate-500">
               Depuis {origin.name} :{' '}
-              {formatDrive(origin.min[station.id] as number)}
+              {formatDrive(
+                origin.min[station.id] as number,
+                origin.via?.[station.id],
+              )}
             </p>
           )}
           <Links station={station} />

@@ -86,7 +86,9 @@ export const runCollect = async (args: {
     const latest = latestRaw ? (JSON.parse(latestRaw) as Stored<T>) : undefined;
     // Une station ajoutée au catalogue doit être lue sans attendre le prochain créneau.
     const catalogChanged =
-      !latest || !sameStations(latest.stationIds, stations);
+      !latest ||
+      (!source.independentOfStations &&
+        !sameStations(latest.stationIds, stations));
     const due =
       force ||
       catalogChanged ||

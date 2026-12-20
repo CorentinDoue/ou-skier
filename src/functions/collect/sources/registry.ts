@@ -14,6 +14,11 @@ export interface Source<T = unknown> {
    * toutes les heures une information publiée une fois par jour.
    */
   refreshAtHours: number[];
+  /**
+   * La source ne dépend pas du catalogue (grille de la carte) : l'ajout d'une
+   * station ne la fait pas relire avant son créneau.
+   */
+  independentOfStations?: boolean;
   /** Source à clé : ignorée sans bruit tant que la clé n'est pas fournie */
   isConfigured?: () => boolean;
   fetch: (
@@ -63,6 +68,9 @@ export const SOURCES = {
   openMeteoMap: {
     id: 'open-meteo-map',
     refreshAtHours: [6, 17],
+    // Lecture la plus coûteuse en quota, et la grille ne bouge pas avec le
+    // catalogue : on attend son créneau.
+    independentOfStations: true,
     fetch: fetchOpenMeteoMap,
   },
   /**

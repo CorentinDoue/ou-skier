@@ -302,6 +302,8 @@ describe('runCollect', () => {
       now,
     });
     expect(result.refreshed).toContain('open-meteo');
+    // La grille de la carte ne dépend pas du catalogue : elle attend son créneau.
+    expect(result.skipped).toContain('open-meteo-map');
     expect(JSON.parse(storage.files.get(KEYS.forecast)!).stations).toHaveLength(
       2,
     );
