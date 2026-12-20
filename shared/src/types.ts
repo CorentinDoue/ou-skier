@@ -332,8 +332,11 @@ export interface DetailSeries {
   gustKmh: number[];
   /** Ensoleillement de l'heure, de 0 à 100 */
   sunPct: number[];
-  /** Fraîche encore skiable et hauteur totale estimée */
+  /** Poudreuse : neige fraîche restée sèche et froide (cm) */
   powderCm: number[];
+  /** Neige récente, sèche ou humide, pas encore fondue (cm) */
+  freshCm: number[];
+  /** Hauteur totale estimée (cm) */
   depthCm: (number | null)[];
   /** Position par rapport aux nuages (vide si inconnue) */
   cloudLayer: (CloudLayer | '')[];
