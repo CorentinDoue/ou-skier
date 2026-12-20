@@ -9,6 +9,7 @@ import {
   type BandId,
   type DetailSeries,
   type MassifBulletin,
+  type ModelRun,
   type SkyKind,
   type SlopeLevel,
   type StationDetail,
@@ -517,14 +518,23 @@ const hoursSince = (time: string): number =>
       3_600_000,
   );
 
-/** « 17 h 10 » : heure de Paris d'un instant ISO. */
-const PARIS_CLOCK = new Intl.DateTimeFormat('fr-FR', {
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZone: 'Europe/Paris',
-});
-const clockOf = (iso: string): string =>
-  PARIS_CLOCK.format(new Date(iso)).replace(':', ' h ');
+/** Calcul d'un modèle, à l'heure de Paris : « de 13 h », « d’hier 19 h ». */
+const runWhen = (iso: string): string => {
+  const { date, hour } = parisParts(new Date(iso));
+  const today = parisParts(new Date()).date;
+  const time = `${hour}\u00a0h`;
+  if (date === today) return `de ${time}`;
+  if (date === addDays(today, -1)) return `d’hier ${time}`;
+  return `du ${formatDay(date).toLowerCase()} ${time}`;
+};
+
+/** « Météo-France de 13 h, ICON de 16 h et ECMWF de 7 h » */
+const runsText = (runs: ModelRun[]): string => {
+  const parts = runs.map((run) => `${run.label} ${runWhen(run.runAt)}`);
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}`
+    : (parts[0] ?? '');
+};
 
 const nowIndexOf = (series: DetailSeries): number => {
   const { date, hour } = parisParts(new Date());
@@ -582,11 +592,11 @@ const Reading = ({
  */
 const NowCard = ({
   detail,
-  weatherReadAt,
+  weatherRuns,
 }: {
   detail: StationDetail;
-  /** Dernière lecture des prévisions Open-Meteo (ISO) */
-  weatherReadAt: string | undefined;
+  /** Heures de calcul des modèles moyennés */
+  weatherRuns: ModelRun[] | undefined;
 }) => {
   const posts = detail.posts.filter((post) => post.latest);
   const bands = BAND_ORDER.filter((id) => detail.series[id]);
@@ -600,10 +610,9 @@ const NowCard = ({
             Prévision pour {hourNow} h–{(hourNow + 1) % 24} h, par altitude
           </p>
           <p className="mb-1.5 text-xs text-slate-500">
-            Moyenne de trois modèles (Météo-France, ICON, ECMWF), ramenée à
-            l’altitude de chaque tranche
-            {weatherReadAt && `, lue à ${clockOf(weatherReadAt)}`}. Relue à 5 h,
-            11 h, 17 h et 21 h.
+            {weatherRuns && weatherRuns.length > 0
+              ? `Moyenne des modèles ${runsText(weatherRuns)}.`
+              : 'Moyenne des modèles Météo-France, ICON et ECMWF.'}
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {bands.map((id) => {
@@ -1016,7 +1025,7 @@ export const NowView = ({
       {detail && (
         <NowCard
           detail={detail}
-          weatherReadAt={forecast?.sources['open-meteo']?.fetchedAt}
+          weatherRuns={forecast?.sources['open-meteo']?.runs}
         />
       )}
       {detail?.massif && (

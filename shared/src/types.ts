@@ -312,11 +312,19 @@ export interface StationForecast {
   days: DayForecast[];
 }
 
+/** Calcul d'un modèle météo : quand la prévision lue a été faite. */
+export interface ModelRun {
+  /** Nom affiché : « Météo-France », « ICON », « ECMWF » */
+  label: string;
+  /** Heure de départ du calcul (ISO, UTC) */
+  runAt: string;
+}
+
 export interface Forecast {
   generatedAt: string;
   /** Date du jour à Paris au moment du calcul */
   today: string;
-  sources: Record<string, { fetchedAt: string }>;
+  sources: Record<string, { fetchedAt: string; runs?: ModelRun[] }>;
   stations: StationForecast[];
 }
 
