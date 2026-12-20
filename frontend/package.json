@@ -15,7 +15,8 @@
     "@tanstack/react-router": "^1.139.14",
     "leaflet": "^1.9.4",
     "react": "^19.2.1",
-    "react-dom": "^19.2.1"
+    "react-dom": "^19.2.1",
+    "workbox-window": "7.4.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.17",
