@@ -84,7 +84,7 @@ pnpm collect:prod --republish               # recalcule avec les dernières lect
 pnpm collect:prod --force all               # relit tout : à éviter (quota)
 ```
 
-Il faut des identifiants AWS (profil `ski-planner-sst`) : cela ne s'ouvre pas
+Il faut des identifiants AWS (profil `ou-skier-sst`) : cela ne s'ouvre pas
 au site, qui reste en lecture seule. L'appel attend la fin de l'exécution
 (jusqu'à quinze minutes) et affiche son résumé : sources relues, ignorées, en
 échec, et si les fichiers ont été republiés. Le site les montre au plus tard
