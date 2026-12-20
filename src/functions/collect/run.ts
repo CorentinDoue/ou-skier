@@ -57,11 +57,19 @@ export const runCollect = async (args: {
   fetchImpl?: typeof fetch;
   /** Attente entre requêtes espacées (remplacée dans les tests) */
   pause?: (ms: number) => Promise<void>;
-  /** Ignore les créneaux et relit toutes les sources */
-  force?: boolean;
+  /**
+   * Ignore les créneaux : `true` relit toutes les sources, une liste
+   * d'identifiants ne relit que celles-là.
+   */
+  force?: boolean | readonly string[];
+  /**
+   * Recalcule et republie à partir des dernières lectures, même si aucune
+   * source n'a été relue (après un changement de modèle ou de calcul).
+   */
+  republish?: boolean;
   stations?: Station[];
 }): Promise<CollectResult> => {
-  const { storage, fetchImpl, force = false } = args;
+  const { storage, fetchImpl, force = false, republish = false } = args;
   const now = args.now ?? new Date();
   const stations = args.stations ?? enabledStations();
   const state = JSON.parse((await storage.get(KEYS.state)) ?? '{}') as State;
@@ -86,9 +94,13 @@ export const runCollect = async (args: {
     const latest = latestRaw ? (JSON.parse(latestRaw) as Stored<T>) : undefined;
     // Une station ajoutée au catalogue doit être lue sans attendre le prochain créneau.
     const catalogChanged =
-      !latest || !sameStations(latest.stationIds, stations);
+      !latest ||
+      (!source.independentOfStations &&
+        !sameStations(latest.stationIds, stations));
+    const forced =
+      force === true || (Array.isArray(force) && force.includes(source.id));
     const due =
-      force ||
+      forced ||
       catalogChanged ||
       isDue(source.refreshAtHours, now, sourceState.lastSuccessAt);
     if (!due) {
@@ -183,7 +195,8 @@ export const runCollect = async (args: {
   }
 
   // La météo est indispensable ; bulletin et relevés réels l'affinent.
-  if (weather && result.refreshed.length > 0) {
+  const publish = republish || result.refreshed.length > 0;
+  if (weather && publish) {
     const { forecast, details } = buildOutputs({
       stations,
       weather: weather.data,
@@ -210,7 +223,7 @@ export const runCollect = async (args: {
   }
 
   // La carte est un plus : elle se passe de la météo des stations.
-  if (grid && result.refreshed.length > 0) {
+  if (grid && publish) {
     const map = buildSnowMap({
       grid: MAP_GRID,
       weather: grid.data,

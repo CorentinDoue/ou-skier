@@ -2,6 +2,19 @@ import type { BandId, Origin, Practice } from './types';
 
 export type StationGroup = 'proche' | 'loin' | 'appartement';
 
+/** Accès routier à un domaine : village ou gare de remontée de vallée. */
+export interface StationAccess {
+  name: string;
+  lat: number;
+  lon: number;
+  /**
+   * Minutes de remontée avant d'être sur les pistes, quand l'accès n'est
+   * qu'une remontée sans piste de retour qu'on puisse compter ouverte. Elles
+   * s'ajoutent au temps de route. Absent pour un accès skiable.
+   */
+  liftMin?: number;
+}
+
 export interface Station {
   id: string;
   name: string;
@@ -19,8 +32,20 @@ export interface Station {
   alt: { low: number; high: number };
   /** Altitude représentative des pistes de fond (m, approximative) */
   nordicAlt?: number;
-  /** Coordonnées approximatives, servent à choisir la maille météo */
+  /**
+   * Coordonnées approximatives, servent à choisir la maille météo. C'est
+   * aussi l'accès principal du domaine pour le calcul des temps de route.
+   */
   coords: { lat: number; lon: number };
+  /**
+   * Autres accès en voiture, quand le domaine se rejoint aussi par un autre
+   * village ou par une remontée de vallée (funiculaire de Bourg-Saint-Maurice
+   * pour Les Arcs, télécabine de Venosc pour Les 2 Alpes…). Le temps de route
+   * retenu est celui de l'accès le plus rapide depuis le départ : éviter une
+   * route de montagne fait souvent toute la différence. Un accès n'est listé
+   * que si une remontée y fonctionne l'hiver.
+   */
+  access?: StationAccess[];
   /**
    * Temps de route en minutes des deux départs proposés d'emblée, repris de
    * la table calculée (`pnpm origins`). Depuis Grenoble, ceux fournis par
@@ -233,6 +258,10 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1350, high: 2400 },
     coords: { lat: 45.257, lon: 5.993 },
+    access: [
+      { name: 'Pipay', lat: 45.2658, lon: 6.0158 },
+      { name: 'Le Pleynet', lat: 45.2723, lon: 6.0556 },
+    ],
     driveMin: { grenoble: 60, praz: 90 },
     // Pipay (1 578 m) et la Nivôse de l'Aigleton (2 240 m).
     weatherPosts: [
@@ -393,6 +422,9 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 3600 },
     coords: { lat: 45.007, lon: 6.122 },
+    access: [
+      { name: 'Venosc (télécabine)', lat: 44.9902, lon: 6.116, liftMin: 20 },
+    ],
     driveMin: { grenoble: 75, praz: 160 },
     // Alpe d'Huez (1 860 m, à 9 km) et la Nivôse des Écrins (2 970 m).
     weatherPosts: [
@@ -419,6 +451,10 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 3330 },
     coords: { lat: 45.092, lon: 6.068 },
+    access: [
+      { name: 'Oz-en-Oisans', lat: 45.1406, lon: 6.0516 },
+      { name: 'Vaujany', lat: 45.1576, lon: 6.0784 },
+    ],
     driveMin: { grenoble: 80, praz: 155 },
     // Alpe d'Huez (1 860 m) et la Nivôse des Écrins (2 970 m, à 25 km).
     weatherPosts: [
@@ -524,6 +560,10 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1200, high: 2800 },
     coords: { lat: 44.933, lon: 6.585 },
+    access: [
+      { name: 'Briançon (Prorel)', lat: 44.896, lon: 6.6314 },
+      { name: 'Le Monêtier-les-Bains', lat: 44.9761, lon: 6.5099 },
+    ],
     driveMin: { grenoble: 120, praz: 165 },
     // Villar-Saint-Pancrace (1 310 m) et la Nivôse du Galibier (2 559 m).
     weatherPosts: [
@@ -550,6 +590,10 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1450, high: 3230 },
     coords: { lat: 45.298, lon: 6.58 },
+    access: [
+      { name: 'Les Menuires', lat: 45.3243, lon: 6.5389 },
+      { name: 'Saint-Martin-de-Belleville', lat: 45.3798, lon: 6.5046 },
+    ],
     driveMin: { grenoble: 120, praz: 100 },
     // Val Thorens (2 277 m).
     weatherPosts: [{ id: '73257005', dept: '73' }],
@@ -572,6 +616,17 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1200, high: 3250 },
     coords: { lat: 45.572, lon: 6.79 },
+    access: [
+      {
+        name: 'Bourg-Saint-Maurice (funiculaire)',
+        lat: 45.6138,
+        lon: 6.7731,
+        liftMin: 10,
+      },
+      { name: 'Montchavin', lat: 45.5599, lon: 6.7366 },
+      { name: 'Plagne Centre', lat: 45.5059, lon: 6.6744 },
+      { name: 'Champagny (télécabine)', lat: 45.4552, lon: 6.6942 },
+    ],
     driveMin: { grenoble: 120, praz: 110 },
     // La Plagne (2 120 m) et la Nivôse de la Grande Parei (2 260 m).
     weatherPosts: [
@@ -586,7 +641,7 @@ export const STATIONS: Station[] = [
     },
     skiradarId: 'les-arcs',
     skipassSlug: 'les-arcs',
-    note: 'Très grand domaine, neige fiable en altitude.',
+    note: 'Très grand domaine, neige fiable en altitude. Champagny, dans la vallée voisine, y donne accès par télécabine.',
     enabled: true,
   },
   {
@@ -673,6 +728,10 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1550, high: 3450 },
     coords: { lat: 45.468, lon: 6.906 },
+    access: [
+      { name: 'Tignes-les-Brévières', lat: 45.5106, lon: 6.9191 },
+      { name: 'Val d’Isère', lat: 45.4496, lon: 6.9787 },
+    ],
     driveMin: { grenoble: 150, praz: 110 },
     // Tignes (2 084 m) et la Nivôse du Chevril (2 559 m).
     weatherPosts: [
@@ -724,6 +783,10 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 3000 },
     coords: { lat: 45.372, lon: 7.047 },
+    access: [
+      { name: 'Lanslebourg', lat: 45.2853, lon: 6.8766 },
+      { name: 'Termignon', lat: 45.2769, lon: 6.8169 },
+    ],
     driveMin: { grenoble: 160, praz: 140 },
     // Bessans (1 731 m) et la Nivôse de Bonneval (2 741 m).
     weatherPosts: [
@@ -778,6 +841,15 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 2350 },
     coords: { lat: 45.857, lon: 6.617 },
+    access: [
+      {
+        name: 'Saint-Gervais (télécabine)',
+        lat: 45.8929,
+        lon: 6.7113,
+        liftMin: 15,
+      },
+      { name: 'Combloux', lat: 45.8949, lon: 6.6448 },
+    ],
     driveMin: { grenoble: 90, praz: 10 },
     driveEstimated: true,
     // Combloux (1 183 m) et le Mont d'Arbois (1 833 m).
@@ -806,6 +878,10 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1035, high: 3275 },
     coords: { lat: 45.924, lon: 6.87 },
+    access: [
+      { name: 'Les Houches', lat: 45.8915, lon: 6.7991 },
+      { name: 'Argentière', lat: 45.9838, lon: 6.9299 },
+    ],
     driveMin: { grenoble: 125, praz: 45 },
     driveEstimated: true,
     // Chamonix (1 042 m) et la Nivôse des Aiguilles Rouges (2 365 m).
@@ -862,6 +938,11 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 2480 },
     coords: { lat: 46.006, lon: 6.69 },
+    access: [
+      { name: 'Les Carroz', lat: 46.0255, lon: 6.6384 },
+      { name: 'Samoëns', lat: 46.0834, lon: 6.7269, liftMin: 15 },
+      { name: 'Morillon', lat: 46.0838, lon: 6.6773, liftMin: 10 },
+    ],
     driveMin: { grenoble: 145, praz: 70 },
     driveEstimated: true,
     // Flaine (1 611 m) et Les Carroz (1 151 m).
@@ -889,6 +970,10 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1000, high: 2275 },
     coords: { lat: 46.19, lon: 6.775 },
+    access: [
+      { name: 'Morzine', lat: 46.18, lon: 6.7091 },
+      { name: 'Les Gets', lat: 46.1551, lon: 6.6633 },
+    ],
     driveMin: { grenoble: 170, praz: 100 },
     driveEstimated: true,
     // Châtel (1 155 m) et Samoëns (785 m).
@@ -916,6 +1001,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 2738 },
     coords: { lat: 45.415, lon: 6.634 },
+    access: [{ name: 'Le Praz', lat: 45.4316, lon: 6.6192 }],
     driveMin: { grenoble: 100, praz: 80 },
     driveEstimated: true,
     // La Plagne (2 120 m, à 10 km) et Val Thorens (2 277 m).
@@ -943,6 +1029,14 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1400, high: 2950 },
     coords: { lat: 45.397, lon: 6.566 },
+    access: [
+      {
+        name: 'Brides-les-Bains (télécabine)',
+        lat: 45.4525,
+        lon: 6.5668,
+        liftMin: 25,
+      },
+    ],
     driveMin: { grenoble: 95, praz: 75 },
     driveEstimated: true,
     // Saint-Martin-de-Belleville (1 443 m) et Val Thorens (2 277 m).
@@ -1022,6 +1116,10 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 2620 },
     coords: { lat: 45.25, lon: 6.26 },
+    access: [
+      { name: 'Le Corbier', lat: 45.239, lon: 6.268 },
+      { name: 'Saint-Colomban-des-Villards', lat: 45.2938, lon: 6.2259 },
+    ],
     driveMin: { grenoble: 95, praz: 95 },
     driveEstimated: true,
     // Saint-Sorlin-d'Arves (1 694 m) et Saint-Jean-d'Arves (1 573 m).
@@ -1049,6 +1147,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1250, high: 2550 },
     coords: { lat: 45.461, lon: 6.442 },
+    access: [{ name: 'Saint-François-Longchamp', lat: 45.4173, lon: 6.3621 }],
     driveMin: { grenoble: 90, praz: 70 },
     driveEstimated: true,
     // Saint-Jean-de-Belleville (1 150 m) et Saint-Martin-de-Belleville (1 443 m).
@@ -1103,6 +1202,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1650, high: 2750 },
     coords: { lat: 44.575, lon: 6.68 },
+    access: [{ name: 'Risoul 1850', lat: 44.6229, lon: 6.6358 }],
     driveMin: { grenoble: 200, praz: 225 },
     driveEstimated: true,
     // Les Orres (1 457 m) et la Nivôse du Parpaillon (2 545 m).
@@ -1273,6 +1373,65 @@ export const STATIONS: Station[] = [
     skiradarId: 'les-plans-d-hotonnes',
     skipassSlug: 'Les-Plans-d-Hotonnes',
     note: 'Grand plateau nordique de l’Ain, le plus proche de Lyon. Bas : enneigement irrégulier.',
+    enabled: true,
+  },
+  {
+    id: 'pralognan',
+    name: 'Pralognan-la-Vanoise',
+    at: 'à Pralognan',
+    massif: 'Vanoise',
+    group: 'loin',
+    practices: AN,
+    alt: { low: 1410, high: 2355 },
+    nordicAlt: 1420,
+    coords: { lat: 45.3818, lon: 6.7213 },
+    driveMin: { grenoble: 110, praz: 80 },
+    driveEstimated: true,
+    // Saint-Martin-de-Belleville (1 443 m, hauteur de neige) et La Plagne
+    // (2 120 m) : pas de poste dans la vallée de Pralognan.
+    weatherPosts: [
+      { id: '73257001', dept: '73' },
+      { id: '73150004', dept: '73' },
+    ],
+    bera: { id: 10, name: 'Vanoise' },
+    links: {
+      site: 'https://www.pralognan.com/',
+      webcams: 'https://www.pralognan.com/webcams/',
+      meteoFrance:
+        'https://meteofrance.com/meteo-montagne/pralognan-la-vanoise/732061',
+    },
+    skiradarId: 'pralognan-la-vanoise',
+    skipassSlug: 'pralognan-la-vanoise',
+    note: 'Village au pied de la Vanoise : petit domaine alpin, fond au fond de la vallée.',
+    enabled: true,
+  },
+  {
+    id: 'champagny-le-haut',
+    name: 'Champagny-le-Haut',
+    at: 'à Champagny-le-Haut',
+    massif: 'Vanoise',
+    group: 'loin',
+    practices: N,
+    alt: { low: 1400, high: 1550 },
+    nordicAlt: 1450,
+    // Fond de la vallée de Champagny, au-dessus du village. L'alpin de
+    // Champagny est un accès au domaine des Arcs / La Plagne.
+    coords: { lat: 45.4607, lon: 6.7437 },
+    driveMin: { grenoble: 105, praz: 80 },
+    driveEstimated: true,
+    // La Plagne (2 120 m, hauteur de neige) et Peisey-Nancroix (1 557 m).
+    weatherPosts: [
+      { id: '73150004', dept: '73' },
+      { id: '73197002', dept: '73' },
+    ],
+    bera: { id: 10, name: 'Vanoise' },
+    links: {
+      site: 'https://www.la-plagne.com/champagny-en-vanoise',
+      meteoFrance:
+        'https://meteofrance.com/meteo-montagne/champagny-en-vanoise/730711',
+    },
+    skipassSlug: 'champagny-en-vanoise',
+    note: 'Domaine de fond au calme, au fond de la vallée de Champagny (1 450 m).',
     enabled: true,
   },
 ];

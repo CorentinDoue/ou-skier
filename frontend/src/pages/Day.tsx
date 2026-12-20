@@ -45,7 +45,7 @@ const StationRow = ({
             <span className="text-slate-400">{rank}.</span> {entry.station.name}
           </p>
           <p className="text-xs text-slate-500">
-            {entry.station.massif} · {formatDrive(entry.driveMin)}
+            {entry.station.massif} · {formatDrive(entry.driveMin, entry.via)}
           </p>
         </div>
       </div>

@@ -332,19 +332,31 @@ const build = async (): Promise<void> => {
     fs.writeFileSync(CACHE, JSON.stringify(cache));
   };
   const origins = await loadOrigins();
-  const targets = STATIONS.map((station) => ({
-    id: station.id,
-    lat: station.coords.lat,
-    lon: station.coords.lon,
-  }));
-  console.log(`${origins.length} départs × ${targets.length} stations`);
+  // Une cible par accès : l'accès principal (les coordonnées de la station)
+  // garde l'identifiant de la station, les autres y ajoutent leur nom.
+  const accessesOf = (station: (typeof STATIONS)[number]) => [
+    { id: station.id, lat: station.coords.lat, lon: station.coords.lon },
+    ...(station.access ?? []).map((access) => ({
+      id: `${station.id}@${slug(access.name)}`,
+      name: access.name,
+      lat: access.lat,
+      lon: access.lon,
+      liftMin: access.liftMin,
+    })),
+  ];
+  const targets = STATIONS.flatMap((station) =>
+    accessesOf(station).map((access) => ({ ...access, station: station.id })),
+  );
+  console.log(
+    `${origins.length} départs × ${STATIONS.length} stations (${targets.length} accès)`,
+  );
 
   let missing = 0;
   for (const [index, origin] of origins.entries()) {
     const todo = targets.filter(
       (target) =>
         cache[`${origin.id}>${target.id}`] === undefined &&
-        origin.id !== `station:${target.id}`,
+        origin.id !== `station:${target.station}`,
     );
     const near = todo.filter((target) => km(origin, target) <= MATRIX_MAX_KM);
     if (near.length > 0) {
@@ -370,23 +382,45 @@ const build = async (): Promise<void> => {
 
   const output = {
     generatedAt: new Date().toISOString(),
-    stations: targets.map((target) => target.id),
+    stations: STATIONS.map((station) => station.id),
     origins: origins
       .map((origin) => {
         const known = KNOWN_ORIGINS[origin.id];
+        const via: Record<string, string> = {};
+        // Minutes arrondies à 5 ; -1 quand aucun itinéraire n'a été trouvé.
+        const min = STATIONS.map((station) => {
+          if (origin.id === `station:${station.id}`) return 0;
+          // Accès le plus rapide. Depuis un départ dont l'utilisateur a donné
+          // les temps, le sien remplace le calcul pour l'accès principal.
+          let best: { seconds: number; name?: string } | undefined;
+          for (const access of accessesOf(station)) {
+            const drive =
+              known && !station.driveEstimated && access.id === station.id
+                ? station.driveMin[known] * 60
+                : cache[`${origin.id}>${access.id}`];
+            if (drive === undefined || drive < 0) continue;
+            // Ce qui compte est le temps pour être sur les pistes : la
+            // remontée d'un accès non skiable s'ajoute à la route.
+            const seconds =
+              drive + ('liftMin' in access ? (access.liftMin ?? 0) : 0) * 60;
+            if (!best || seconds < best.seconds) {
+              best = {
+                seconds,
+                ...('name' in access ? { name: access.name } : {}),
+              };
+            }
+          }
+          if (!best) return -1;
+          if (best.name) via[station.id] = best.name;
+          return Math.round(best.seconds / 300) * 5;
+        });
         return {
           id: origin.id,
           name: origin.name,
           kind: origin.kind,
           ...(origin.dept ? { dept: origin.dept } : {}),
-          // Minutes arrondies à 5 ; -1 quand aucun itinéraire n'a été trouvé.
-          min: STATIONS.map((station) => {
-            if (origin.id === `station:${station.id}`) return 0;
-            if (known && !station.driveEstimated)
-              return station.driveMin[known];
-            const seconds = cache[`${origin.id}>${station.id}`];
-            return seconds === undefined ? -1 : Math.round(seconds / 300) * 5;
-          }),
+          min,
+          ...(Object.keys(via).length > 0 ? { via } : {}),
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
@@ -413,7 +447,12 @@ const build = async (): Promise<void> => {
       '',
       '/** Départ proposé à un nouvel utilisateur, avec ses temps de route. */',
       `export const DEFAULT_DEPARTURE: Departure = ${JSON.stringify(
-        { id: first.id, name: first.name, min },
+        {
+          id: first.id,
+          name: first.name,
+          min,
+          ...(first.via ? { via: first.via } : {}),
+        },
         null,
         2,
       )};`,
@@ -424,6 +463,15 @@ const build = async (): Promise<void> => {
     `${output.origins.length} départs écrits, ${missing} trajets sans itinéraire`,
   );
 };
+
+/** Identifiant d'un accès dans le cache : « Bourg-Saint-Maurice » → « bourg-saint-maurice ». */
+const slug = (name: string): string =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 /** Commune du départ par défaut : Grenoble. */
 const DEFAULT_ORIGIN = '38185';

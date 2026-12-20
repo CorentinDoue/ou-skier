@@ -12,11 +12,15 @@ const capitalize = (text: string): string =>
 export const formatDay = (date: string): string =>
   capitalize(DAY_FORMAT.format(new Date(`${date}T00:00:00Z`)));
 
-export const formatDrive = (minutes: number): string => {
+/** Temps de route, suivi de l'accès retenu quand ce n'est pas le principal. */
+export const formatDrive = (minutes: number, via?: string): string => {
   if (minutes === 0) return 'Sur place';
-  if (minutes < 60) return `${minutes} min`;
   const rest = minutes % 60;
-  return `${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${String(rest).padStart(2, '0')}`}`;
+  const time =
+    minutes < 60
+      ? `${minutes} min`
+      : `${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${String(rest).padStart(2, '0')}`}`;
+  return via ? `${time} par ${via}` : time;
 };
 
 export const formatAgo = (iso: string, now = Date.now()): string => {

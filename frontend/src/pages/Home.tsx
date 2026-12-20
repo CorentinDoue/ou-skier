@@ -372,6 +372,7 @@ const DayCard = ({
               <p className="mt-1 text-xs text-slate-500">
                 {formatDrive(best.driveMin)}
                 {best.driveMin > 0 && ' de route'}
+                {best.via && `, par ${best.via}`}
               </p>
               <div className="mt-1.5">
                 <Conditions band={bandFor(best.day, best.practice)} />
@@ -405,7 +406,7 @@ const DayCard = ({
                     {topElsewhere.practice !== best.practice &&
                       ` (${PRACTICE_SHORT[topElsewhere.practice]})`}{' '}
                     {topElsewhere.result.score} ·{' '}
-                    {formatDrive(topElsewhere.driveMin)}
+                    {formatDrive(topElsewhere.driveMin, topElsewhere.via)}
                   </Badge>
                 </Link>
               ) : (
@@ -433,7 +434,7 @@ const DayCard = ({
                   <OptionRow
                     entry={entry}
                     title={PRACTICE_LABEL[entry.practice]}
-                    subtitle={`${entry.station.name} · ${formatDrive(entry.driveMin)}`}
+                    subtitle={`${entry.station.name} · ${formatDrive(entry.driveMin, entry.via)}`}
                     date={plan.date}
                     toRanking
                   />
@@ -441,7 +442,7 @@ const DayCard = ({
                   <OptionRow
                     entry={entry}
                     title={entry.station.name}
-                    subtitle={`${entry.station.massif} · ${formatDrive(entry.driveMin)}`}
+                    subtitle={`${entry.station.massif} · ${formatDrive(entry.driveMin, entry.via)}`}
                     date={plan.date}
                     toRanking={false}
                   />

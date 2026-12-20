@@ -8,6 +8,7 @@
     "start": "sst dev",
     "deploy": "sst deploy --stage prod",
     "collect:local": "tsx scripts/collect-local.ts",
+    "collect:prod": "tsx scripts/collect-prod.ts",
     "origins": "tsx scripts/build-origins.ts",
     "dev:front": "pnpm --filter @ski-planner/frontend dev",
     "fix:format": "prettier . --write --ignore-unknown",

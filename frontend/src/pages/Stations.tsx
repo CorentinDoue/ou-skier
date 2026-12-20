@@ -165,7 +165,7 @@ export const StationsPage = () => {
                   <p className="text-xs text-slate-500">
                     {station.massif}
                     {origin.min[station.id] !== undefined &&
-                      ` · ${formatDrive(origin.min[station.id] as number)}`}
+                      ` · ${formatDrive(origin.min[station.id] as number, origin.via?.[station.id])}`}
                   </p>
                 </div>
                 <div className="flex gap-2">

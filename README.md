@@ -119,6 +119,7 @@ En bref :
 pnpm install
 pnpm collect:local          # lit les sources échues, écrit frontend/public/data/forecast.json
 pnpm collect:local --force  # relit tout
+pnpm collect:prod           # lance la collecte de prod tout de suite (options : docs/mises-a-jour.md)
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
 pnpm origins                # recalcule la table des temps de route (plusieurs heures)
@@ -142,9 +143,11 @@ Les stations sont intégrées une par une. Dans `shared/src/stations.ts`,
 ajouter la fiche avec `enabled: true`, lancer `pnpm collect:local`, puis
 comparer ce qui est calculé à la réalité avant de passer à la suivante. Les
 réglages à ajuster sont dans `SNOW_PARAMS` (neige) et `SCORING` (barèmes).
-Relancer ensuite `pnpm origins` pour ses temps de route, et refaire le masque
-de la carte si elle est loin des autres (voir
-[docs/mises-a-jour.md](docs/mises-a-jour.md)).
+Relancer ensuite `pnpm origins` pour ses temps de route, refaire le masque de
+la carte si elle est loin des autres, déployer, puis lancer
+`pnpm collect:prod` pour ne pas attendre le prochain réveil. La procédure
+complète, et ce qu'il faut relancer après un changement de calcul, est dans
+[docs/mises-a-jour.md](docs/mises-a-jour.md#forcer-une-mise-à-jour).
 
 ## Limites actuelles
 
