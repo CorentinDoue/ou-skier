@@ -8,9 +8,12 @@ export default $config({
     home: 'aws',
     // Région imposée par le projet AWS (nouvelle expérience AWS : Europe → Stockholm).
     // Le profil ski-planner-sst relaie la session `aws login`, que SST ne sait pas lire.
+    // En CI, pas de profil : la session OIDC arrive par les variables d'environnement.
     providers: {
       aws: {
-        profile: process.env.AWS_PROFILE ?? 'ski-planner-sst',
+        profile: process.env.GITHUB_ACTIONS
+          ? undefined
+          : (process.env.AWS_PROFILE ?? 'ski-planner-sst'),
         region: 'eu-north-1',
         // SST 4 embarque la 7.20, qui ne connaît pas encore nodejs26.x.
         version: '7.58.0',
@@ -26,8 +29,11 @@ export default $config({
         NODE_OPTIONS: '--enable-source-maps --stack-trace-limit=1000',
       };
     });
-    const { router } = await import('./infra');
+    const { router, githubDeployRole } = await import('./infra');
 
-    return { url: router.url };
+    return {
+      url: router.url,
+      ...(githubDeployRole && { githubDeployRole: githubDeployRole.arn }),
+    };
   },
 });

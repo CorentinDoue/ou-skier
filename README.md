@@ -123,7 +123,7 @@ pnpm collect:prod           # lance la collecte de prod tout de suite (options :
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
 pnpm origins                # recalcule la table des temps de route (plusieurs heures)
-pnpm deploy                 # déploiement (stage prod, eu-north-1, profil AWS ski-planner-sst)
+pnpm run deploy             # déploiement manuel (stage prod, eu-north-1, profil AWS ski-planner-sst)
 ```
 
 SST ne sait pas lire une session `aws login`. Le profil `ski-planner-sst`
@@ -136,6 +136,17 @@ region = eu-north-1
 ```
 
 Quand la session expire : `aws login --profile ski-planner`.
+
+### Intégration et déploiement continus
+
+- **CI** (`.github/workflows/ci.yml`) : format, types et tests sur chaque PR.
+- **CD** (`.github/workflows/deploy.yml`) : à chaque push sur `main`, la CI
+  puis `pnpm run deploy`. Le job se connecte à AWS par OIDC : aucune clé
+  dans GitHub. Il endosse le rôle `ski-planner-github-deploy`, qui n'accepte
+  que les workflows de ce dépôt lancés depuis `main`.
+- Le fournisseur OIDC et le rôle sont déclarés dans `infra/github.ts`, avec
+  le stage prod. Le tout premier déploiement qui les crée se fait depuis un
+  poste (`pnpm run deploy`) ; la CI prend le relais ensuite.
 
 ## Intégrer une station
 
