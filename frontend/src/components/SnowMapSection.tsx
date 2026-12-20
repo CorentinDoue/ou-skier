@@ -25,9 +25,9 @@ import { Tabs, bandFor, scoreWhy } from './ui';
 type LayerId = 'depth' | 'fresh' | 'sky';
 
 const LAYERS: { id: LayerId; label: string }[] = [
+  { id: 'sky', label: 'Météo' },
   { id: 'depth', label: 'Neige au sol' },
   { id: 'fresh', label: 'Neige fraîche' },
-  { id: 'sky', label: 'Météo' },
 ];
 
 /** Échelles séquentielles : une seule teinte, du clair au foncé. */
@@ -441,7 +441,7 @@ const SnowMapSection = ({
   onMapTap?: () => void;
 }) => {
   const { data: map, isPending } = useSnowMap();
-  const [layer, setLayer] = useState<LayerId>('depth');
+  const [layer, setLayer] = useState<LayerId>('sky');
 
   if (!map) {
     return (
