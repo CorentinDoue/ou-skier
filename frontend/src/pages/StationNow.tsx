@@ -3,7 +3,9 @@ import {
   CLOUD_LAYER_LABEL,
   SLOPE_LEVELS,
   STATIONS_BY_ID,
+  addDays,
   parisParts,
+  type Forecast,
   type BandId,
   type DetailSeries,
   type MassifBulletin,
@@ -486,7 +488,43 @@ const BAND_LABEL: Record<BandId, string> = {
 };
 const BAND_ORDER: BandId[] = ['high', 'low', 'nordic'];
 
-const hourOf = (time: string): string => `${Number(time.slice(11, 13))} h`;
+// Espace insécable : « 6 h » ne se coupe pas en fin de ligne.
+const hourOf = (time: string): string => `${Number(time.slice(11, 13))}\u00a0h`;
+
+/** Heure de Paris en cours, au format des séries : `YYYY-MM-DDTHH:00`. */
+const parisHourNow = (): string => {
+  const { date, hour } = parisParts(new Date());
+  return `${date}T${String(hour).padStart(2, '0')}:00`;
+};
+
+/** Moment d'un relevé (heure de Paris) : « aujourd'hui 6 h », « hier 18 h »… */
+const readingWhen = (time: string): string => {
+  const today = parisParts(new Date()).date;
+  const date = time.slice(0, 10);
+  const day =
+    date === today
+      ? 'aujourd’hui'
+      : date === addDays(today, -1)
+        ? 'hier'
+        : formatDay(date).toLowerCase();
+  return `${day} ${hourOf(time)}`;
+};
+
+/** Heures écoulées depuis un relevé, les deux à l'heure de Paris. */
+const hoursSince = (time: string): number =>
+  Math.round(
+    (Date.parse(`${parisHourNow()}:00Z`) - Date.parse(`${time}:00Z`)) /
+      3_600_000,
+  );
+
+/** « 17 h 10 » : heure de Paris d'un instant ISO. */
+const PARIS_CLOCK = new Intl.DateTimeFormat('fr-FR', {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'Europe/Paris',
+});
+const clockOf = (iso: string): string =>
+  PARIS_CLOCK.format(new Date(iso)).replace(':', ' h ');
 
 const nowIndexOf = (series: DetailSeries): number => {
   const { date, hour } = parisParts(new Date());
@@ -537,50 +575,35 @@ const Reading = ({
   </div>
 );
 
-const NowCard = ({ detail }: { detail: StationDetail }) => {
+/**
+ * Dernières mesures réelles, puis prévision de l'heure en cours. Les deux ne
+ * sont pas du même moment : chaque bloc dit l'heure qu'il décrit et quand ses
+ * données ont été lues.
+ */
+const NowCard = ({
+  detail,
+  weatherReadAt,
+}: {
+  detail: StationDetail;
+  /** Dernière lecture des prévisions Open-Meteo (ISO) */
+  weatherReadAt: string | undefined;
+}) => {
   const posts = detail.posts.filter((post) => post.latest);
   const bands = BAND_ORDER.filter((id) => detail.series[id]);
   if (posts.length === 0 && bands.length === 0) return null;
+  const hourNow = Number(parisHourNow().slice(11, 13));
   return (
-    <Card title="À l’instant">
-      {posts.length > 0 && (
-        <div>
-          <p className="mb-1.5 text-xs font-medium text-slate-600">
-            Relevés des postes Météo-France
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {posts.map((post) => {
-              const latest = post.latest!;
-              return (
-                <Reading
-                  key={post.name}
-                  title={prettyName(post.name)}
-                  sub={`${post.altM} m · relevé de ${hourOf(latest.time)}`}
-                  tempC={latest.tempC}
-                  lines={[
-                    latest.windKmh !== undefined && (
-                      <>
-                        <WindIcon /> {latest.windKmh} km/h
-                        {latest.gustKmh !== undefined &&
-                          `, rafales ${latest.gustKmh}`}
-                      </>
-                    ),
-                    latest.snowDepthCm !== undefined && (
-                      <>
-                        <SnowDepthIcon /> {latest.snowDepthCm} cm au sol
-                      </>
-                    ),
-                  ].filter(Boolean)}
-                />
-              );
-            })}
-          </div>
-        </div>
-      )}
+    <Card title="Dernières mesures et prévision de l’heure">
       {bands.length > 0 && (
         <div>
-          <p className="mb-1.5 text-xs font-medium text-slate-600">
-            Modèle, par altitude
+          <p className="text-xs font-medium text-slate-600">
+            Prévision pour {hourNow} h–{(hourNow + 1) % 24} h, par altitude
+          </p>
+          <p className="mb-1.5 text-xs text-slate-500">
+            Moyenne de trois modèles (Météo-France, ICON, ECMWF), ramenée à
+            l’altitude de chaque tranche
+            {weatherReadAt && `, lue à ${clockOf(weatherReadAt)}`}. Relue à 5 h,
+            11 h, 17 h et 21 h.
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {bands.map((id) => {
@@ -588,6 +611,7 @@ const NowCard = ({ detail }: { detail: StationDetail }) => {
               const index = nowIndexOf(series);
               const layer = series.cloudLayer[index];
               const depth = series.depthCm[index];
+              const fresh = series.freshCm?.[index] ?? series.powderCm[index];
               return (
                 <Reading
                   key={id}
@@ -603,8 +627,46 @@ const NowCard = ({ detail }: { detail: StationDetail }) => {
                     depth !== null && depth !== undefined && (
                       <>
                         <SnowDepthIcon /> ≈ {depth} cm
-                        {(series.powderCm[index] ?? 0) > 0 &&
-                          `, dont ${series.powderCm[index]} de fraîche`}
+                        {(fresh ?? 0) > 0 && `, dont ${fresh} de fraîche`}
+                      </>
+                    ),
+                  ].filter(Boolean)}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {posts.length > 0 && (
+        <div>
+          <p className="text-xs font-medium text-slate-600">
+            Derniers relevés des postes Météo-France
+          </p>
+          <p className="mb-1.5 text-xs text-slate-500">
+            Mesures réelles, heure par heure. Météo-France ne publie ces
+            fichiers qu’une fois par jour, tôt le matin : les dernières mesures
+            datent du petit matin.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {posts.map((post) => {
+              const latest = post.latest!;
+              return (
+                <Reading
+                  key={post.name}
+                  title={prettyName(post.name)}
+                  sub={`${post.altM} m · ${readingWhen(latest.time)} (il y a ${hoursSince(latest.time)}\u00a0h)`}
+                  tempC={latest.tempC}
+                  lines={[
+                    latest.windKmh !== undefined && (
+                      <>
+                        <WindIcon /> {latest.windKmh} km/h
+                        {latest.gustKmh !== undefined &&
+                          `, rafales ${latest.gustKmh}`}
+                      </>
+                    ),
+                    latest.snowDepthCm !== undefined && (
+                      <>
+                        <SnowDepthIcon /> {latest.snowDepthCm} cm au sol
                       </>
                     ),
                   ].filter(Boolean)}
@@ -917,9 +979,11 @@ const MassifCard = ({
 export const NowView = ({
   stationForecast,
   detail,
+  forecast,
 }: {
   stationForecast: StationForecast | undefined;
   detail: StationDetail | undefined;
+  forecast: Forecast | undefined;
 }) => (
   <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
     <div className="space-y-3">
@@ -949,7 +1013,12 @@ export const NowView = ({
       )}
     </div>
     <div className="space-y-3">
-      {detail && <NowCard detail={detail} />}
+      {detail && (
+        <NowCard
+          detail={detail}
+          weatherReadAt={forecast?.sources['open-meteo']?.fetchedAt}
+        />
+      )}
       {detail?.massif && (
         <MassifCard
           bulletin={detail.massif}
