@@ -6,7 +6,7 @@ import {
   type GridWeather,
   type GridWindow,
   type HourlyCell,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 
 const ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 const DAILY = [

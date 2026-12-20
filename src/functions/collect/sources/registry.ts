@@ -1,4 +1,4 @@
-import type { Station } from '@ski-planner/shared';
+import type { Station } from '@ou-skier/shared';
 import { beraApiKey, fetchBera } from './bera';
 import { fetchMeteoFranceObs } from './meteoFranceObs';
 import { fetchOpenMeteo } from './openMeteo';

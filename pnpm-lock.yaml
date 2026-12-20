@@ -11,7 +11,7 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.962.0
         version: 3.1193.0
-      '@ski-planner/shared':
+      '@ou-skier/shared':
         specifier: workspace:*
         version: link:shared
       sst:
@@ -39,7 +39,7 @@ importers:
 
   frontend:
     dependencies:
-      '@ski-planner/shared':
+      '@ou-skier/shared':
         specifier: workspace:*
         version: link:../shared
       '@tanstack/react-query':

@@ -1,4 +1,4 @@
-import type { DetailSeries, SkyKind } from '@ski-planner/shared';
+import type { DetailSeries, SkyKind } from '@ou-skier/shared';
 
 /**
  * Ciel d'une heure d'une série : précipitations (dès 0,3 cm ou 0,3 mm dans

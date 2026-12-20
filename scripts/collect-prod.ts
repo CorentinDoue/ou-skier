@@ -1,6 +1,6 @@
 /**
  * Lance tout de suite la collecte de production, sans attendre le prochain
- * réveil horaire. Demande des identifiants AWS (profil `ski-planner-sst`) :
+ * réveil horaire. Demande des identifiants AWS (profil `ou-skier-sst`) :
  * rien de tout cela n'est accessible depuis le site.
  *
  *   pnpm collect:prod                          collecte normale (créneaux)
@@ -36,7 +36,7 @@ const aws = (...command: string[]): string =>
     [
       ...command,
       '--profile',
-      process.env.AWS_PROFILE ?? 'ski-planner-sst',
+      process.env.AWS_PROFILE ?? 'ou-skier-sst',
       '--region',
       'eu-north-1',
     ],
@@ -48,6 +48,7 @@ const name = aws(
   'lambda',
   'list-functions',
   '--query',
+  // Préfixe tiré du nom de l'app SST, resté ski-planner (voir sst.config.ts).
   "Functions[?starts_with(FunctionName, 'ski-planner-prod-CollectFunction')].FunctionName | [0]",
   '--output',
   'text',

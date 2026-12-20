@@ -3,7 +3,7 @@ import type {
   OriginsTable,
   SnowMap,
   StationDetail,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import { useQuery } from '@tanstack/react-query';
 // Table des temps de route : Vite la copie sous un nom qui change avec son
 // contenu, servi avec un cache d'un an. Une adresse fixe resterait en cache

@@ -6,7 +6,7 @@ import {
   type HourlyInput,
   type Station,
   type StationBandWeather,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 
 const ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 const HOURLY_VARIABLES = [

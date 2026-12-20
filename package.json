@@ -1,5 +1,5 @@
 {
-  "name": "@ski-planner/root",
+  "name": "@ou-skier/root",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "collect:local": "tsx scripts/collect-local.ts",
     "collect:prod": "tsx scripts/collect-prod.ts",
     "origins": "tsx scripts/build-origins.ts",
-    "dev:front": "pnpm --filter @ski-planner/frontend dev",
+    "dev:front": "pnpm --filter @ou-skier/frontend dev",
     "fix:format": "prettier . --write --ignore-unknown",
     "test:all": "pnpm run test:format && pnpm run test:type && pnpm run test:unit",
     "test:format": "prettier . --check --ignore-unknown",
@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.962.0",
-    "@ski-planner/shared": "workspace:*",
+    "@ou-skier/shared": "workspace:*",
     "sst": "4.17.2"
   },
   "devDependencies": {

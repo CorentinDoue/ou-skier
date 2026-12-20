@@ -13,7 +13,7 @@ import {
   type StationFacts,
   type StationForecast,
   type StationObservation,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import { useState, type ReactNode } from 'react';
 import {
   STICKY_LEFT,

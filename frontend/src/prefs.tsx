@@ -3,11 +3,22 @@ import {
   PRACTICES,
   type Departure,
   type Practice,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-const DEPARTURES_KEY = 'ski-planner.departures';
-const PRACTICE_KEY = 'ski-planner.practice';
+const DEPARTURES_KEY = 'ou-skier.departures';
+const PRACTICE_KEY = 'ou-skier.practice';
+
+// Clés d'avant le renommage du projet (ski-planner → ou-skier) : reprises une
+// fois, pour ne pas perdre les choix déjà faits par les visiteurs.
+for (const key of [DEPARTURES_KEY, PRACTICE_KEY]) {
+  const legacy = key.replace('ou-skier.', 'ski-planner.');
+  const value = localStorage.getItem(legacy);
+  if (value !== null && localStorage.getItem(key) === null) {
+    localStorage.setItem(key, value);
+  }
+  localStorage.removeItem(legacy);
+}
 /** Nombre de départs récents gardés dans le navigateur. */
 const MAX_RECENT = 6;
 

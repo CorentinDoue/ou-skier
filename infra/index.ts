@@ -1,4 +1,5 @@
 import { setupCollect } from '@functions/collect/config';
+import { setupGithubDeploy } from './github';
 
 // Seul le préfixe `data/` de ce bucket est exposé, en lecture, via CloudFront.
 export const dataBucket = new sst.aws.Bucket('Data', { access: 'cloudfront' });
@@ -42,3 +43,5 @@ export const frontend = new sst.aws.StaticSite('Frontend', {
 });
 
 setupCollect({ dataBucket });
+
+export const githubDeployRole = setupGithubDeploy();

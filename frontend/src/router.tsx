@@ -1,4 +1,4 @@
-import { PRACTICES, type Practice } from '@ski-planner/shared';
+import { PRACTICES, type Practice } from '@ou-skier/shared';
 import {
   Outlet,
   createRootRoute,

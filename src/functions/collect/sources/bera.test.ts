@@ -6,7 +6,7 @@ import {
   bulletinRiskOn,
   simulateSnowpack,
   type HourlyInput,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import { describe, expect, it } from 'vitest';
 import { parseBera } from './bera';
 

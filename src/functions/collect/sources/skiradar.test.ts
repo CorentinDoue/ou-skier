@@ -2,7 +2,7 @@ import {
   STATIONS_BY_ID,
   mergeObservations,
   type StationObservation,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import { describe, expect, it } from 'vitest';
 import {
   fetchSkiradar,

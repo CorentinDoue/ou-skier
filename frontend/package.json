@@ -1,5 +1,5 @@
 {
-  "name": "@ski-planner/frontend",
+  "name": "@ou-skier/frontend",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -10,7 +10,7 @@
     "test:type": "tsc --noEmit -p tsconfig.app.json"
   },
   "dependencies": {
-    "@ski-planner/shared": "workspace:*",
+    "@ou-skier/shared": "workspace:*",
     "@tanstack/react-query": "^5.90.12",
     "@tanstack/react-router": "^1.139.14",
     "leaflet": "^1.9.4",

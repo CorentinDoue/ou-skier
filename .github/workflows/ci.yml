@@ -1,0 +1,32 @@
+# Vérifications sur chaque PR, et avant chaque déploiement (appelée par
+# deploy.yml sur main) : format, types, tests. Aucun accès AWS ici.
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Types de la plateforme SST (.sst/platform), lus par sst.config.ts.
+      - run: pnpm sst install
+      - run: pnpm test:all

@@ -2,7 +2,7 @@ import {
   parisDate,
   type Station,
   type StationObservation,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 
 const pageUrl = (slug: string): string =>
   `https://www.skipass.com/neige/${slug}.html`;

@@ -12,7 +12,7 @@ import {
   type Station,
   type StationBandWeather,
   type StationObservation,
-} from '@ski-planner/shared';
+} from '@ou-skier/shared';
 import type { MeteoFranceObs } from './sources/meteoFranceObs';
 import { readSkiradar, type SkiradarData } from './sources/skiradar';
 import { isDue } from './schedule';

@@ -1,0 +1,47 @@
+# Déploiement en production à chaque push sur main, une fois la CI passée.
+# Connexion à AWS par OIDC : aucune clé stockée dans GitHub. Le rôle n'accepte
+# que les workflows de ce dépôt lancés depuis main (infra/github.ts) : pas
+# d'environnement GitHub sur le job, il changerait le sujet du jeton OIDC.
+name: Déploiement
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un seul déploiement à la fois, jamais interrompu en cours de route.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::500916450568:role/ou-skier-github-deploy
+          aws-region: eu-north-1
+          role-session-name: ou-skier-deploy-${{ github.run_id }}
+      # `pnpm run` : `pnpm deploy` seul est une commande intégrée de pnpm.
+      - run: pnpm run deploy
