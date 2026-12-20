@@ -19,7 +19,7 @@ import * as path from 'node:path';
 import { STATIONS } from '@ski-planner/shared';
 
 const root = path.resolve(import.meta.dirname, '..');
-const OUTPUT = path.join(root, 'frontend/public/origins.json');
+const OUTPUT = path.join(root, 'frontend/src/origins.json');
 const CACHE = path.join(root, '.local-data/origins-cache.json');
 
 const VALHALLA = 'https://valhalla1.openstreetmap.de';

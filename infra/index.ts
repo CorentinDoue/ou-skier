@@ -23,6 +23,22 @@ export const frontend = new sst.aws.StaticSite('Frontend', {
     output: 'dist',
   },
   router: { instance: router },
+  assets: {
+    // Cache d'un an seulement pour les fichiers dont le nom change avec le
+    // contenu (dossier assets de Vite, workbox). Les autres (icône, manifeste,
+    // service worker) gardent la même adresse : le navigateur doit les
+    // revalider pour voir une nouvelle version.
+    fileOptions: [
+      {
+        files: '**',
+        cacheControl: 'max-age=0,no-cache,must-revalidate',
+      },
+      {
+        files: ['assets/**', 'workbox-*.js'],
+        cacheControl: 'max-age=31536000,public,immutable',
+      },
+    ],
+  },
 });
 
 setupCollect({ dataBucket });
