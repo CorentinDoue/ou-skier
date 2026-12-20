@@ -25,6 +25,7 @@ import {
 import { useForecast } from '../data';
 import { formatDay, formatDrive } from '../format';
 import { usePrefs } from '../prefs';
+import { useVariant, worstFirst } from '../variant';
 
 const StationRow = ({
   entry,
@@ -81,12 +82,14 @@ export const DayPage = () => {
   const { p: practice = 'piste' } = useSearch({ from: '/jour/$date' });
   const { data: forecast, isPending } = useForecast();
   const { origin } = usePrefs();
+  const variant = useVariant().on;
   const navigate = useNavigate();
   const title = formatDay(date);
 
   if (!forecast) return <Loading isPending={isPending} title={title} />;
 
-  const ranked = rankStations(forecast, date, practice, origin);
+  const ranking = rankStations(forecast, date, practice, origin);
+  const ranked = variant ? worstFirst(ranking) : ranking;
   return (
     <Page title={title} back departure forecast={forecast} wide>
       <Tabs<Practice>

@@ -34,6 +34,7 @@ import {
 import { useForecast } from '../data';
 import { formatDay, formatDrive } from '../format';
 import { usePrefs, type PracticeFilter } from '../prefs';
+import { useVariant, worstFirst, worstPlan } from '../variant';
 
 // La carte embarque Leaflet : chargée après les recommandations.
 const SnowMapSection = lazy(() => import('../components/SnowMapSection'));
@@ -389,9 +390,11 @@ const DayCard = ({
   window?: HourWindow;
   map: MapLink;
 }) => {
+  const variant = useVariant().on;
   const reco = window ? 'Reco du créneau :' : 'Reco du jour :';
   const { best, topConditions } = plan;
-  const worthIt = best !== undefined && best.result.score >= WORTH_IT_SCORE;
+  const worthIt =
+    best !== undefined && (variant || best.result.score >= WORTH_IT_SCORE);
   const topElsewhere =
     topConditions !== undefined &&
     best !== undefined &&
@@ -406,7 +409,9 @@ const DayCard = ({
           const entry = plan.byPractice[practice];
           return entry && practice !== best.practice ? [entry] : [];
         }).sort((a, b) => b.result.score - a.result.score)
-      : rankStations(forecast, plan.date, filter, origin)
+      : (variant ? worstFirst : (entries: RankedStation[]) => entries)(
+          rankStations(forecast, plan.date, filter, origin),
+        )
           .filter((entry) => entry.station.id !== best.station.id)
           .slice(0, NEXT_OPTIONS);
   return (
@@ -471,7 +476,7 @@ const DayCard = ({
           {worthIt && !window && (
             <SlotStrip slots={best.day.slots} practice={best.practice} />
           )}
-          {worthIt && (
+          {worthIt && !variant && (
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge
                 tone="green"
@@ -576,6 +581,7 @@ const MAP_ID = 'carte';
 export const HomePage = () => {
   const { data: forecast, isPending } = useForecast();
   const { origin, practice: filter } = usePrefs();
+  const variant = useVariant().on;
   const { d: wanted, c: wantedSlot } = useSearch({ from: '/' });
   const navigate = useNavigate();
   // Station mise en avant sur la carte : survolée, sinon épinglée (téléphone),
@@ -586,6 +592,7 @@ export const HomePage = () => {
   if (!forecast) return <Loading isPending={isPending} title="Où skier" />;
 
   const only = filter === 'all' ? undefined : filter;
+  const planOf = variant ? worstPlan : planDay;
   // Les trois premiers jours sont détaillés en créneaux ; les derniers jours
   // n'ont pas toujours de prévision : on ne les montre pas.
   const days: Moment[][] = planningDates(forecast.today)
@@ -593,7 +600,7 @@ export const HomePage = () => {
       const slots = [0, 1, 2].flatMap((slot): Moment[] => {
         const window = slotWindow(forecast, date, slot);
         if (!window) return [];
-        const plan = planDay(
+        const plan = planOf(
           forecastAtSlot(forecast, date, slot),
           date,
           origin,
@@ -603,7 +610,7 @@ export const HomePage = () => {
       });
       return slots.length > 0
         ? slots
-        : [{ date, plan: planDay(forecast, date, origin, only) }];
+        : [{ date, plan: planOf(forecast, date, origin, only) }];
     })
     .filter(
       (moments, index) =>

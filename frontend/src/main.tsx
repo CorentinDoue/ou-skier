@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 import { PrefsProvider } from './prefs';
+import { VariantProvider } from './variant';
 import { router } from './router';
 
 const queryClient = new QueryClient();
@@ -34,7 +35,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <PrefsProvider>
-        <RouterProvider router={router} />
+        <VariantProvider>
+          <RouterProvider router={router} />
+        </VariantProvider>
       </PrefsProvider>
     </QueryClientProvider>
   </StrictMode>,
