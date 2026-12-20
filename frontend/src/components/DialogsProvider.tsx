@@ -104,7 +104,7 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
       </Modal>
       <div
         role="status"
-        className="toast toast-top toast-center pointer-events-none top-[calc(4rem+env(safe-area-inset-top))] z-40"
+        className="toast toast-top toast-center pointer-events-none top-[calc(4rem+env(safe-area-inset-top))] z-tooltip"
       >
         {toast && (
           <p className="alert alert-info">

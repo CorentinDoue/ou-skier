@@ -9,6 +9,7 @@ import {
   type Forecast,
   type HourlyInput,
   type MassifBulletin,
+  type ModelRun,
   type PracticeScore,
   type Practice,
   type SlotForecast,
@@ -314,6 +315,8 @@ export interface ForecastArgs {
   stations: Station[];
   weather: StationBandWeather[];
   weatherFetchedAt: string;
+  /** Heures de calcul des modèles lus */
+  weatherRuns?: ModelRun[];
   observations?: Record<string, StationObservation>;
   observationsFetchedAt?: string;
   /** Relevés réels des postes météo, par station */
@@ -335,7 +338,12 @@ export const buildOutputs = (
 ): { forecast: Forecast; details: StationDetail[] } => {
   const today = parisDate(args.now);
   const sources: Forecast['sources'] = {
-    'open-meteo': { fetchedAt: args.weatherFetchedAt },
+    'open-meteo': {
+      fetchedAt: args.weatherFetchedAt,
+      ...(args.weatherRuns && args.weatherRuns.length > 0
+        ? { runs: args.weatherRuns }
+        : {}),
+    },
   };
   if (args.observationsFetchedAt) {
     sources.skipass = { fetchedAt: args.observationsFetchedAt };

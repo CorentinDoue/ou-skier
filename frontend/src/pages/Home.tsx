@@ -12,7 +12,8 @@ import {
   type RankedStation,
 } from '@ou-skier/shared';
 import { Link, useSearch } from '@tanstack/react-router';
-import { MapIcon, PracticeIcon, SkyIcon } from '../components/icons';
+import { useState } from 'react';
+import { MapIcon, PinIcon, PracticeIcon, SkyIcon } from '../components/icons';
 import { LazyMap } from '../components/LazyMap';
 import { Announcer } from '../components/Announcer';
 import { MomentStrip } from '../components/MomentStrip';
@@ -42,7 +43,7 @@ import {
   whenLabel,
   type Moment,
 } from '../moment';
-import { otherPractices, topElsewhere } from '../options';
+import { otherPractices, recommendedId, topElsewhere } from '../options';
 import { usePrefs, type PracticeFilter } from '../prefs';
 import { bandFor, whyOf } from '../why';
 
@@ -92,18 +93,52 @@ const LabelledConditions = ({
   );
 };
 
+/** Désigne une station sur la carte voisine ; plus aucune sans identifiant. */
+type Point = (stationId: string | undefined) => void;
+
+/** Survoler une station, à la souris ou au clavier, la désigne sur la carte. */
+const pointing = (onPoint: Point, stationId: string) => ({
+  onMouseEnter: () => onPoint(stationId),
+  onMouseLeave: () => onPoint(undefined),
+  onFocus: () => onPoint(stationId),
+  onBlur: () => onPoint(undefined),
+});
+
+/** Sur téléphone, sans survol : la même station, désignée sur la carte. */
+const MapPinLink = ({
+  station,
+  moment,
+}: {
+  station: { id: string; name: string };
+  moment: Moment;
+}) => (
+  <Link
+    to="/carte"
+    search={{ ...momentSearch(moment), s: station.id }}
+    aria-label={`Voir ${station.name} sur la carte`}
+    className="btn btn-circle btn-ghost relative z-1 shrink-0 lg:hidden"
+  >
+    <PinIcon />
+  </Link>
+);
+
 /** Ligne d'une autre option : elle ouvre la station dont elle porte le nom. */
 const OptionRow = ({
   entry,
   showPractice,
   moment,
+  onPoint,
 }: {
   entry: RankedStation;
   /** Dit la discipline, quand les lignes n'ont pas toutes la même */
   showPractice: boolean;
   moment: Moment;
+  onPoint: Point;
 }) => (
-  <li className="list-row items-center gap-3 px-4 py-2.5">
+  <li
+    className="list-row items-center gap-3 px-4 py-2.5"
+    {...pointing(onPoint, entry.station.id)}
+  >
     <ScoreBadge
       score={entry.result.score}
       why={whyOf(entry.station, entry.practice, entry.day, moment)}
@@ -132,7 +167,8 @@ const OptionRow = ({
         />
       </div>
     </div>
-    <span aria-hidden className="text-base-content/70">
+    <MapPinLink station={entry.station} moment={moment} />
+    <span aria-hidden className="hidden text-base-content/70 lg:inline">
       ›
     </span>
   </li>
@@ -189,6 +225,7 @@ const DayCard = ({
   forecast,
   origin,
   filter,
+  onPoint,
 }: {
   moment: Moment;
   /** Prochain moment qui vaut la sortie */
@@ -199,6 +236,7 @@ const DayCard = ({
   forecast: Forecast;
   origin: Departure;
   filter: PracticeFilter;
+  onPoint: Point;
 }) => {
   const { plan, window, date, slot } = moment;
   const { best } = plan;
@@ -231,7 +269,10 @@ const DayCard = ({
   return (
     <section className="card overflow-hidden border border-base-300 bg-base-100">
       {header}
-      <div className="space-y-3 px-4 py-3">
+      <div
+        className="space-y-3 px-4 py-3"
+        {...pointing(onPoint, best.station.id)}
+      >
         {!worthIt && (
           <>
             <p className="text-lg font-semibold leading-snug">
@@ -311,7 +352,10 @@ const DayCard = ({
       </div>
 
       {top && (
-        <div className="relative flex items-center gap-3 border-t border-base-300 bg-base-200 px-4 py-2.5 text-sm">
+        <div
+          className="relative flex items-center gap-3 border-t border-base-300 bg-base-200 px-4 py-2.5 text-sm"
+          {...pointing(onPoint, top.station.id)}
+        >
           <ScoreBadge
             score={top.result.score}
             why={whyOf(top.station, top.practice, top.day, moment)}
@@ -332,7 +376,8 @@ const DayCard = ({
               {driveText(top.driveMin, top.via)}
             </span>
           </p>
-          <span aria-hidden className="text-base-content/70">
+          <MapPinLink station={top.station} moment={moment} />
+          <span aria-hidden className="hidden text-base-content/70 lg:inline">
             ›
           </span>
         </div>
@@ -350,6 +395,7 @@ const DayCard = ({
                 entry={entry}
                 showPractice={filter === 'all'}
                 moment={moment}
+                onPoint={onPoint}
               />
             ))}
           </ul>
@@ -367,6 +413,8 @@ export const HomePage = () => {
   const now = useNow();
   // Pas seulement masquée : sur téléphone, la carte n'est pas téléchargée.
   const wide = useWideScreen();
+  // Station survolée dans la page, désignée sur la carte.
+  const [pointed, setPointed] = useState<string>();
 
   if (!forecast) {
     return (
@@ -418,6 +466,7 @@ export const HomePage = () => {
           forecast={shown}
           origin={origin}
           filter={filter}
+          onPoint={setPointed}
         />
         {wide ? (
           <div className="sticky top-18">
@@ -427,6 +476,8 @@ export const HomePage = () => {
               slot={moment.slot}
               window={moment.window}
               practice={filter}
+              recommended={recommendedId(moment.plan)}
+              pointed={pointed}
             />
           </div>
         ) : (

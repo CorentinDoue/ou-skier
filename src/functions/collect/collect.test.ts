@@ -86,6 +86,17 @@ const fakeFetch = (calls: {
     if (url.hostname.includes('meteofrance')) {
       return new Response(gzipSync(OBS_CSV));
     }
+    // Métadonnées des modèles : ICON n'en publie pas ici, la collecte s'en passe.
+    if (url.pathname.endsWith('/static/meta.json')) {
+      return url.pathname.includes('icon')
+        ? new Response('absent', { status: 404 })
+        : new Response(
+            JSON.stringify({
+              last_run_initialisation_time:
+                Date.parse('2026-12-19T06:00:00Z') / 1000,
+            }),
+          );
+    }
     // Profil des nuages : absent du modèle factice, la collecte doit s'en passer.
     if (url.searchParams.get('hourly')?.includes('hPa')) {
       return new Response('indisponible', { status: 400 });
@@ -228,6 +239,12 @@ describe('runCollect', () => {
       detail.series.high.depthCm.length,
     );
     expect(detail.posts[0].latest.snowDepthCm).toBe(29);
+    // Heure de calcul de chaque modèle lu, sans celui qui manque.
+    const published = JSON.parse(storage.files.get(KEYS.forecast)!);
+    expect(published.sources['open-meteo'].runs).toEqual([
+      { label: 'Météo-France', runAt: '2026-12-19T06:00:00.000Z' },
+      { label: 'ECMWF', runAt: '2026-12-19T06:00:00.000Z' },
+    ]);
     const map = JSON.parse(storage.files.get(KEYS.map)!);
     expect(map.days.map((day: { date: string }) => day.date)).toEqual([
       '2026-12-19',

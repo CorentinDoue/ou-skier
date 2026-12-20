@@ -18,6 +18,7 @@ import { readSkiradar, type SkiradarData } from './sources/skiradar';
 import { isDue } from './schedule';
 import { SOURCES, type Source } from './sources/registry';
 import { KEYS, type Storage } from './storage';
+import { readOpenMeteoData, type OpenMeteoData } from './sources/openMeteo';
 
 interface SourceState {
   lastSuccessAt?: string;
@@ -132,7 +133,13 @@ export const runCollect = async (args: {
     }
   };
 
-  const weather = await refresh<StationBandWeather[]>(SOURCES.openMeteo);
+  const weatherRead = await refresh<OpenMeteoData | StationBandWeather[]>(
+    SOURCES.openMeteo,
+  );
+  const weather = weatherRead && {
+    ...weatherRead,
+    data: readOpenMeteoData(weatherRead.data),
+  };
   const observations = await refresh<Record<string, StationObservation>>(
     SOURCES.skipass,
   );
@@ -199,8 +206,9 @@ export const runCollect = async (args: {
   if (weather && publish) {
     const { forecast, details } = buildOutputs({
       stations,
-      weather: weather.data,
+      weather: weather.data.bands,
       weatherFetchedAt: weather.fetchedAt,
+      weatherRuns: weather.data.runs,
       observations: bulletins,
       observationsFetchedAt: bulletinsFetchedAt,
       posts: posts?.data.byStation,

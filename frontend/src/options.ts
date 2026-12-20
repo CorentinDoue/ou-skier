@@ -1,4 +1,15 @@
-import { PRACTICES, type DayPlan, type RankedStation } from '@ou-skier/shared';
+import {
+  PRACTICES,
+  WORTH_IT_SCORE,
+  type DayPlan,
+  type RankedStation,
+} from '@ou-skier/shared';
+
+/** Station à désigner d'office sur la carte : la recommandation, si elle vaut la sortie. */
+export const recommendedId = (plan: DayPlan): string | undefined =>
+  plan.best && plan.best.result.score >= WORTH_IT_SCORE
+    ? plan.best.station.id
+    : undefined;
 
 /** Mieux noté que la recommandation, mais que la route ne justifie pas. */
 export const topElsewhere = (plan: DayPlan): RankedStation | undefined =>

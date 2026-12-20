@@ -312,11 +312,19 @@ export interface StationForecast {
   days: DayForecast[];
 }
 
+/** Calcul d'un modèle météo : quand la prévision lue a été faite. */
+export interface ModelRun {
+  /** Nom affiché : « Météo-France », « ICON », « ECMWF » */
+  label: string;
+  /** Heure de départ du calcul (ISO, UTC) */
+  runAt: string;
+}
+
 export interface Forecast {
   generatedAt: string;
   /** Date du jour à Paris au moment du calcul */
   today: string;
-  sources: Record<string, { fetchedAt: string }>;
+  sources: Record<string, { fetchedAt: string; runs?: ModelRun[] }>;
   stations: StationForecast[];
 }
 
@@ -332,8 +340,11 @@ export interface DetailSeries {
   gustKmh: number[];
   /** Ensoleillement de l'heure, de 0 à 100 */
   sunPct: number[];
-  /** Fraîche encore skiable et hauteur totale estimée */
+  /** Poudreuse : neige fraîche restée sèche et froide (cm) */
   powderCm: number[];
+  /** Neige récente, sèche ou humide, pas encore fondue (cm) */
+  freshCm: number[];
+  /** Hauteur totale estimée (cm) */
   depthCm: (number | null)[];
   /** Position par rapport aux nuages (vide si inconnue) */
   cloudLayer: (CloudLayer | '')[];

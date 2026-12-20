@@ -1,5 +1,5 @@
 import { parisDate } from '@ou-skier/shared';
-import { useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Announcer } from '../components/Announcer';
 import { LazyMap } from '../components/LazyMap';
 import { MomentStrip } from '../components/MomentStrip';
@@ -12,9 +12,11 @@ import {
   buildMoments,
   findMoment,
   forecastAt,
+  momentSearch,
   momentSummary,
   whenLabel,
 } from '../moment';
+import { recommendedId } from '../options';
 import { usePrefs } from '../prefs';
 
 /** La carte en grand, au même moment et pour la même discipline que l'accueil. */
@@ -24,6 +26,7 @@ export const CartePage = () => {
   const { origin, practice: filter, setPractice } = usePrefs();
   const search = useSearch({ from: '/carte' });
   const now = useNow();
+  const navigate = useNavigate();
 
   if (!forecast) {
     return (
@@ -69,6 +72,17 @@ export const CartePage = () => {
         slot={moment.slot}
         window={moment.window}
         practice={filter}
+        recommended={recommendedId(moment.plan)}
+        pointed={search.s}
+        onMapTap={() => {
+          if (search.s === undefined) return;
+          void navigate({
+            to: '/carte',
+            search: momentSearch(moment),
+            replace: true,
+            resetScroll: false,
+          });
+        }}
         full
       />
     </Page>

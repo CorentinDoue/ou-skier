@@ -18,10 +18,10 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
-import { useSnowMap } from '../data';
-import { shownPractices, type PracticeFilter } from '../prefs';
+import { useOrigins, useSnowMap } from '../data';
+import { shownPractices, usePrefs, type PracticeFilter } from '../prefs';
 import { formatDay } from '../format';
-import { PIN_SIZE, numberedPins } from '../mapPins';
+import { FOCUS_SIZE, PIN_SIZE, numberedPins } from '../mapPins';
 import { formatWindow, momentSearch } from '../moment';
 import { scoreFill, scoreName } from '../scoreColor';
 import { whyOf } from '../why';
@@ -33,9 +33,9 @@ import { LoadError } from './states';
 type LayerId = 'depth' | 'fresh' | 'sky';
 
 const LAYERS: { id: LayerId; label: string }[] = [
+  { id: 'sky', label: 'Météo' },
   { id: 'depth', label: 'Neige au sol' },
   { id: 'fresh', label: 'Neige fraîche' },
-  { id: 'sky', label: 'Météo' },
 ];
 
 /** Échelles séquentielles : une seule teinte, du clair au foncé. */
@@ -146,14 +146,18 @@ const pinContent = (
   station: string,
   score: number,
   numbered: boolean,
+  focused: boolean,
 ): HTMLElement => {
   const root = document.createElement('div');
-  root.className = 'flex size-[26px] items-center justify-center';
+  root.className = 'flex size-full items-center justify-center';
   const mark = document.createElement('span');
   mark.ariaHidden = 'true';
   if (numbered) {
-    mark.className =
-      'flex size-full items-center justify-center rounded-full border-[1.5px] border-white text-xs font-semibold shadow-md tabular-nums';
+    mark.className = `flex size-full items-center justify-center rounded-full font-semibold tabular-nums ${
+      focused
+        ? 'border-3 border-primary text-sm shadow-lg ring-3 ring-white'
+        : 'border-[1.5px] border-white text-xs shadow-md'
+    }`;
     mark.textContent = String(score);
     Object.assign(mark.style, scoreFill(score));
   } else {
@@ -171,6 +175,58 @@ const pinContent = (
   return root;
 };
 
+/** Point de départ : une maison, dans la couleur de la barre du haut. */
+const departureIcon = (name: string): L.DivIcon => {
+  const root = document.createElement('div');
+  root.className =
+    'flex size-full items-center justify-center rounded-lg border-2 border-white bg-primary text-primary-content shadow-md';
+  root.innerHTML =
+    '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>';
+  const label = document.createElement('span');
+  label.className = 'sr-only';
+  label.textContent = name;
+  root.append(label);
+  return L.divIcon({
+    className: '',
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    html: root,
+  });
+};
+
+/** Où placer le départ : sa position, ou celle de la station qui sert de départ. */
+const useDepartureCoords = ():
+  { name: string; lat: number; lon: number } | undefined => {
+  const { origin } = usePrefs();
+  const station = origin.id.startsWith('station:')
+    ? STATIONS_BY_ID[origin.id.slice('station:'.length)]
+    : undefined;
+  const known =
+    origin.lat !== undefined && origin.lon !== undefined
+      ? { lat: origin.lat, lon: origin.lon }
+      : station?.coords;
+  // Départ enregistré avant l'ajout des positions : on le retrouve dans la table.
+  const { data: table } = useOrigins(known === undefined);
+  const found = table?.origins.find((item) => item.id === origin.id);
+  const coords = known ?? found;
+  return coords && { name: origin.name, lat: coords.lat, lon: coords.lon };
+};
+
+/**
+ * Ordre des pastilles, de bas en haut : points, notes (la meilleure
+ * au-dessus), départ, station mise en avant. Leaflet y ajoute la position à
+ * l'écran, d'où les grands écarts.
+ */
+const STACK = {
+  score: 1000,
+  numbered: 200_000,
+  departure: 400_000,
+  focus: 600_000,
+};
+
+/** Opacité des autres stations quand on en désigne une. */
+const DIMMED = 0.55;
+
 /** Durée d'affichage de l'aide, après un coup de molette sur la carte. */
 const HINT_MS = 1500;
 
@@ -182,6 +238,9 @@ const MapView = ({
   slot,
   window,
   practice,
+  recommended,
+  pointed,
+  onMapTap,
   full,
 }: {
   map: SnowMap;
@@ -192,12 +251,27 @@ const MapView = ({
   /** Heures du créneau choisi */
   window: HourWindow | undefined;
   practice: PracticeFilter;
+  recommended: string | undefined;
+  pointed: string | undefined;
+  onMapTap: (() => void) | undefined;
   full: boolean;
 }) => {
   const container = useRef<HTMLDivElement>(null);
   const leaflet = useRef<L.Map | null>(null);
   const overlay = useRef<L.LayerGroup | null>(null);
   const pins = useRef<L.LayerGroup | null>(null);
+  /** Redessine les pastilles en place, sans fermer la fenêtre ouverte. */
+  const redraw = useRef<(() => void) | null>(null);
+  // Derniers connus, lus au moment du dessin ou de l'appui : la carte et ses
+  // pastilles ne sont pas recréées quand ils changent.
+  const focus = pointed ?? recommended;
+  const dimmed = pointed !== undefined;
+  const focused = useRef({ focus, dimmed });
+  const tap = useRef(onMapTap);
+  useEffect(() => {
+    tap.current = onMapTap;
+  }, [onMapTap]);
+  const departure = useDepartureCoords();
   const [hint, setHint] = useState(false);
   const navigate = useNavigate();
   const { openWhy } = useDialogs();
@@ -226,6 +300,8 @@ const MapView = ({
     }).addTo(instance);
     overlay.current = L.layerGroup().addTo(instance);
     pins.current = L.layerGroup().addTo(instance);
+    // Un appui sur la carte, hors pastille, revient à la recommandation.
+    instance.on('click', () => tap.current?.());
     leaflet.current = instance;
     // La place de la carte change avec la légende, ou l'écran qu'on tourne.
     const resize = new ResizeObserver(() =>
@@ -340,7 +416,8 @@ const MapView = ({
       name: string;
       score: number;
       marker: L.Marker;
-      numbered?: boolean;
+      /** Aspect en place, pour ne redessiner que ce qui change */
+      look?: string;
     }[] = [];
     for (const item of forecast.stations) {
       const station = STATIONS_BY_ID[item.stationId];
@@ -402,37 +479,83 @@ const MapView = ({
     }
     // Les notes qui tiennent dépendent du zoom : revues à chaque changement.
     const draw = (): void => {
+      const target = entries.find(
+        (entry) => entry.id === focused.current.focus,
+      );
       const numbered = numberedPins(
         entries.map(({ id, score, marker }) => {
           const { x, y } = instance.project(marker.getLatLng());
           return { id, score, x, y };
         }),
+        target?.id,
       );
       for (const entry of entries) {
         const isNumbered = numbered.has(entry.id);
-        if (entry.numbered === isNumbered) continue;
-        entry.numbered = isNumbered;
+        const isTarget = entry === target;
+        entry.marker.setOpacity(
+          target && !isTarget && focused.current.dimmed ? DIMMED : 1,
+        );
+        const look = `${isNumbered} ${isTarget}`;
+        if (entry.look === look) continue;
+        entry.look = look;
+        const size = isTarget ? FOCUS_SIZE : PIN_SIZE;
         entry.marker.setIcon(
           L.divIcon({
             className: '',
-            iconSize: [PIN_SIZE, PIN_SIZE],
-            iconAnchor: [PIN_SIZE / 2, PIN_SIZE / 2],
-            html: pinContent(entry.name, entry.score, isNumbered),
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2],
+            html: pinContent(entry.name, entry.score, isNumbered, isTarget),
           }),
         );
-        // Les meilleures au-dessus, et toute note au-dessus des points.
         entry.marker.setZIndexOffset(
-          (isNumbered ? 200_000 : 0) + entry.score * 1000,
+          isTarget
+            ? STACK.focus
+            : (isNumbered ? STACK.numbered : 0) + entry.score * STACK.score,
         );
       }
     };
     draw();
     for (const { marker } of entries) marker.addTo(group);
     instance.on('zoomend', draw);
+    redraw.current = draw;
     return () => {
       instance.off('zoomend', draw);
+      redraw.current = null;
     };
   }, [forecast, date, slot, window, practice, navigate, openWhy]);
+
+  // La recommandation est agrandie et passe devant. Une station désignée dans
+  // une liste, ou par l'adresse, prend sa place et estompe les autres : sinon
+  // toutes les notes restent lisibles, pour comparer.
+  useEffect(() => {
+    focused.current = { focus, dimmed };
+    redraw.current?.();
+    // Hors du cadre (carte zoomée ailleurs) : ramenée à l'écran.
+    const station = focus === undefined ? undefined : STATIONS_BY_ID[focus];
+    if (!station) return;
+    const margin = FOCUS_SIZE / 2 + 4;
+    leaflet.current?.panInside([station.coords.lat, station.coords.lon], {
+      padding: [margin, margin],
+    });
+  }, [focus, dimmed]);
+
+  useEffect(() => {
+    const instance = leaflet.current;
+    if (!instance || !departure) return undefined;
+    const label = `Départ : ${departure.name}`;
+    const marker = L.marker([departure.lat, departure.lon], {
+      icon: departureIcon(label),
+      zIndexOffset: STACK.departure,
+      // Un repère, pas un bouton : hors du parcours au clavier.
+      keyboard: false,
+    })
+      .bindTooltip(label, { direction: 'top', offset: [0, -14] })
+      .addTo(instance);
+    return () => {
+      marker.remove();
+    };
+    // `full` : la carte est recréée quand il change.
+  }, [departure?.name, departure?.lat, departure?.lon, full]);
 
   // Sur grand écran, la carte prend la hauteur que laisse la fenêtre : 35rem
   // vont à l'en-tête, à la frise, au titre et à la légende de la carte, et à
@@ -450,12 +573,13 @@ const MapView = ({
         role="region"
         aria-label="Carte des stations"
         // Prioritaire : la feuille de style de Leaflet impose sa position.
-        className="absolute! inset-0"
+        // Isolée : ses couches (jusqu'à 1000) restent sous l'aide.
+        className="absolute! inset-0 isolate"
       />
       {hint && (
         <p
           aria-hidden
-          className="badge badge-neutral pointer-events-none absolute left-1/2 top-3 z-[1000] -translate-x-1/2 whitespace-nowrap"
+          className="badge badge-neutral pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap"
         >
           Ctrl ou ⌘ + molette pour zoomer
         </p>
@@ -472,6 +596,12 @@ export interface SnowMapProps {
   /** Heures de ce créneau */
   window?: HourWindow;
   practice: PracticeFilter;
+  /** Station recommandée, mise en avant d'office */
+  recommended?: string;
+  /** Station désignée (survolée, ou choisie dans une liste) */
+  pointed?: string;
+  /** Appui sur la carte, hors des pastilles */
+  onMapTap?: () => void;
   /** Page entière, tous les gestes permis ; sinon un encart dans une page */
   full?: boolean;
 }
@@ -486,10 +616,13 @@ const SnowMapSection = ({
   slot,
   window,
   practice,
+  recommended,
+  pointed,
+  onMapTap,
   full = false,
 }: SnowMapProps) => {
   const { data: map, isPending, refetch } = useSnowMap();
-  const [layer, setLayer] = useState<LayerId>('depth');
+  const [layer, setLayer] = useState<LayerId>('sky');
 
   if (!map) {
     return isPending ? (
@@ -514,7 +647,7 @@ const SnowMapSection = ({
       {mapped &&
         missingSlot &&
         'Pas encore de détail par créneau sur la carte : elle montre la journée. '}
-      Les pastilles donnent la{' '}
+      La maison marque le départ. Les pastilles donnent la{' '}
       {practice === 'all'
         ? 'meilleure note de chaque station'
         : `note de chaque station en ${PRACTICE_LABEL[practice].toLowerCase()}`}
@@ -539,6 +672,9 @@ const SnowMapSection = ({
       slot={slot}
       window={window}
       practice={practice}
+      recommended={recommended}
+      pointed={pointed}
+      onMapTap={onMapTap}
       full={full}
     />
   );

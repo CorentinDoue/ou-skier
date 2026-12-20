@@ -43,6 +43,7 @@ const buildSeries = (
     gustKmh: [],
     sunPct: [],
     powderCm: [],
+    freshCm: [],
     depthCm: [],
     cloudLayer: [],
     observedHours: 0,
@@ -58,6 +59,7 @@ const buildSeries = (
     series.gustKmh.push(Math.round(hour.gustKmh));
     series.sunPct.push(Math.round(Math.min(1, hour.sunshineS / 3600) * 100));
     series.powderCm.push(Math.round(state.powderCm));
+    series.freshCm.push(Math.round(state.freshCm));
     series.depthCm.push(depths[index] ?? null);
     series.cloudLayer.push(hour.cloudLayer ?? '');
     if (hour.observed) series.observedHours = series.tempC.length;

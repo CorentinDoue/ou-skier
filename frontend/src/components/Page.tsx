@@ -96,7 +96,7 @@ const Navbar = ({
   const { origin } = usePrefs();
   const { openDeparture, openHelp } = useDialogs();
   return (
-    <header className="sticky top-0 z-30 bg-primary pt-[env(safe-area-inset-top)] text-primary-content">
+    <header className="sticky top-0 z-header bg-primary pt-[env(safe-area-inset-top)] text-primary-content">
       <div className={`navbar mx-auto min-h-14 gap-2 px-2 py-0 ${width}`}>
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {back ? (
@@ -279,7 +279,8 @@ export const Page = ({
     <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
       <Navbar title={title} back={back} width={width} />
       {toolbar ? (
-        <main className="flex flex-1 flex-col">
+        // Contexte d'empilement propre : rien de la page ne passe sur les barres.
+        <main className="isolate flex flex-1 flex-col">
           <div
             className={`mx-auto w-full space-y-2 px-4 py-2 lg:py-3 ${width}`}
           >
@@ -290,7 +291,7 @@ export const Page = ({
         </main>
       ) : (
         <main
-          className={`mx-auto flex w-full flex-1 flex-col gap-4 px-4 py-4 ${width}`}
+          className={`isolate mx-auto flex w-full flex-1 flex-col gap-4 px-4 py-4 ${width}`}
         >
           <Heading
             text={heading}
@@ -308,7 +309,7 @@ export const Page = ({
       )}
       <nav
         aria-label="Navigation principale"
-        className="dock z-30 border-base-300 lg:hidden"
+        className="dock z-header border-base-300 lg:hidden"
       >
         {NAV.map((item) => (
           <NavLink key={item.to} item={item}>

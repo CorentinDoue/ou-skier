@@ -5,6 +5,8 @@ import type { Departure } from './planning';
 export const DEFAULT_DEPARTURE: Departure = {
   "id": "38185",
   "name": "Grenoble",
+  "lat": 45.1842,
+  "lon": 5.7155,
   "min": {
     "col-de-porte": 35,
     "lans-en-vercors": 55,

@@ -495,9 +495,12 @@ const SeriesCharts = ({
                 steps: DEPTH_STEPS,
               },
               {
+                // Neige récente, sèche ou humide : la poudreuse seule ignorait
+                // une chute tombée vers 0 °C sur un sol mouillé.
                 label: 'Fraîche',
                 color: SERIES.aqua,
-                values: series.powderCm,
+                // Fichiers publiés avant l'ajout de freshCm : repli sur la poudreuse.
+                values: series.freshCm ?? series.powderCm,
                 kind: 'line',
               },
             ]}
@@ -875,6 +878,7 @@ export const StationPage = () => {
         <NowView
           stationForecast={stationForecast}
           detail={detail}
+          forecast={forecast}
           withoutDetail={withoutDetail}
         />
       )}

@@ -166,11 +166,20 @@ describe('table des temps de route', () => {
       generatedAt: '2026-12-19T00:00:00.000Z',
       stations: ['chamrousse', 'les-saisies'],
       origins: [
-        { id: '69123', name: 'Lyon', kind: 'city' as const, min: [95, -1] },
+        {
+          id: '69123',
+          name: 'Lyon',
+          kind: 'city' as const,
+          lat: 45.758,
+          lon: 4.835,
+          min: [95, -1],
+        },
       ],
     };
     const lyon = toDeparture(table, table.origins[0]!);
     expect(lyon.min).toEqual({ chamrousse: 95 });
+    // La position suit, pour placer le départ sur la carte.
+    expect([lyon.lat, lyon.lon]).toEqual([45.758, 4.835]);
     // Les Saisies, sans itinéraire, ne sont pas proposées.
     const plan = planDay(forecast, '2026-12-19', lyon);
     expect(plan.byPractice.nordic?.station.id).toBe('chamrousse');
@@ -185,6 +194,8 @@ describe('table des temps de route', () => {
           id: '73054',
           name: 'Bourg-Saint-Maurice',
           kind: 'city' as const,
+          lat: 45.618,
+          lon: 6.769,
           min: [150, 60],
           via: { 'les-saisies': 'Hauteluce' },
         },

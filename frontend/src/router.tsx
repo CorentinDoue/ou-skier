@@ -1,4 +1,4 @@
-import { PRACTICES, type Practice } from '@ou-skier/shared';
+import { PRACTICES, STATIONS_BY_ID, type Practice } from '@ou-skier/shared';
 import {
   Outlet,
   createRootRoute,
@@ -36,8 +36,18 @@ const homeRoute = createRoute({
 const mapRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/carte',
-  // Même moment que l'accueil.
-  validateSearch: readSearch(['d', 'c'], parseMoment),
+  // Même moment que l'accueil ; station mise en avant, la recommandation par
+  // défaut.
+  validateSearch: readSearch<MomentSearch & { s?: string }>(
+    ['d', 'c', 's'],
+    (search) => ({
+      ...parseMoment(search),
+      ...(typeof search.s === 'string' &&
+      Object.hasOwn(STATIONS_BY_ID, search.s)
+        ? { s: search.s }
+        : {}),
+    }),
+  ),
   component: CartePage,
 });
 

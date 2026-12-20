@@ -1,6 +1,11 @@
-import type { DayPlan, Practice, RankedStation } from '@ou-skier/shared';
+import {
+  WORTH_IT_SCORE,
+  type DayPlan,
+  type Practice,
+  type RankedStation,
+} from '@ou-skier/shared';
 import { describe, expect, it } from 'vitest';
-import { otherPractices, topElsewhere } from './options';
+import { otherPractices, recommendedId, topElsewhere } from './options';
 
 const entry = (id: string, practice: Practice, score: number) =>
   ({ station: { id }, practice, result: { score } }) as RankedStation;
@@ -16,6 +21,17 @@ const plan: DayPlan = {
   byPractice: { nordic, piste, powder: best },
   topConditions: nordic,
 };
+
+describe('station désignée d’office sur la carte', () => {
+  it('est la recommandation, seulement si elle vaut la sortie', () => {
+    const scored = (score: number) =>
+      recommendedId({ ...plan, best: entry('la-grave', 'powder', score) });
+    expect(recommendedId(plan)).toBe('la-grave');
+    expect(scored(WORTH_IT_SCORE)).toBe('la-grave');
+    expect(scored(WORTH_IT_SCORE - 1)).toBeUndefined();
+    expect(recommendedId({ ...plan, best: undefined })).toBeUndefined();
+  });
+});
 
 describe('options sous la recommandation', () => {
   it('ne répète pas la station déjà montrée comme mieux notée', () => {

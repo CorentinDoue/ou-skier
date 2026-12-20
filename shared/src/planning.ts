@@ -34,6 +34,9 @@ export interface RankedStation {
 export interface Departure {
   id: string;
   name: string;
+  /** Position, pour la carte ; absente des départs enregistrés avant son ajout */
+  lat?: number;
+  lon?: number;
   min: Record<string, number>;
   /** Accès retenu par station, quand ce n'est pas l'accès principal */
   via?: Record<string, string>;
@@ -49,6 +52,8 @@ export interface OriginsTable {
     name: string;
     kind: 'city' | 'station';
     dept?: string;
+    lat: number;
+    lon: number;
     /** Minutes vers chaque station ; -1 si aucun itinéraire */
     min: number[];
     /** Accès retenu par station (identifiant), quand ce n'est pas le principal */
@@ -62,6 +67,8 @@ export const toDeparture = (
 ): Departure => ({
   id: origin.id,
   name: origin.name,
+  lat: origin.lat,
+  lon: origin.lon,
   min: Object.fromEntries(
     table.stations.flatMap((id, index) => {
       const minutes = origin.min[index];
