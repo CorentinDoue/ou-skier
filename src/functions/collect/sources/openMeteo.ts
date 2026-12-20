@@ -4,6 +4,7 @@ import {
   type BandId,
   type CloudLevel,
   type HourlyInput,
+  type ModelRun,
   type Station,
   type StationBandWeather,
 } from '@ou-skier/shared';
@@ -195,10 +196,71 @@ const fetchLocations = async (
  * Récupère la météo horaire de toutes les tranches d'altitude des stations,
  * puis situe chaque tranche par rapport aux nuages à courte échéance.
  */
+/**
+ * Modèle dont on donne l'heure de calcul, pour chacun des trois moyennés :
+ * celui qui sert aux deux premiers jours (la prévision de l'heure en cours).
+ * Au-delà, les modèles « seamless » passent à des modèles plus grossiers.
+ */
+const RUN_MODELS: { label: string; model: string }[] = [
+  { label: 'Météo-France', model: 'meteofrance_arome_france_hd' },
+  { label: 'ICON', model: 'dwd_icon_d2' },
+  { label: 'ECMWF', model: 'ecmwf_ifs025' },
+];
+
+/** Heure de calcul d'un modèle, d'après ses métadonnées Open-Meteo. */
+export const toModelRun = (
+  label: string,
+  meta: { last_run_initialisation_time?: number },
+): ModelRun | undefined =>
+  typeof meta.last_run_initialisation_time === 'number'
+    ? {
+        label,
+        runAt: new Date(meta.last_run_initialisation_time * 1000).toISOString(),
+      }
+    : undefined;
+
+/**
+ * Heure du dernier calcul de chaque modèle, au moment de la lecture. Un plus :
+ * une métadonnée manquante ne doit pas bloquer la météo.
+ */
+const fetchModelRuns = async (fetchImpl: typeof fetch): Promise<ModelRun[]> => {
+  const runs: ModelRun[] = [];
+  for (const { label, model } of RUN_MODELS) {
+    try {
+      const response = await fetchImpl(
+        `https://api.open-meteo.com/data/${model}/static/meta.json`,
+      );
+      if (!response.ok) continue;
+      const run = toModelRun(
+        label,
+        (await response.json()) as { last_run_initialisation_time?: number },
+      );
+      if (run) runs.push(run);
+    } catch (error) {
+      console.warn(`Heure de calcul de ${model} indisponible :`, error);
+    }
+  }
+  return runs;
+};
+
+/** Lecture Open-Meteo : météo par tranche d'altitude, et calculs utilisés. */
+export interface OpenMeteoData {
+  bands: StationBandWeather[];
+  runs: ModelRun[];
+}
+
+/** Lectures enregistrées avant l'ajout des heures de calcul : un tableau seul. */
+export const readOpenMeteoData = (
+  data: OpenMeteoData | StationBandWeather[],
+): OpenMeteoData => (Array.isArray(data) ? { bands: data, runs: [] } : data);
+
 export const fetchOpenMeteo = async (
   stations: Station[],
   fetchImpl: typeof fetch = fetch,
-): Promise<StationBandWeather[]> => {
+): Promise<OpenMeteoData> => {
+  // Lue avant la météo : un calcul paru entre les deux serait daté trop tôt,
+  // jamais trop tard.
+  const runs = await fetchModelRuns(fetchImpl);
   const points = stationPoints(stations);
   const weather: StationBandWeather[] = [];
   for (let start = 0; start < points.length; start += MAX_POINTS_PER_REQUEST) {
@@ -246,5 +308,5 @@ export const fetchOpenMeteo = async (
   } catch (error) {
     console.warn('Profil des nuages indisponible :', error);
   }
-  return weather;
+  return { bands: weather, runs };
 };

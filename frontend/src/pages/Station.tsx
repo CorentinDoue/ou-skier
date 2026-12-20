@@ -823,7 +823,11 @@ export const StationPage = () => {
       />
 
       {view === 'maintenant' && (
-        <NowView stationForecast={stationForecast} detail={detail} />
+        <NowView
+          stationForecast={stationForecast}
+          detail={detail}
+          forecast={forecast}
+        />
       )}
 
       {view === 'evolution' &&
