@@ -1362,7 +1362,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1410, high: 2355 },
     nordicAlt: 1420,
     coords: { lat: 45.3818, lon: 6.7213 },
-    driveMin: { grenoble: 135, praz: 100 },
+    driveMin: { grenoble: 110, praz: 80 },
     driveEstimated: true,
     // Saint-Martin-de-Belleville (1 443 m, hauteur de neige) et La Plagne
     // (2 120 m) : pas de poste dans la vallée de Pralognan.
@@ -1394,7 +1394,7 @@ export const STATIONS: Station[] = [
     // Fond de la vallée de Champagny, au-dessus du village. L'alpin de
     // Champagny est un accès au domaine des Arcs / La Plagne.
     coords: { lat: 45.4607, lon: 6.7437 },
-    driveMin: { grenoble: 135, praz: 100 },
+    driveMin: { grenoble: 105, praz: 80 },
     driveEstimated: true,
     // La Plagne (2 120 m, hauteur de neige) et Peisey-Nancroix (1 557 m).
     weatherPosts: [
