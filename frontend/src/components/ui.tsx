@@ -85,7 +85,7 @@ const Tip = ({ lines, children }: { lines: string[]; children: ReactNode }) => {
           <span
             role="tooltip"
             style={{ left: at.x, top: at.y }}
-            className="pointer-events-none fixed z-[2000] w-max max-w-56 -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs leading-snug text-white shadow-lg"
+            className="pointer-events-none fixed z-tooltip w-max max-w-56 -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs leading-snug text-white shadow-lg"
           >
             {lines.map((line) => (
               <span key={line} className="block">
@@ -447,7 +447,7 @@ export const Page = ({
     <div
       className={`mx-auto flex min-h-dvh flex-col ${wide ? 'max-w-2xl lg:max-w-7xl 2xl:max-w-[96rem]' : 'max-w-2xl'}`}
     >
-      <header className="sticky top-0 z-10 bg-night px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
+      <header className="sticky top-0 z-header bg-night px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             {back && (
@@ -512,7 +512,8 @@ export const Page = ({
           ))}
         </nav>
       </header>
-      <main className={`flex-1 ${flush ? '' : 'space-y-4 px-4 py-4'}`}>
+      {/* Contexte d'empilement propre : rien de la page ne passe sur l'en-tête. */}
+      <main className={`isolate flex-1 ${flush ? '' : 'space-y-4 px-4 py-4'}`}>
         {children}
       </main>
       {forecast && !flush && (

@@ -5,6 +5,14 @@
   --color-snow: #f4f7fa;
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /*
+   * Couches globales, les seules à se comparer entre elles. Le contenu des
+   * pages est isolé (`isolate` sur <main>) : les z-index posés à l'intérieur
+   * d'un composant restent locaux et ne peuvent pas passer sur l'en-tête.
+   */
+  --z-index-header: 10;
+  --z-index-tooltip: 20;
 }
 
 html {

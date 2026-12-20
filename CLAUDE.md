@@ -17,6 +17,12 @@ Lire le [README](README.md) pour le principe et les commandes.
   `shared/src/engine/score.ts`).
 - Le moteur (`shared/src/engine`) reste en fonctions pures, testées avec
   vitest. Les effets de bord (réseau, S3) restent dans `src/functions/collect`.
+- **Empilement (z-index).** Seules les couches globales nommées dans
+  `frontend/src/index.css` (`z-header`, `z-tooltip`) se comparent entre elles.
+  Le contenu des pages est isolé (`isolate` sur `<main>`) : un composant peut
+  poser un `z-10` local sans risque de passer sur l'en-tête. Ne pas ajouter
+  de valeur arbitraire (`z-[2000]`) ; une nouvelle couche globale se déclare
+  dans le thème.
 - Textes de l'interface et commentaires en français.
 
 <!-- BEGIN AWS Agent Toolkit rules -->
