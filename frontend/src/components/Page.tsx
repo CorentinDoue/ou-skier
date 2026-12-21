@@ -222,7 +222,9 @@ const Heading = ({
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-1">
-            <h1 className="text-xl font-semibold leading-snug">{text}</h1>
+            <h1 className="text-base font-semibold leading-snug sm:text-xl">
+              {text}
+            </h1>
             {action}
           </div>
         )}
