@@ -68,7 +68,8 @@ const MomentCell = ({
     selected
       ? 'border-primary bg-primary text-primary-content'
       : past
-        ? 'cursor-not-allowed border-dashed border-base-300 bg-base-200 opacity-50'
+        ? // Passé : en retrait, mais on peut encore le regarder.
+          'border-dashed border-base-300 bg-base-200 text-base-content/70 transition-colors hover:border-primary'
         : 'border-base-300 bg-base-100 transition-colors hover:border-primary'
   }`;
   const content = (
@@ -86,17 +87,7 @@ const MomentCell = ({
       </span>
     </>
   );
-  // Un créneau passé reste visible, mais n'est plus un choix.
-  return past ? (
-    <span
-      role="link"
-      aria-disabled="true"
-      aria-current={selected ? 'true' : undefined}
-      className={className}
-    >
-      {content}
-    </span>
-  ) : (
+  return (
     <Link
       to={page}
       // La liste des stations garde sa recherche et son tri.

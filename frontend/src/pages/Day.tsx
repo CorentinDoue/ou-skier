@@ -311,8 +311,6 @@ export const DayPage = () => {
               ...slots.map((item) => ({
                 id: `${item.slot!}` as const,
                 label: SLOT_SHORT[item.slot!] ?? '',
-                // Comme dans la frise : visible, mais ce n'est plus un choix.
-                disabled: isPast(item, now),
               })),
             ]}
             value={when.slot === undefined ? 'jour' : `${when.slot}`}
