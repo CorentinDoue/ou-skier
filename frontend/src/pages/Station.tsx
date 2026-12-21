@@ -56,6 +56,7 @@ import {
   ConfidenceTag,
   ScoreBadge,
   SlotStrip,
+  WarningLine,
 } from '../components/ui';
 import { useForecast, useStationDetail } from '../data';
 import { isWeekend, stationMoment } from '../moment';
@@ -63,6 +64,7 @@ import { usePrefs, type PracticeFilter } from '../prefs';
 import { formatDay, formatTemp } from '../format';
 import { useNow, useWideScreen } from '../hooks';
 import type { StationView } from '../router';
+import { FREEZE, RAIN, THAW, WIND } from '../weatherColors';
 import { bandFor, whyOf } from '../why';
 import { NowView } from './StationNow';
 
@@ -132,14 +134,14 @@ const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', {
 const shortDay = (date: string): string =>
   SHORT_DAY.format(new Date(`${date}T00:00:00Z`));
 
-/** Température : rouge au-dessus de zéro (la neige se dégrade), vert en dessous. */
+/** Température : orange au-dessus de zéro (la neige se dégrade), bleu en dessous. */
 const TEMP_STEPS: ColorSteps = [
-  { from: -Infinity, color: '#16a34a' },
-  { from: 0, color: '#dc2626' },
+  { from: -Infinity, color: FREEZE.line },
+  { from: 0, color: THAW.line },
 ];
 const TEMP_ZONES: ChartZone[] = [
-  { to: 0, color: '#f0fdf4', swatch: '#16a34a', label: 'gel' },
-  { from: 0, color: '#fef2f2', swatch: '#dc2626', label: 'dégel' },
+  { to: 0, color: FREEZE.zone, swatch: FREEZE.line, label: 'gel' },
+  { from: 0, color: THAW.zone, swatch: THAW.line, label: 'dégel' },
 ];
 
 /** Intensité des chutes de neige (cm par heure), du flocon à la grosse chute. */
@@ -156,9 +158,9 @@ const SNOW_LEGEND = [
 
 /** Intensité de la pluie (mm par heure) : faible < 2, modérée 2–7, forte > 7. */
 const RAIN_INTENSITY = gradientColor([
-  [0.2, '#fed7aa'],
-  [2, '#f97316'],
-  [7, '#9a3412'],
+  [0.2, '#c4b5fd'],
+  [2, '#7c5cf0'],
+  [7, '#4c1d95'],
 ]);
 const RAIN_LEGEND = [
   { color: RAIN_INTENSITY(0.5), label: 'faible (< 2 mm/h)' },
@@ -196,31 +198,36 @@ const GUST = {
   closed: SCORING.liftClosedGustKmh,
 };
 const GUST_STEPS: ColorSteps = [
-  { from: -Infinity, color: '#16a34a' },
-  { from: GUST.windy, color: '#d97706' },
-  { from: GUST.warn, color: '#ea580c' },
-  { from: GUST.closed, color: '#dc2626' },
+  { from: -Infinity, color: WIND.calm.line },
+  { from: GUST.windy, color: WIND.fresh.line },
+  { from: GUST.warn, color: WIND.strong.line },
+  { from: GUST.closed, color: WIND.storm.line },
 ];
 const WIND_ZONES: ChartZone[] = [
-  { to: GUST.windy, color: '#f0fdf4', swatch: '#16a34a', label: 'calme' },
+  {
+    to: GUST.windy,
+    color: WIND.calm.zone,
+    swatch: WIND.calm.line,
+    label: 'calme',
+  },
   {
     from: GUST.windy,
     to: GUST.warn,
-    color: '#fffbeb',
-    swatch: '#d97706',
+    color: WIND.fresh.zone,
+    swatch: WIND.fresh.line,
     label: 'venté',
   },
   {
     from: GUST.warn,
     to: GUST.closed,
-    color: '#fff7ed',
-    swatch: '#ea580c',
+    color: WIND.strong.zone,
+    swatch: WIND.strong.line,
     label: `remontées menacées (> ${GUST.warn} km/h)`,
   },
   {
     from: GUST.closed,
-    color: '#fef2f2',
-    swatch: '#dc2626',
+    color: WIND.storm.zone,
+    swatch: WIND.storm.line,
     label: `fermetures probables (> ${GUST.closed} km/h)`,
   },
 ];
@@ -249,16 +256,12 @@ const SeriesCharts = ({
   // sur maintenant à l'ouverture et à chaque changement d'altitude.
   const scroller = useRef<HTMLDivElement>(null);
   const wide = useWideScreen();
-  // Sous grand écran, graphiques à l'échelle 1 sur une largeur fixe qui défile.
+  // Sous grand écran, graphiques sur une largeur fixe qui défile.
   const size = wide ? {} : { pixelWidth: SCROLL_WIDTH_PX };
   const [view, setView] = useState<number>();
-  // Pleine largeur même en grand écran : dessiné à l'échelle 1, aligné sur
-  // les libellés du bandeau météo.
-  const altitudeSize = wide
-    ? view
-      ? { pixelWidth: view, axisWidth: 120 }
-      : {}
-    : size;
+  // Pleine largeur même en grand écran : aligné sur les libellés du bandeau
+  // météo.
+  const altitudeSize = wide ? { axisWidth: 120 } : size;
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
@@ -464,24 +467,6 @@ const SeriesCharts = ({
           <TimeChart
             {...shared}
             {...size}
-            title="Pluie"
-            unit="mm par heure"
-            emptyLabel="Pas de pluie sur la période"
-            series={[
-              {
-                label: 'Pluie',
-                color: SERIES.orange,
-                values: series.rainMm,
-                kind: 'bar',
-                barColor: RAIN_INTENSITY,
-              },
-            ]}
-          >
-            <ChartLegend items={RAIN_LEGEND} />
-          </TimeChart>
-          <TimeChart
-            {...shared}
-            {...size}
             title="Neige au sol estimée"
             unit="cm"
             includeZero
@@ -521,13 +506,31 @@ const SeriesCharts = ({
               },
               {
                 label: 'Rafales',
-                color: '#ea580c',
+                color: WIND.strong.line,
                 values: series.gustKmh,
                 kind: 'line',
                 steps: GUST_STEPS,
               },
             ]}
           />
+          <TimeChart
+            {...shared}
+            {...size}
+            title="Pluie"
+            unit="mm par heure"
+            emptyLabel="Pas de pluie sur la période"
+            series={[
+              {
+                label: 'Pluie',
+                color: RAIN,
+                values: series.rainMm,
+                kind: 'bar',
+                barColor: RAIN_INTENSITY,
+              },
+            ]}
+          >
+            <ChartLegend items={RAIN_LEGEND} />
+          </TimeChart>
         </div>
       </div>
     </Card>
@@ -704,11 +707,7 @@ const DayBlock = ({
                 · neige {result.snowScore} · météo {result.weatherScore}
               </p>
               <SlotStrip station={station} day={day} practice={practice} />
-              {result.warnings.map((warning) => (
-                <p key={warning} className="text-amber-800">
-                  {warning}
-                </p>
-              ))}
+              <WarningLine warnings={result.warnings} />
             </div>
           );
         })}

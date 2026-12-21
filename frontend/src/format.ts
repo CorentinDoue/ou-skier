@@ -13,13 +13,13 @@ export const capitalize = (text: string): string =>
 export const formatDay = (date: string): string =>
   capitalize(DAY_FORMAT.format(new Date(`${date}T00:00:00Z`)));
 
-/** Temps de route : « 50 min », « 2 h 15 ». */
+/** Temps de route : « 50 min », « 2 h 15 », d'un seul tenant en fin de ligne. */
 export const formatDrive = (minutes: number): string => {
   if (minutes === 0) return 'Sur place';
   const rest = minutes % 60;
   return minutes < 60
-    ? `${minutes} min`
-    : `${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${String(rest).padStart(2, '0')}`}`;
+    ? `${minutes}\u00a0min`
+    : `${Math.floor(minutes / 60)}\u00a0h${rest === 0 ? '' : `\u00a0${String(rest).padStart(2, '0')}`}`;
 };
 
 /** « 2 h 15 de route, par Vaujany » ; « Sur place » sans route à faire. */

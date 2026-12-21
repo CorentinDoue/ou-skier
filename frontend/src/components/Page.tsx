@@ -14,7 +14,15 @@ import { navSearch, parentOf, sectionOf, type Section } from '../navigation';
 import { usePrefs } from '../prefs';
 import { useTripleTap } from '../variant';
 import { useDialogs } from './dialogs';
-import { BackIcon, ListIcon, MapIcon, PinIcon, PracticeIcon } from './icons';
+import {
+  BackIcon,
+  ChevronIcon,
+  ClockIcon,
+  ListIcon,
+  MapIcon,
+  PinIcon,
+  PracticeIcon,
+} from './icons';
 import { LoadError, Loader } from './states';
 
 /** Entrées de la navigation : barre du bas sur téléphone, du haut au-delà. */
@@ -123,9 +131,11 @@ const Navbar = ({
           <ul className="menu menu-horizontal gap-1 p-0 text-base">
             {NAV.map((item) => (
               <li key={item.to}>
+                {/* `outline-solid` : le menu de daisyUI efface le style du contour,
+                    et avec lui la marque du clavier. */}
                 <NavLink
                   item={item}
-                  className="text-primary-content hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-primary-content aria-[current]:bg-white/20"
+                  className="text-primary-content hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-content focus-visible:outline-solid aria-[current]:bg-white/20"
                 >
                   {item.icon}
                   {item.label}
@@ -144,7 +154,7 @@ const Navbar = ({
             <PinIcon />
             <span className="sr-only">Départ : </span>
             <span className="max-w-[9rem] truncate">{origin.name}</span>
-            <span aria-hidden>▾</span>
+            <ChevronIcon size={16} />
             <span className="sr-only"> (changer)</span>
           </button>
           <button
@@ -165,7 +175,7 @@ const Navbar = ({
 const Footer = () => {
   const { openHelp } = useDialogs();
   return (
-    <footer className="footer gap-x-6 gap-y-2 px-4 pb-4 text-xs text-base-content/70 sm:footer-horizontal">
+    <footer className="footer gap-x-6 gap-y-2 px-4 pb-4 text-xs text-base-content/70 sm:flex sm:flex-row">
       <button
         type="button"
         aria-haspopup="dialog"
@@ -236,9 +246,11 @@ const Heading = ({
       </div>
       {/* Toujours présent, même vide : un bandeau qui arrive est annoncé. */}
       <div role="status">
+        {/* Une information datée, plus discrète qu'un avertissement du moteur. */}
         {warning && (
-          <p className="alert alert-warning mt-2 px-4 py-2 text-sm">
-            {warning}
+          <p className="alert alert-warning alert-soft mt-2 gap-2 border-warning/40 px-4 py-2 text-sm text-base-content">
+            <ClockIcon />
+            <span>{warning}</span>
           </p>
         )}
       </div>

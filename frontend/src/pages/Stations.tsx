@@ -102,7 +102,7 @@ const DayStrip = ({
             }`,
         )
         .join(' ; ')}`}
-      className="grid max-w-96 grid-cols-7 gap-1 text-center text-[11px] leading-4 tabular-nums"
+      className="grid max-w-96 grid-cols-7 gap-1 text-center text-xs leading-4 tabular-nums"
     >
       {cells.map(({ date, score, snow, sky }) => {
         const weekend = isWeekend(date);
@@ -169,7 +169,7 @@ const StationItem = ({
   practices: Practice[];
   onFavorite: () => void;
 }) => (
-  <li className="card min-w-0 border border-base-300 bg-base-100 py-2 pl-1 pr-3">
+  <li className="card min-w-0 border border-base-300 bg-base-100 py-2 pl-1 pr-3 transition-colors hover:border-primary">
     <div className="flex items-center gap-1">
       <FavoriteButton
         station={station}

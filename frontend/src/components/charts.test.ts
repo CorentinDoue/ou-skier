@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  axisNumber,
   chartSummary,
   niceStep,
   onHourlyAxis,
@@ -29,6 +30,15 @@ describe('graphiques', () => {
     expect(niceStep(1300)).toBe(500);
     expect(niceStep(16)).toBe(5);
     expect(niceStep(60)).toBe(20);
+  });
+
+  it('écrit les graduations comme le reste du site', () => {
+    expect(axisNumber(0.2)).toBe('0,2');
+    expect(axisNumber(-15)).toBe('−15');
+    // Une altitude tient dans la marge : pas d'espace des milliers.
+    expect(axisNumber(2500)).toBe('2500');
+    // −0,6 + 3 × 0,2 finit juste sous zéro.
+    expect(axisNumber(-0.6 + 0.2 + 0.2 + 0.2)).toBe('0');
   });
 
   it('place des valeurs de six heures sur l’axe horaire', () => {
@@ -108,6 +118,16 @@ describe('résumés des graphiques', () => {
       ),
     ).toBe(
       'Météo : 7 cm de neige et 1 mm de pluie sur la période, ciel le plus fréquent : couvert.',
+    );
+  });
+
+  it('ne compte pas la nuit dans le ciel le plus fréquent', () => {
+    const dry = [{ snowCm: 0, rainMm: 0 }];
+    expect(stripSummary(dry, ['night', 'night', 'night', 'sun'])).toMatch(
+      /ciel le plus fréquent : soleil\.$/,
+    );
+    expect(stripSummary(dry, ['night'])).toBe(
+      'Météo : 0 cm de neige et 0 mm de pluie sur la période.',
     );
   });
 });

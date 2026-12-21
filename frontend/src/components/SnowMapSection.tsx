@@ -24,6 +24,7 @@ import { formatDay } from '../format';
 import { FOCUS_SIZE, PIN_SIZE, numberedPins } from '../mapPins';
 import { formatWindow, momentSearch } from '../moment';
 import { scoreFill, scoreName } from '../scoreColor';
+import { RAIN } from '../weatherColors';
 import { whyOf } from '../why';
 import { useDialogs } from './dialogs';
 import { MAP_ERROR, MapLoader } from './LazyMap';
@@ -58,7 +59,7 @@ const SKY_COLOR: Record<SkyKind, string> = {
   partly: '#f7d27a',
   cloud: '#8793a3',
   snow: '#ffffff',
-  rain: '#6a4ce2',
+  rain: RAIN,
   fog: '#8793a3',
   above: '#f7d27a',
 };
@@ -717,7 +718,7 @@ const SnowMapSection = ({
           <Link
             to="/carte"
             search={momentSearch({ date, slot })}
-            className="link text-sm"
+            className="link inline-flex min-h-6 items-center text-sm"
           >
             Agrandir
           </Link>

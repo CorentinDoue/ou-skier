@@ -47,7 +47,7 @@ import {
   type Row,
 } from '../ranking';
 import { sharedWarnings } from '../warnings';
-import { bandFor, whyOf } from '../why';
+import { bandFor, reasonsBeside, whyOf } from '../why';
 
 /**
  * Une station du classement : la note, le nom, la route, puis les conditions
@@ -104,7 +104,10 @@ const StationRow = ({
                     lirait comme la discipline. */}
                 · Neige : {SURFACE_LABEL[result.surface].toLowerCase()}
                 <span className="hidden lg:inline">
-                  {result.reasons.slice(1).map((reason) => ` · ${reason}`)}
+                  {/* La fraîche et la température sont dans les colonnes. */}
+                  {reasonsBeside(result.reasons.slice(1)).map(
+                    (reason) => ` · ${reason}`,
+                  )}
                 </span>
               </span>
             )}
@@ -116,7 +119,7 @@ const StationRow = ({
         </div>
         {/* Sur grand écran, la place permet de comparer sans déplier. */}
         <div className="hidden w-96 shrink-0 lg:block">
-          <Conditions band={band} window={when.window} />
+          <Conditions band={band} window={when.window} aligned />
         </div>
         <button
           type="button"
@@ -239,8 +242,12 @@ export const DayPage = () => {
   /** Flèche vers un jour voisin, au même créneau s'il y existe encore. */
   const dayLink = (day: When[] | undefined, side: 'previous' | 'next') => {
     const name = side === 'previous' ? 'Jour précédent' : 'Jour suivant';
-    const arrow = side === 'previous' ? '‹' : '›';
-    const className = 'btn join-item px-4 text-xl';
+    const arrow = (
+      <ChevronIcon
+        className={side === 'previous' ? 'rotate-90' : '-rotate-90'}
+      />
+    );
+    const className = 'btn join-item px-4';
     const target = day?.[0];
     if (!day || !target) {
       return (

@@ -1,17 +1,20 @@
-import { SKY_LABEL, type SkyKind, type Surface } from '@ou-skier/shared';
+import type { SkyKind, Surface } from '@ou-skier/shared';
 import type { ReactNode } from 'react';
+import { HOUR_SKY_LABEL, type HourSky } from '../hourSky';
+import { RAIN, SNOWFALL } from '../weatherColors';
 import { ChartLegend, STICKY_LEFT } from './charts';
 import { SkyIcon } from './icons';
 
 /** Couleur d'une heure selon son ciel : du jaune soleil au gris des nuages. */
-export const SKY_COLOR: Record<SkyKind, string> = {
+export const SKY_COLOR: Record<HourSky, string> = {
   sun: '#facc15',
   partly: '#fde68a',
   above: '#fef3c7',
   cloud: '#cbd5e1',
   fog: '#64748b',
-  snow: '#3b82f6',
-  rain: '#f97316',
+  snow: SNOWFALL,
+  rain: RAIN,
+  night: '#1e293b',
 };
 
 /** Neige du jour, en court, avec sa couleur. */
@@ -23,9 +26,9 @@ const SURFACE: Record<
   freshPacked: { label: 'Fraîche', background: '#bae6fd', color: '#082f49' },
   packed: { label: 'Tassée', background: '#e2e8f0', color: '#1e293b' },
   spring: { label: 'Transformée', background: '#fde68a', color: '#451a03' },
-  hard: { label: 'Regelée', background: '#ddd6fe', color: '#2e1065' },
+  hard: { label: 'Regelée', background: '#cbd5e1', color: '#0f172a' },
   wet: { label: 'Humide', background: '#fed7aa', color: '#431407' },
-  rain: { label: 'Pluie', background: '#fecaca', color: '#450a0a' },
+  rain: { label: 'Pluie', background: '#ddd6fe', color: '#2e1065' },
 };
 
 export interface StripDay {
@@ -39,18 +42,22 @@ export interface StripDay {
   rainMm: number;
 }
 
-/** Le bandeau en une phrase : cumuls, et ciel le plus fréquent. */
+/** Le bandeau en une phrase : cumuls, et ciel le plus fréquent hors nuit. */
 export const stripSummary = (
   days: Pick<StripDay, 'snowCm' | 'rainMm'>[],
-  hourSkies: SkyKind[],
+  hourSkies: HourSky[],
 ): string => {
   const total = (pick: 'snowCm' | 'rainMm'): number =>
     Math.round(days.reduce((sum, day) => sum + day[pick], 0));
-  const counts = new Map<SkyKind, number>();
-  for (const sky of hourSkies) counts.set(sky, (counts.get(sky) ?? 0) + 1);
+  const counts = new Map<HourSky, number>();
+  for (const sky of hourSkies) {
+    if (sky !== 'night') counts.set(sky, (counts.get(sky) ?? 0) + 1);
+  }
   const [main] = [...counts].sort((a, b) => b[1] - a[1]);
   return `Météo : ${total('snowCm')} cm de neige et ${total('rainMm')} mm de pluie sur la période${
-    main ? `, ciel le plus fréquent : ${SKY_LABEL[main[0]].toLowerCase()}` : ''
+    main
+      ? `, ciel le plus fréquent : ${HOUR_SKY_LABEL[main[0]].toLowerCase()}`
+      : ''
   }.`;
 };
 
@@ -101,7 +108,7 @@ export const WeatherStrip = ({
 }: {
   hours: number;
 
-  hourSkies: SkyKind[];
+  hourSkies: HourSky[];
   days: StripDay[];
   nowIndex: number;
   observedHours: number;
@@ -146,7 +153,7 @@ export const WeatherStrip = ({
         </span>
         {hover !== null && hourSkies[hover] && (
           <span className="text-base-content/70">
-            {SKY_LABEL[hourSkies[hover]]}
+            {HOUR_SKY_LABEL[hourSkies[hover]]}
           </span>
         )}
       </figcaption>
@@ -200,7 +207,7 @@ export const WeatherStrip = ({
             )}
             {row('snow', (day) =>
               day.snowCm >= 1 ? (
-                <span className="truncate text-xs font-semibold tabular-nums text-blue-700">
+                <span className="truncate text-xs font-semibold tabular-nums text-secondary">
                   {`+${Math.round(day.snowCm)} cm`}
                 </span>
               ) : (
@@ -209,7 +216,7 @@ export const WeatherStrip = ({
             )}
             {row('rain', (day) =>
               day.rainMm >= 1 ? (
-                <span className="truncate text-xs font-semibold tabular-nums text-orange-700">
+                <span className="truncate text-xs font-semibold tabular-nums text-violet-700">
                   {`${Math.round(day.rainMm)} mm`}
                 </span>
               ) : (
@@ -260,9 +267,12 @@ export const WeatherStrip = ({
         </div>
       </div>
       <ChartLegend
-        items={(Object.keys(SKY_COLOR) as SkyKind[])
+        items={(Object.keys(SKY_COLOR) as HourSky[])
           .filter((sky) => used.has(sky))
-          .map((sky) => ({ color: SKY_COLOR[sky], label: SKY_LABEL[sky] }))}
+          .map((sky) => ({
+            color: SKY_COLOR[sky],
+            label: HOUR_SKY_LABEL[sky],
+          }))}
       />
     </figure>
   );

@@ -2,7 +2,7 @@ import { AVALANCHE_LABEL, PRACTICE_LABEL } from '@ou-skier/shared';
 import { Link, useLocation } from '@tanstack/react-router';
 import { scoreBand } from '../scoreColor';
 import { LOWERS_SCORE, type WhyDetails } from '../why';
-import { AvalancheTag, ConfidenceTag, ScoreBadge } from './ui';
+import { AvalancheTag, ConfidenceTag, ScoreBadge, Warnings } from './ui';
 
 const SubScore = ({
   name,
@@ -84,14 +84,7 @@ export const WhyContent = ({
           ))}
         </ul>
       )}
-      {result.warnings.map((warning) => (
-        <p
-          key={warning}
-          className="alert alert-warning alert-soft text-base-content"
-        >
-          {warning}
-        </p>
-      ))}
+      <Warnings warnings={result.warnings} />
       {pathname !== `/station/${station.id}` && (
         <Link
           to="/station/$id"

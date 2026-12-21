@@ -23,11 +23,13 @@ import type { StationView } from '../router';
 import { scoreBand } from '../scoreColor';
 import { warningsOf } from '../warnings';
 import { whyOf } from '../why';
+import { ChevronIcon, ExternalIcon } from './icons';
 import { AvalancheLabel, ConfidenceTag, ScoreBadge, Warnings } from './ui';
 
+/** L'orange plein est réservé au risque d'avalanche, affiché juste à côté. */
 const OPENING_BADGE = {
   open: 'badge-success',
-  partial: 'badge-warning',
+  partial: 'badge-soft badge-warning border-warning text-base-content',
   closed: 'badge-neutral',
 } as const;
 
@@ -59,7 +61,7 @@ const StationLinks = ({ station }: { station: Station }) => {
           rel="noreferrer"
           className="btn btn-outline"
         >
-          Webcams <span aria-hidden>↗</span>
+          Webcams <ExternalIcon />
         </a>
       )}
       {more.length > 0 && (
@@ -71,7 +73,7 @@ const StationLinks = ({ station }: { station: Station }) => {
             className="btn"
             style={{ anchorName: '--plus-de-liens' } as CSSProperties}
           >
-            Plus de liens <span aria-hidden>▾</span>
+            Plus de liens <ChevronIcon size={16} />
           </button>
           <ul
             id="plus-de-liens"
@@ -87,7 +89,7 @@ const StationLinks = ({ station }: { station: Station }) => {
                   rel="noreferrer"
                   className="min-h-11 items-center"
                 >
-                  {label} <span aria-hidden>↗</span>
+                  {label} <ExternalIcon />
                 </a>
               </li>
             ))}
@@ -169,114 +171,122 @@ export const Verdict = ({
             {opening.label}
           </p>
         )}
-        {day ? (
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <ScoreBadge
-                score={result?.score}
-                size="xl"
-                why={whyOf(station, main, day, when)}
-              />
-              <p className="leading-tight">
-                <span className="block text-lg font-semibold">
-                  {capitalize(PRACTICE_SHORT[main])}
-                </span>
-                {result && (
-                  <span aria-hidden className="text-sm">
-                    {scoreBand(result.score).label}
-                  </span>
+        {/* Sur grand écran, deux colonnes : les faits à gauche, ce qui les
+            explique à droite. L'ordre de lecture reste celui du téléphone. */}
+        <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:space-y-0">
+          <div className="space-y-3">
+            {day ? (
+              <div className="flex items-center justify-between gap-3 lg:justify-start lg:gap-12">
+                <div className="flex items-center gap-3">
+                  <ScoreBadge
+                    score={result?.score}
+                    size="xl"
+                    why={whyOf(station, main, day, when)}
+                  />
+                  <p className="leading-tight">
+                    <span className="block text-lg font-semibold">
+                      {capitalize(PRACTICE_SHORT[main])}
+                    </span>
+                    {result && (
+                      <span aria-hidden className="text-sm">
+                        {scoreBand(result.score).label}
+                      </span>
+                    )}
+                  </p>
+                </div>
+                {others.length > 0 && (
+                  <ul className="flex gap-4">
+                    {others.map((id) => (
+                      <li key={id} className="flex flex-col items-center gap-1">
+                        <ScoreBadge
+                          score={day.practices[id]?.score}
+                          size="lg"
+                          why={whyOf(station, id, day, when)}
+                        />
+                        <span className="text-xs">
+                          {capitalize(PRACTICE_SHORT[id])}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <p>Pas encore de prévision pour ce moment.</p>
+            )}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <p>
+                {drive === undefined ? (
+                  `Pas d’itinéraire connu depuis ${origin.name}`
+                ) : drive === 0 ? (
+                  'Sur place'
+                ) : (
+                  <>
+                    <span className="font-semibold">{formatDrive(drive)}</span>{' '}
+                    de route depuis {origin.name}
+                    {via && `, par ${via}`}
+                  </>
                 )}
               </p>
-            </div>
-            {others.length > 0 && (
-              <ul className="flex gap-4">
-                {others.map((id) => (
-                  <li key={id} className="flex flex-col items-center gap-1">
-                    <ScoreBadge
-                      score={day.practices[id]?.score}
-                      size="lg"
-                      why={whyOf(station, id, day, when)}
-                    />
-                    <span className="text-xs">
-                      {capitalize(PRACTICE_SHORT[id])}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : (
-          <p>Pas encore de prévision pour ce moment.</p>
-        )}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <p>
-            {drive === undefined ? (
-              `Pas d’itinéraire connu depuis ${origin.name}`
-            ) : drive === 0 ? (
-              'Sur place'
-            ) : (
-              <>
-                <span className="font-semibold">{formatDrive(drive)}</span> de
-                route depuis {origin.name}
-                {via && `, par ${via}`}
-              </>
-            )}
-          </p>
-          {risk > 0 && <AvalancheLabel risk={risk} altM={riskBand?.altM} />}
-          {opening && !closed && (
-            <span
-              className={`badge font-semibold ${OPENING_BADGE[opening.status]}`}
-            >
-              {opening.label}
-            </span>
-          )}
-        </div>
-        {best &&
-          (best.slot === when.slot ? (
-            <p className="text-sm">
-              C’est le meilleur créneau{' '}
-              {best.remaining ? 'restant' : 'de la journée'} en{' '}
-              {PRACTICE_SHORT[main]}.
-            </p>
-          ) : (
-            <Link
-              to="/station/$id"
-              params={{ id: station.id }}
-              search={{
-                ...momentSearch({ date: when.date, slot: best.slot }),
-                ...(view === 'maintenant' ? {} : { v: view }),
-              }}
-              replace
-              resetScroll={false}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-base-200 px-3 text-sm hover:bg-base-300"
-            >
-              <span>
-                Meilleur créneau {best.remaining && 'restant '}en{' '}
-                {PRACTICE_SHORT[main]} :{' '}
-                <span className="font-semibold">
-                  {SLOT_SPOKEN[best.slot]}, {formatWindow(best.window)}
+              {risk > 0 && <AvalancheLabel risk={risk} altM={riskBand?.altM} />}
+              {opening && !closed && (
+                <span
+                  className={`badge font-semibold ${OPENING_BADGE[opening.status]}`}
+                >
+                  {opening.label}
                 </span>
-              </span>
-              <ScoreBadge score={best.score} size="sm" />
-            </Link>
-          ))}
-        {result && result.reasons.length > 0 && (
-          <p className="text-sm">{result.reasons.join(' · ')}</p>
-        )}
-        <Warnings
-          warnings={warnings.map((warning) => warning.text)}
-          scope={(text) => {
-            const practices =
-              warnings.find((warning) => warning.text === text)?.practices ??
-              [];
-            return practices.length === offered.length
-              ? undefined
-              : capitalize(
-                  practices.map((id) => PRACTICE_SHORT[id]).join(', '),
-                );
-          }}
-        />
-        <StationLinks station={station} />
+              )}
+            </div>
+            {best &&
+              (best.slot === when.slot ? (
+                <p className="text-sm">
+                  C’est le meilleur créneau{' '}
+                  {best.remaining ? 'restant' : 'de la journée'} en{' '}
+                  {PRACTICE_SHORT[main]}.
+                </p>
+              ) : (
+                <Link
+                  to="/station/$id"
+                  params={{ id: station.id }}
+                  search={{
+                    ...momentSearch({ date: when.date, slot: best.slot }),
+                    ...(view === 'maintenant' ? {} : { v: view }),
+                  }}
+                  replace
+                  resetScroll={false}
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-base-200 px-3 text-sm hover:bg-base-300"
+                >
+                  <span>
+                    Meilleur créneau {best.remaining && 'restant '}en{' '}
+                    {PRACTICE_SHORT[main]}&nbsp;:{' '}
+                    <span className="font-semibold">
+                      {SLOT_SPOKEN[best.slot]}, {formatWindow(best.window)}
+                    </span>
+                  </span>
+                  <ScoreBadge score={best.score} size="sm" />
+                </Link>
+              ))}
+          </div>
+          <div className="space-y-3">
+            {result && result.reasons.length > 0 && (
+              <p className="text-sm">{result.reasons.join(' · ')}</p>
+            )}
+            <Warnings
+              warnings={warnings.map((warning) => warning.text)}
+              scope={(text) => {
+                const practices =
+                  warnings.find((warning) => warning.text === text)
+                    ?.practices ?? [];
+                return practices.length === offered.length
+                  ? undefined
+                  : capitalize(
+                      practices.map((id) => PRACTICE_SHORT[id]).join(', '),
+                    );
+              }}
+            />
+            <StationLinks station={station} />
+          </div>
+        </div>
       </div>
       <details className="collapse collapse-arrow rounded-t-none border-t border-base-300">
         <summary className="collapse-title min-h-0 px-4 py-3 text-sm font-medium">

@@ -1,6 +1,7 @@
 import { parisDate, skyOf } from '@ou-skier/shared';
 import { Link } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, type PointerEvent } from 'react';
+import { capitalize } from '../format';
 import {
   SLOT_SHORT,
   dayLabel,
@@ -127,7 +128,7 @@ const groupDays = (days: StripMoment[][], today: string): Group[] => {
     if (!first) continue;
     const weekend = isWeekend(first.date);
     if (first.slot !== undefined) {
-      const caption = `${dayLabel(first.date, today)}${weekend ? ' · week-end' : ''}`;
+      const caption = `${capitalize(dayLabel(first.date, today))}${weekend ? ' · week-end' : ''}`;
       groups.push({ caption, weekend, days: [moments] });
       continue;
     }
@@ -207,7 +208,7 @@ export const MomentStrip = ({
                 moment={moment}
                 name={
                   moment.slot === undefined
-                    ? dayLabel(moment.date, today)
+                    ? capitalize(dayLabel(moment.date, today))
                     : (SLOT_SHORT[moment.slot] ?? '')
                 }
                 selected={

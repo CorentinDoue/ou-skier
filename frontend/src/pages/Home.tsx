@@ -13,7 +13,13 @@ import {
 } from '@ou-skier/shared';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { MapIcon, PinIcon, PracticeIcon, SkyIcon } from '../components/icons';
+import {
+  ChevronIcon,
+  MapIcon,
+  PinIcon,
+  PracticeIcon,
+  SkyIcon,
+} from '../components/icons';
 import { LazyMap } from '../components/LazyMap';
 import { Announcer } from '../components/Announcer';
 import { MomentStrip } from '../components/MomentStrip';
@@ -83,11 +89,12 @@ const LabelledConditions = ({
         Fraîche{' '}
         <span className="font-semibold">
           {Math.round(band.powderCm)}&nbsp;cm
-        </span>
+        </span>{' '}
+        à&nbsp;{band.altM}&nbsp;m
       </li>
-      <li>à {band.altM}&nbsp;m</li>
       {band.avalancheRisk !== undefined && (
-        <li>
+        // Toujours sa propre ligne : le risque ne suit pas une autre mesure.
+        <li className="basis-full">
           <AvalancheLabel risk={band.avalancheRisk} />
         </li>
       )}
@@ -138,7 +145,7 @@ const OptionRow = ({
   onPoint: Point;
 }) => (
   <li
-    className="list-row items-center gap-3 px-4 py-2.5"
+    className="list-row items-center gap-3 px-4 py-2.5 transition-colors hover:bg-base-200/60"
     {...pointing(onPoint, entry.station.id)}
   >
     <ScoreBadge
@@ -170,9 +177,7 @@ const OptionRow = ({
       </div>
     </div>
     <MapPinLink station={entry.station} moment={moment} />
-    <span aria-hidden className="hidden text-base-content/70 lg:inline">
-      ›
-    </span>
+    <ChevronIcon className="-rotate-90 text-base-content/70 max-lg:hidden" />
   </li>
 );
 
@@ -201,7 +206,7 @@ const NextWindow = ({
       className="flex items-center gap-3 rounded-xl bg-base-200 px-3 py-2.5 text-sm hover:bg-base-300 focus-visible:outline-2 focus-visible:outline-primary"
     >
       <span className="min-w-0 flex-1">
-        Prochaine bonne fenêtre :{' '}
+        Prochaine bonne fenêtre&nbsp;:{' '}
         <span className="font-semibold">
           {whenLabel(next.date, next.slot, today)} — {best.station.name}
         </span>
@@ -282,12 +287,12 @@ const DayCard = ({
         {!worthIt && (
           <>
             <p className="text-lg font-semibold leading-snug">
-              Rien de convaincant {whenLabel(date, slot, today)} : mieux vaut
-              attendre.
+              Rien de convaincant {whenLabel(date, slot, today)}&nbsp;: mieux
+              vaut attendre.
             </p>
             <NextWindow next={next} today={today} />
             <p className="text-sm text-base-content/70">
-              Le moins mauvais choix :
+              Le moins mauvais choix&nbsp;:
             </p>
           </>
         )}
@@ -374,7 +379,7 @@ const DayCard = ({
 
       {top && (
         <div
-          className="relative flex items-center gap-3 border-t border-base-300 bg-base-200 px-4 py-2.5 text-sm"
+          className="relative flex items-center gap-3 border-t border-base-300 bg-base-200 px-4 py-2.5 text-sm transition-colors hover:bg-base-300"
           {...pointing(onPoint, top.station.id)}
         >
           <ScoreBadge
@@ -382,7 +387,7 @@ const DayCard = ({
             why={whyOf(top.station, top.practice, top.day, moment)}
           />
           <p className="min-w-0 flex-1">
-            Mieux noté, mais plus loin :{' '}
+            Mieux noté, mais plus loin&nbsp;:{' '}
             <Link
               to="/station/$id"
               params={{ id: top.station.id }}
@@ -398,9 +403,7 @@ const DayCard = ({
             </span>
           </p>
           <MapPinLink station={top.station} moment={moment} />
-          <span aria-hidden className="hidden text-base-content/70 lg:inline">
-            ›
-          </span>
+          <ChevronIcon className="-rotate-90 text-base-content/70 max-lg:hidden" />
         </div>
       )}
 
@@ -518,7 +521,7 @@ export const HomePage = () => {
           <Link
             to="/carte"
             search={momentSearch(moment)}
-            className="card flex-row items-center gap-3 border border-base-300 bg-base-100 px-4 py-3 font-medium active:bg-base-200"
+            className="card flex-row items-center gap-3 border border-base-300 bg-base-100 px-4 py-3 font-medium transition-colors hover:bg-base-200 active:bg-base-200"
           >
             <MapIcon size={22} />
             <span className="flex-1">
@@ -527,9 +530,7 @@ export const HomePage = () => {
                 Météo, neige au sol et neige fraîche
               </span>
             </span>
-            <span aria-hidden className="text-base-content/70">
-              ›
-            </span>
+            <ChevronIcon className="-rotate-90 text-base-content/70" />
           </Link>
         )}
       </div>

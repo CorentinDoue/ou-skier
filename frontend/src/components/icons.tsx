@@ -1,10 +1,11 @@
-import { SKY_LABEL, type Practice, type SkyKind } from '@ou-skier/shared';
+import type { Practice } from '@ou-skier/shared';
 import type { ReactNode } from 'react';
+import { HOUR_SKY_LABEL, type HourSky } from '../hourSky';
+import { RAIN } from '../weatherColors';
 
 const SUN = '#f2a600';
 const CLOUD = '#94a3b8';
 const SNOW = '#64748b';
-const RAIN = '#6a4ce2';
 
 const CLOUD_PATH =
   'M7 18h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.1 9.2 4.4 4.4 0 0 0 7 18z';
@@ -45,7 +46,7 @@ const Flake = ({ cx, cy, r = 2.3 }: { cx: number; cy: number; r?: number }) => (
   </g>
 );
 
-const SKY_SHAPES: Record<SkyKind, ReactNode> = {
+const SKY_SHAPES: Record<HourSky, ReactNode> = {
   sun: <Sun />,
   partly: (
     <>
@@ -116,14 +117,22 @@ const SKY_SHAPES: Record<SkyKind, ReactNode> = {
       />
     </>
   ),
+  night: (
+    <path
+      d="M19.5 14.3A8 8 0 0 1 9.7 4.5a8 8 0 1 0 9.8 9.8z"
+      stroke="#475569"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+    />
+  ),
 };
 
-/** Pictogramme du ciel dominant. */
+/** Pictogramme du ciel dominant, ou de la nuit. */
 export const SkyIcon = ({
   kind,
   size = 24,
 }: {
-  kind: SkyKind;
+  kind: HourSky;
   size?: number;
 }) => (
   <svg
@@ -132,10 +141,10 @@ export const SkyIcon = ({
     height={size}
     fill="none"
     role="img"
-    aria-label={SKY_LABEL[kind]}
+    aria-label={HOUR_SKY_LABEL[kind]}
     className="shrink-0"
   >
-    <title>{SKY_LABEL[kind]}</title>
+    <title>{HOUR_SKY_LABEL[kind]}</title>
     {SKY_SHAPES[kind]}
   </svg>
 );
@@ -225,19 +234,40 @@ export const CloseIcon = () => (
   </UiGlyph>
 );
 
-/** Chevron d'un détail à déplier. */
-export const ChevronIcon = ({ className = '' }: { className?: string }) => (
+/** Chevron d'un détail à déplier ; tourné d'un quart, celui d'un lien. */
+export const ChevronIcon = ({
+  size = 20,
+  className = '',
+}: {
+  size?: number;
+  className?: string;
+}) => (
   <span className={`inline-flex ${className}`}>
-    <UiGlyph size={20}>
+    <UiGlyph size={size}>
       <path d="m6 9.5 6 6 6-6" />
     </UiGlyph>
   </span>
+);
+
+/** Lien vers un autre site. */
+export const ExternalIcon = ({ size = 16 }: { size?: number }) => (
+  <UiGlyph size={size}>
+    <path d="M6.5 17.5 17.5 6.5M8.5 6.5h9v9" />
+  </UiGlyph>
 );
 
 export const SearchIcon = () => (
   <UiGlyph size={18}>
     <circle cx="11" cy="11" r="6.5" />
     <path d="m16 16 4.5 4.5" />
+  </UiGlyph>
+);
+
+/** Âge d'une information : une horloge. */
+export const ClockIcon = () => (
+  <UiGlyph size={18}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
   </UiGlyph>
 );
 
