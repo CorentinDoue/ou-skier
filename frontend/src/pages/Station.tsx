@@ -790,6 +790,31 @@ export const StationPage = () => {
   const now = useNow();
   const station = STATIONS_BY_ID[id];
   const title = station?.name ?? 'Station inconnue';
+  // Un autre onglet commence sous les onglets, souvent au bas de l'écran :
+  // ils remontent en haut, pour que le changement se voie.
+  const tabs = useRef<HTMLElement>(null);
+  const lastView = useRef(view);
+  useEffect(() => {
+    if (lastView.current === view) return;
+    lastView.current = view;
+    // Deux images plus tard : les graphiques du nouvel onglet ont pris leur
+    // hauteur, la page est assez longue pour que les onglets montent.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const top = tabs.current?.getBoundingClientRect().top;
+        if (top === undefined || (top >= 0 && top < window.innerHeight / 3)) {
+          return;
+        }
+        tabs.current?.scrollIntoView({
+          block: 'start',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'auto'
+            : 'smooth',
+        });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view]);
 
   if (!forecast) {
     return (
@@ -850,7 +875,11 @@ export const StationPage = () => {
           now={now}
         />
       )}
-      <nav aria-label="Vues de la station" className="tabs tabs-border">
+      <nav
+        ref={tabs}
+        aria-label="Vues de la station"
+        className="tabs tabs-border"
+      >
         {VIEWS.map((item) => (
           <Link
             key={item.id}
@@ -880,6 +909,7 @@ export const StationPage = () => {
           detail={detail}
           forecast={forecast}
           withoutDetail={withoutDetail}
+          avalancheFirst={preferred === 'powder'}
         />
       )}
 

@@ -12,6 +12,7 @@ import { readAt, staleWarning } from '../freshness';
 import { useNow, useOnline } from '../hooks';
 import { navSearch, parentOf, sectionOf, type Section } from '../navigation';
 import { usePrefs } from '../prefs';
+import { useVariant } from '../variant';
 import { useDialogs } from './dialogs';
 import { BackIcon, ListIcon, MapIcon, PinIcon, PracticeIcon } from './icons';
 import { LoadError, Loader } from './states';
@@ -241,6 +242,35 @@ const Heading = ({
   );
 };
 
+/**
+ * Affichage à l'envers (variant.tsx), dit sur toutes les pages, avec de quoi
+ * en sortir : il se déclenche aussi en secouant le téléphone, sans le vouloir.
+ */
+const VariantBanner = ({ width }: { width: string }) => {
+  const { on, toggle } = useVariant();
+  return (
+    <div role="status" className={on ? 'bg-warning text-warning-content' : ''}>
+      {on && (
+        <div
+          className={`mx-auto flex items-center gap-3 px-4 py-2 text-sm ${width}`}
+        >
+          <p className="flex-1">
+            <span className="font-semibold">Affichage à l’envers</span> : les
+            pires conditions passent en tête.
+          </p>
+          <button
+            type="button"
+            onClick={toggle}
+            className="btn btn-sm shrink-0 border-warning-content/30"
+          >
+            Revenir à la normale
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 /** Coque commune : barre du haut, titre, contenu, pied, barre du bas. */
 export const Page = ({
   title,
@@ -278,6 +308,7 @@ export const Page = ({
     // Marge du bas : la barre fixe du téléphone ne cache jamais le contenu.
     <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
       <Navbar title={title} back={back} width={width} />
+      <VariantBanner width={width} />
       {toolbar ? (
         // Contexte d'empilement propre : rien de la page ne passe sur les barres.
         <main className="isolate flex flex-1 flex-col">

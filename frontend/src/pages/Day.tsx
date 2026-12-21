@@ -1,5 +1,6 @@
 import {
   PRACTICE_SHORT,
+  SURFACE_LABEL,
   WORTH_IT_SCORE,
   parisDate,
   rankStations,
@@ -17,12 +18,12 @@ import { Page, Waiting } from '../components/Page';
 import { RadioTabs, SinglePracticeSwitch } from '../components/RadioTabs';
 import { RankingSkeleton } from '../components/states';
 import {
-  AvalancheTag,
   COVER_LINK,
   Conditions,
   ConfidenceTag,
   ScoreBadge,
   SlotStrip,
+  WarningLine,
   Warnings,
 } from '../components/ui';
 import { useForecast } from '../data';
@@ -49,8 +50,9 @@ import { sharedWarnings } from '../warnings';
 import { bandFor, whyOf } from '../why';
 
 /**
- * Une station du classement, sur deux lignes ; le reste se déplie. La note, le
- * nom et le chevron sont côte à côte, jamais l'un dans l'autre.
+ * Une station du classement : la note, le nom, la route, puis les conditions
+ * et ce qui la concerne seule, sans rien déplier ; le détail se déplie. La
+ * note, le nom et le chevron sont côte à côte, jamais l'un dans l'autre.
  */
 const StationRow = ({
   row: { rank, entry },
@@ -66,7 +68,7 @@ const StationRow = ({
   const details = useId();
   const { station, practice, day, result } = entry;
   const band = bandFor(day, practice);
-  const risk = practice === 'powder' ? band?.avalancheRisk : undefined;
+  const own = result.warnings.filter((text) => !hidden.includes(text));
   return (
     <li
       className={`collapse rounded-none ${open ? 'collapse-open' : 'collapse-close'}`}
@@ -97,26 +99,25 @@ const StationRow = ({
             {result.score < WORTH_IT_SCORE && rank === 1 ? (
               <span>· Pas conseillé</span>
             ) : (
-              result.reasons[0] && (
-                <span className="truncate text-base-content/70">
-                  · {result.reasons[0]}
-                  <span className="hidden lg:inline">
-                    {result.reasons.slice(1).map((reason) => ` · ${reason}`)}
-                  </span>
+              <span className="truncate text-base-content/70">
+                {/* « Neige : » : sous l'onglet Poudreuse, le mot seul se
+                    lirait comme la discipline. */}
+                · Neige : {SURFACE_LABEL[result.surface].toLowerCase()}
+                <span className="hidden lg:inline">
+                  {result.reasons.slice(1).map((reason) => ` · ${reason}`)}
                 </span>
-              )
+              </span>
             )}
           </p>
+          <div className="mt-1 lg:hidden">
+            <Conditions band={band} window={when.window} />
+          </div>
+          <WarningLine warnings={own} />
         </div>
         {/* Sur grand écran, la place permet de comparer sans déplier. */}
         <div className="hidden w-96 shrink-0 lg:block">
           <Conditions band={band} window={when.window} />
         </div>
-        {risk !== undefined && (
-          <span className="lg:hidden">
-            <AvalancheTag risk={risk} />
-          </span>
-        )}
         <button
           type="button"
           aria-expanded={open}
@@ -132,13 +133,7 @@ const StationRow = ({
       </div>
       <div id={details} className="collapse-content px-4">
         <div className="space-y-2">
-          <div className="lg:hidden">
-            <Conditions band={band} window={when.window} />
-          </div>
           <p className="text-sm">{result.reasons.join(' · ')}</p>
-          <Warnings
-            warnings={result.warnings.filter((text) => !hidden.includes(text))}
-          />
           <SlotStrip station={station} day={day} practice={practice} />
           <p className="text-xs text-base-content/70">
             Neige {result.snowScore} · Météo {result.weatherScore} ·{' '}
@@ -160,9 +155,16 @@ const SORT_TABS: { id: RankingSort; label: string }[] = [
 ];
 
 /** Ce que veut dire l'ordre affiché, en une phrase. */
-const sortSentence = (sort: RankingSort, from: string): string =>
+const sortSentence = (
+  sort: RankingSort,
+  from: string,
+  /** Affichage à l'envers (variant.tsx) */
+  variant: boolean,
+): string =>
   ({
-    compromis: `Compromis entre la note et la route depuis ${from}\u00a0: plus loin, seulement si la note le vaut.`,
+    compromis: variant
+      ? 'À l’envers\u00a0: neige humide, puis dure, d’abord ; jour blanc en tête.'
+      : `Compromis entre la note et la route depuis ${from}\u00a0: plus loin, seulement si la note le vaut.`,
     note: `De la meilleure note à la moins bonne ; temps de route depuis ${from}.`,
     trajet: `De la plus proche à la plus lointaine depuis ${from}.`,
   })[sort];
@@ -335,19 +337,31 @@ export const DayPage = () => {
         </p>
       ) : (
         <>
-          <div className="space-y-2 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
-            <div className="lg:w-96 lg:shrink-0">
-              <RadioTabs<RankingSort>
-                label="Trier par"
-                options={SORT_TABS}
+          {/* Un menu plutôt qu'une troisième barre : la liste monte d'autant. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              Trier par
+              {/* Texte de 16 px : en dessous, iOS agrandit la page au choix. */}
+              <select
                 value={sort}
-                onChange={(id) => go({ tri: id })}
-              />
-            </div>
-            <p className="text-sm">{sortSentence(sort, origin.name)}</p>
+                onChange={(event) =>
+                  go({ tri: event.target.value as RankingSort })
+                }
+                className="select select-sm w-auto text-base"
+              >
+                {SORT_TABS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             {ranked[0] && (
               <ConfidenceTag confidence={ranked[0].day.confidence} />
             )}
+            <p className="w-full text-sm text-base-content/70 lg:w-auto lg:flex-1">
+              {sortSentence(sort, origin.name, variant)}
+            </p>
           </div>
           <Warnings warnings={common} scope={() => 'Toutes les stations'} />
           {shown.length > 0 ? (

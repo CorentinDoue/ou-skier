@@ -474,7 +474,12 @@ const MapView = ({
         score: best,
         marker: L.marker([station.coords.lat, station.coords.lon], {
           riseOnHover: true,
-        }).bindPopup(popup),
+          // À droite, la place des boutons de zoom : la croix de la fenêtre
+          // ne vient pas s'y coller.
+        }).bindPopup(popup, {
+          autoPanPaddingTopLeft: [16, 16],
+          autoPanPaddingBottomRight: [56, 16],
+        }),
       });
     }
     // Les notes qui tiennent dépendent du zoom : revues à chaque changement.
@@ -688,6 +693,11 @@ const SnowMapSection = ({
           <summary className="collapse-title min-h-0 px-4 py-2.5 pr-10 after:top-4! after:end-4!">
             <span className="sr-only">Lire cette carte. </span>
             <Legend layer={layer} />
+            {/* Les points sans chiffre ne se devinent pas : dit sans déplier. */}
+            <span className="mt-1 block text-xs text-base-content/70">
+              Maison : départ · point gris : note sous {WORTH_IT_SCORE} · point
+              de couleur : zoomez pour lire la note
+            </span>
           </summary>
           <p className="collapse-content px-4 text-xs">{about}</p>
         </details>

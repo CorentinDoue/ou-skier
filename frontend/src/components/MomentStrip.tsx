@@ -1,6 +1,6 @@
 import { parisDate, skyOf } from '@ou-skier/shared';
 import { Link } from '@tanstack/react-router';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type PointerEvent } from 'react';
 import {
   SLOT_SHORT,
   dayLabel,
@@ -11,7 +11,8 @@ import {
   momentSearch,
   type Moment,
 } from '../moment';
-import { bandFor } from '../why';
+import { bandFor, whyOf } from '../why';
+import { useDialogs } from './dialogs';
 import { SkyIcon } from './icons';
 import { ScoreBadge } from './ui';
 
@@ -34,6 +35,22 @@ const MomentCell = ({
 }) => {
   const { window, plan } = moment;
   const { best } = plan;
+  const { showTip, hideTip } = useDialogs();
+  // À la souris, la note de la case se résume dans une bulle ; le clic, lui,
+  // choisit le moment, dont la recommandation dit tout juste en dessous.
+  const why = best && whyOf(best.station, best.practice, best.day, moment);
+  const hover = why && {
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType === 'mouse') {
+        showTip(
+          why,
+          event.currentTarget,
+          `${best.station.name} · cliquez pour choisir ce moment`,
+        );
+      }
+    },
+    onPointerLeave: hideTip,
+  };
   const band = best && bandFor(best.day, best.practice);
   const hours = hoursOf(window);
   const past = isPast(moment, now);
@@ -78,6 +95,8 @@ const MomentCell = ({
       resetScroll={false}
       activeOptions={{ exact: true }}
       aria-current={selected ? 'true' : undefined}
+      onClick={hideTip}
+      {...hover}
       className={`${className} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary`}
     >
       {content}

@@ -11,7 +11,7 @@ import {
 import { formatTemp } from '../format';
 import { formatWindow, hoursOf, withDayRisk } from '../moment';
 import { scoreFill, scoreName } from '../scoreColor';
-import { groupBySeverity } from '../warnings';
+import { groupBySeverity, isSevere } from '../warnings';
 import { whyOf, type WhyDetails } from '../why';
 import { useDialogs } from './dialogs';
 import {
@@ -41,7 +41,7 @@ export const ScoreBadge = ({
   /** Explication de la note (voir `whyOf`) */
   why?: WhyDetails;
 }) => {
-  const { openWhy } = useDialogs();
+  const { openWhy, showTip, hideTip } = useDialogs();
   // Jamais moins de 24 px de côté : la pastille se touche du doigt.
   const shape = {
     sm: 'h-6 min-w-8 px-1.5 text-xs',
@@ -72,6 +72,11 @@ export const ScoreBadge = ({
       aria-haspopup="dialog"
       aria-label={`${scoreName(score)} — pourquoi ?`}
       onClick={(event) => openWhy(why, event.currentTarget)}
+      // À la souris seulement : au doigt, l'appui ouvre la feuille.
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') showTip(why, event.currentTarget);
+      }}
+      onPointerLeave={hideTip}
       className={`${className} relative z-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
       style={scoreFill(score)}
     >
@@ -109,14 +114,27 @@ export const AvalancheTag = ({ risk }: { risk: number }) => (
   </span>
 );
 
-/** Risque d'avalanche et son mot : « 3/5 avalanche : marqué ». */
-export const AvalancheLabel = ({ risk }: { risk: number }) => (
+/**
+ * Risque d'avalanche et son mot : « 3/5 avalanche : marqué ». Avec l'altitude
+ * dont il vient, « 2/5 avalanche à 1850 m : limité » : le bulletin du massif
+ * peut annoncer plus haut, au-dessus de son altitude charnière.
+ */
+export const AvalancheLabel = ({
+  risk,
+  altM,
+}: {
+  risk: number;
+  altM?: number;
+}) => (
   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
     <AvalancheTag risk={risk} />
     {/* Le mot est déjà dans le nom du badge, pour les lecteurs d'écran. */}
     <span aria-hidden>
-      avalanche : {AVALANCHE_LABEL[risk] ?? 'risque signalé'}
+      avalanche
+      {altM !== undefined && ` à ${altM}\u00a0m`} :{' '}
+      {AVALANCHE_LABEL[risk] ?? 'risque signalé'}
     </span>
+    {altM !== undefined && <span className="sr-only">, à {altM} m</span>}
   </span>
 );
 
@@ -155,6 +173,33 @@ export const Warnings = ({
         </ul>
       ))}
     </div>
+  );
+
+/**
+ * Avertissements d'une ligne de liste, en petit, sans rien déplier : chacun sa
+ * ligne, un risque d'avalanche de 4 ou 5 en rouge et en gras.
+ */
+export const WarningLine = ({ warnings }: { warnings: string[] }) =>
+  warnings.length > 0 && (
+    <ul className="mt-1 space-y-0.5 text-xs">
+      {warnings.map((warning) => {
+        const severe = isSevere(warning);
+        return (
+          <li
+            key={warning}
+            className={`flex items-baseline gap-1.5 ${severe ? 'font-semibold text-error' : ''}`}
+          >
+            <span
+              aria-hidden
+              className={`status shrink-0 ${severe ? 'status-error' : 'status-warning'}`}
+            />
+            <span className="sr-only">Attention : </span>
+            {/* Pas de ligne qui commence par « : » ou « % ». */}
+            {warning.replace(/ (?=[:%])/g, '\u00a0')}
+          </li>
+        );
+      })}
+    </ul>
   );
 
 /** Ciel, température, hauteur de neige et fraîche, d'un coup d'œil. */

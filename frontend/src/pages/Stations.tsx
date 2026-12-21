@@ -1,24 +1,28 @@
 import {
   PRACTICE_SHORT,
   STATIONS_BY_ID,
+  SKY_LABEL,
+  skyOf,
   type DayForecast,
+  type HourWindow,
   type Practice,
   type Station,
 } from '@ou-skier/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { FavoriteButton } from '../components/FavoriteButton';
-import { SearchIcon } from '../components/icons';
+import { SearchIcon, SkyIcon } from '../components/icons';
 import { Outdated, Page, Waiting } from '../components/Page';
 import { PracticeSwitch, RadioTabs } from '../components/RadioTabs';
 import { StationsSkeleton } from '../components/states';
-import { COVER_LINK, ScoreBadge } from '../components/ui';
+import { COVER_LINK, Conditions, ScoreBadge } from '../components/ui';
 import { useForecast } from '../data';
 import { formatDay, formatDrive } from '../format';
 import { useNow } from '../hooks';
 import {
   findMoment,
   forecastAt,
+  hoursOf,
   isWeekend,
   momentSearch,
   timeline,
@@ -29,10 +33,10 @@ import { shownPractices, usePrefs } from '../prefs';
 import { scoreFill } from '../scoreColor';
 import { matchesQuery } from '../search';
 import { sortStations, type StationSort } from '../stationSort';
-import { whyOf } from '../why';
+import { bandFor, whyOf } from '../why';
 
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'narrow',
+  weekday: 'short',
   timeZone: 'UTC',
 });
 
@@ -48,42 +52,97 @@ const bestScore = (
   return scores.length > 0 ? Math.max(...scores) : undefined;
 };
 
+/** Discipline la mieux notée d'une journée, parmi celles montrées. */
+const bestPractice = (
+  day: DayForecast,
+  practices: Practice[],
+): Practice | undefined =>
+  practices
+    .filter((id) => day.practices[id] !== undefined)
+    .sort(
+      (a, b) => (day.practices[b]?.score ?? 0) - (day.practices[a]?.score ?? 0),
+    )[0];
+
 /**
- * Les sept prochains jours, une case de couleur chacun : un aperçu, pas un
- * choix. Lu d'un bloc par les lecteurs d'écran, sans étape au clavier.
+ * Les sept prochains jours : ciel, meilleure note et neige tombée en 24 h,
+ * pour repérer d'un coup d'œil où et quand il neige, et quand il fait beau. Un aperçu, pas un choix : lu
+ * d'un bloc par les lecteurs d'écran, sans étape au clavier.
  */
-const MiniStrip = ({
+const DayStrip = ({
   days,
   practices,
+  window,
 }: {
   days: DayForecast[];
   practices: Practice[];
+  /** Créneau du premier jour, s'il n'est montré que sur ce créneau */
+  window: HourWindow | undefined;
 }) => {
-  const cells = days.map(({ date, ...day }) => ({
-    date,
-    score: bestScore({ date, ...day }, practices),
-  }));
+  const cells = days.map((day, index) => {
+    const practice = bestPractice(day, practices);
+    const band = practice && bandFor(day, practice);
+    return {
+      date: day.date,
+      score: bestScore(day, practices),
+      snow: band ? Math.round(band.snow24hCm) : 0,
+      sky: band && skyOf(band, hoursOf(index === 0 ? window : undefined)),
+    };
+  });
   return (
-    <div
+    <ol
       role="img"
-      aria-label={`Meilleures notes à venir : ${cells
+      aria-label={`${STRIP_DAYS} prochains jours : ${cells
         .map(
-          ({ date, score }) =>
-            `${formatDay(date).toLowerCase()}, ${score ?? 'pas de note'}`,
+          ({ date, score, snow, sky }) =>
+            `${formatDay(date).toLowerCase()}, ${
+              score === undefined ? 'pas de note' : `note ${score}`
+            }${sky ? `, ${SKY_LABEL[sky].toLowerCase()}` : ''}${
+              snow >= 1 ? `, ${snow} cm de neige en 24 h` : ''
+            }`,
         )
         .join(' ; ')}`}
-      className="mt-1.5 grid max-w-72 grid-cols-7 gap-0.5 text-center text-xs leading-5"
+      className="grid max-w-96 grid-cols-7 gap-1 text-center text-[11px] leading-4 tabular-nums"
     >
-      {cells.map(({ date, score }) => (
-        <span
-          key={date}
-          className={`rounded-sm ${isWeekend(date) ? 'font-bold' : ''} ${score === undefined ? 'bg-base-200' : ''}`}
-          style={score === undefined ? undefined : scoreFill(score)}
-        >
-          {WEEKDAY.format(new Date(`${date}T00:00:00Z`))}
-        </span>
-      ))}
-    </div>
+      {cells.map(({ date, score, snow, sky }) => {
+        const weekend = isWeekend(date);
+        return (
+          <li
+            key={date}
+            className={`flex flex-col items-center gap-0.5 rounded-md py-1 ${
+              weekend ? 'bg-base-300' : 'bg-base-200'
+            }`}
+          >
+            <span
+              className={weekend ? 'font-semibold' : 'text-base-content/70'}
+            >
+              {WEEKDAY.format(new Date(`${date}T00:00:00Z`)).replace('.', '')}
+            </span>
+            {sky ? (
+              <SkyIcon kind={sky} size={18} />
+            ) : (
+              <span className="h-[18px]" />
+            )}
+            <span
+              className={`flex h-5 min-w-7 items-center justify-center rounded-full px-1 text-xs font-semibold ${
+                score === undefined ? 'bg-base-100' : ''
+              }`}
+              style={score === undefined ? undefined : scoreFill(score)}
+            >
+              {score ?? '–'}
+            </span>
+            <span
+              className={
+                snow >= 1
+                  ? 'font-semibold text-secondary'
+                  : 'text-base-content/40'
+              }
+            >
+              {snow >= 1 ? `+${snow}` : '·'}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 };
 
@@ -109,49 +168,60 @@ const StationItem = ({
   practices: Practice[];
   onFavorite: () => void;
 }) => (
-  <li className="card min-w-0 flex-row items-center gap-1 border border-base-300 bg-base-100 py-2 pl-1 pr-3">
-    <FavoriteButton
-      station={station}
-      onToggle={onFavorite}
-      className="relative z-1 shrink-0"
-    />
-    <div className="min-w-0 flex-1">
-      <h3 className="font-medium leading-snug">
-        <Link
-          to="/station/$id"
-          params={{ id: station.id }}
-          search={momentSearch(when)}
-          className={COVER_LINK}
-        >
-          {station.name}
-        </Link>
-      </h3>
-      <p className="truncate text-xs text-base-content/70">
-        {driveMin !== undefined && (
-          <span className="font-medium text-base-content">
-            {formatDrive(driveMin)}
-          </span>
-        )}
-        {driveMin !== undefined && ' · '}
-        {station.massif}
-      </p>
-      <MiniStrip days={days} practices={practices} />
+  <li className="card min-w-0 border border-base-300 bg-base-100 py-2 pl-1 pr-3">
+    <div className="flex items-center gap-1">
+      <FavoriteButton
+        station={station}
+        onToggle={onFavorite}
+        className="relative z-1 shrink-0"
+      />
+      <div className="min-w-0 flex-1">
+        <h3 className="font-medium leading-snug">
+          <Link
+            to="/station/$id"
+            params={{ id: station.id }}
+            search={momentSearch(when)}
+            className={COVER_LINK}
+          >
+            {station.name}
+          </Link>
+        </h3>
+        <p className="truncate text-xs text-base-content/70">
+          {driveMin !== undefined && (
+            <span className="font-medium text-base-content">
+              {formatDrive(driveMin)}
+            </span>
+          )}
+          {driveMin !== undefined && ' · '}
+          {station.massif}
+        </p>
+      </div>
+      <ul className="ml-2 flex shrink-0 gap-2">
+        {practices
+          .filter((practice) => station.practices.includes(practice))
+          .map((practice) => (
+            <li key={practice} className="flex flex-col items-center gap-1">
+              <ScoreBadge
+                score={day?.practices[practice]?.score}
+                why={day && whyOf(station, practice, day, when)}
+              />
+              {practices.length > 1 && (
+                <span className="text-xs">{PRACTICE_SHORT[practice]}</span>
+              )}
+            </li>
+          ))}
+      </ul>
     </div>
-    <ul className="ml-2 flex shrink-0 gap-2">
-      {practices
-        .filter((practice) => station.practices.includes(practice))
-        .map((practice) => (
-          <li key={practice} className="flex flex-col items-center gap-1">
-            <ScoreBadge
-              score={day?.practices[practice]?.score}
-              why={day && whyOf(station, practice, day, when)}
-            />
-            {practices.length > 1 && (
-              <span className="text-xs">{PRACTICE_SHORT[practice]}</span>
-            )}
-          </li>
-        ))}
-    </ul>
+    {/* Sous le nom : les conditions du moment, puis les jours suivants. */}
+    <div className="space-y-2 pb-1 pl-11 pt-1">
+      <Conditions
+        band={
+          day && bandFor(day, practices.length === 1 ? practices[0] : undefined)
+        }
+        window={when.window}
+      />
+      <DayStrip days={days} practices={practices} window={when.window} />
+    </div>
   </li>
 );
 
@@ -251,9 +321,11 @@ export const StationsPage = () => {
           driveMin: origin.min[station.id],
           score: bestScore(day, practices),
           day,
+          // Le premier jour au moment montré : sa note est celle d'à côté.
           days: item.days
             .filter(({ date }) => date >= when.date)
-            .slice(0, STRIP_DAYS),
+            .slice(0, STRIP_DAYS)
+            .map((item) => (item.date === when.date && day ? day : item)),
         },
       ];
     }),
@@ -311,8 +383,10 @@ export const StationsPage = () => {
         </label>
       </div>
       <p className="text-sm">
-        Temps de route depuis {origin.name}. Les cases donnent la couleur de la
-        meilleure note de chacun des {STRIP_DAYS} prochains jours.
+        Temps de route depuis {origin.name}. Sous chaque station, ses conditions{' '}
+        {whenLabel(when.date, when.slot, days[0]![0]!.date)}, puis pour les{' '}
+        {STRIP_DAYS} prochains jours le ciel, la meilleure note et la neige
+        tombée en 24&nbsp;h (cm).
       </p>
       {shown.length === 0 && (
         <div className="card items-start gap-3 border border-base-300 bg-base-100 p-4 text-sm">

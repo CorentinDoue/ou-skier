@@ -44,6 +44,7 @@ import {
   type Moment,
 } from '../moment';
 import { otherPractices, recommendedId, topElsewhere } from '../options';
+import { scoreBand } from '../scoreColor';
 import { usePrefs, type PracticeFilter } from '../prefs';
 import { useTripleTap, useVariant, worstFirst, worstPlan } from '../variant';
 import { bandFor, whyOf } from '../why';
@@ -310,9 +311,24 @@ const DayCard = ({
               </Link>
             </h2>
             <p className="mt-0.5">
+              {/* Le palier en toutes lettres : la couleur seule fait paraître
+                  79 bien plus faible que 80. La note le dit déjà à l'oreille. */}
+              <span aria-hidden className="font-semibold">
+                {scoreBand(best.result.score).label} ·{' '}
+              </span>
               {PRACTICE_LABEL[best.practice]} ·{' '}
               {driveText(best.driveMin, best.via)}
             </p>
+            {/* Sur téléphone, sans survol : la station désignée sur la carte.
+                Sous le nom, qui garde toute sa largeur. */}
+            <Link
+              to="/carte"
+              search={{ ...momentSearch(moment), s: best.station.id }}
+              className="link mt-1 inline-flex min-h-6 items-center gap-1 text-sm lg:hidden"
+            >
+              <PinIcon />
+              Voir sur la carte
+            </Link>
           </div>
         </div>
         {band && <LabelledConditions band={band} hours={hoursOf(window)} />}
@@ -504,7 +520,12 @@ export const HomePage = () => {
             className="card flex-row items-center gap-3 border border-base-300 bg-base-100 px-4 py-3 font-medium active:bg-base-200"
           >
             <MapIcon size={22} />
-            <span className="flex-1">Voir la carte de la neige</span>
+            <span className="flex-1">
+              Voir la carte
+              <span className="block text-sm font-normal text-base-content/70">
+                Météo, neige au sol et neige fraîche
+              </span>
+            </span>
             <span aria-hidden className="text-base-content/70">
               ›
             </span>

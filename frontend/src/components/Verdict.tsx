@@ -137,10 +137,15 @@ export const Verdict = ({
   // Fermé, cela doit sauter aux yeux ; sauf sur un site de fond, qui n'en
   // dépend pas.
   const closed = opening?.status === 'closed' && alpine;
-  const risk = Math.max(
-    0,
-    ...Object.values(day?.bands ?? {}).map((band) => band.avalancheRisk ?? 0),
-  );
+  // Le plus fort risque des tranches de la station, et la plus haute où il
+  // vaut : le bulletin du massif peut en annoncer un autre au-dessus.
+  const riskBand = Object.values(day?.bands ?? {})
+    .filter((band) => band.avalancheRisk !== undefined)
+    .sort(
+      (a, b) =>
+        (b.avalancheRisk ?? 0) - (a.avalancheRisk ?? 0) || b.altM - a.altM,
+    )[0];
+  const risk = riskBand?.avalancheRisk ?? 0;
   const whole = stationForecast.days.find((item) => item.date === when.date);
   const best = bestSlot(whole, main, now);
   const warnings = day ? warningsOf(day, [main, ...others]) : [];
@@ -217,7 +222,7 @@ export const Verdict = ({
               </>
             )}
           </p>
-          {risk > 0 && <AvalancheLabel risk={risk} />}
+          {risk > 0 && <AvalancheLabel risk={risk} altM={riskBand?.altM} />}
           {opening && !closed && (
             <span
               className={`badge font-semibold ${OPENING_BADGE[opening.status]}`}

@@ -238,7 +238,7 @@ const OpeningCard = ({
   hasBulletin,
 }: {
   observation: StationObservation;
-  /** Le bulletin du massif est montré avant : lui seul fait foi */
+  /** Le bulletin du massif est sur la page : lui seul fait foi */
   hasBulletin: boolean;
 }) => {
   const { slopes, lifts, nordicSlopes, grooming, avalancheRisk } = observation;
@@ -1002,12 +1002,18 @@ export const NowView = ({
   detail,
   forecast,
   withoutDetail,
+  avalancheFirst,
 }: {
   stationForecast: StationForecast | undefined;
   detail: StationDetail | undefined;
   forecast: Forecast | undefined;
   /** À la place des cartes du détail, tant qu'il n'est pas là */
   withoutDetail: ReactNode;
+  /**
+   * Le bulletin d'avalanche en tête, pour qui va en poudreuse. Les autres
+   * viennent d'abord voir si c'est ouvert et ce qu'il fait là-haut.
+   */
+  avalancheFirst: boolean;
 }) => {
   const massif = detail?.massif && (
     <MassifCard
@@ -1021,42 +1027,61 @@ export const NowView = ({
       weatherRuns={forecast?.sources['open-meteo']?.runs}
     />
   );
-  return (
+  const opening = (
+    <>
+      {stationForecast?.observation && (
+        <OpeningCard
+          observation={stationForecast.observation}
+          hasBulletin={Boolean(massif)}
+        />
+      )}
+      {stationForecast?.depthSource === 'posts' && (
+        <p className="px-1 text-xs text-amber-800">
+          Le bulletin de la station ne donne pas de hauteur de neige : elle est
+          estimée d’après les postes de mesure voisins.
+        </p>
+      )}
+      {stationForecast?.depthSource === 'massif' && (
+        <p className="px-1 text-xs text-amber-800">
+          Le bulletin de la station ne donne pas de hauteur de neige : elle
+          vient du bulletin Météo-France du massif.
+        </p>
+      )}
+    </>
+  );
+  const facts = detail?.facts && stationForecast && (
+    <FactsCard
+      facts={detail.facts}
+      stationName={
+        STATIONS_BY_ID[stationForecast.stationId]?.name ??
+        stationForecast.stationId
+      }
+    />
+  );
+  // Sur téléphone, les deux colonnes se suivent : la première passe avant.
+  return avalancheFirst ? (
     <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-      {/* Le bulletin d'avalanche d'abord, quand le massif en a un. */}
       <div className="space-y-3">
         {detail ? massif || instant : withoutDetail}
       </div>
       <div className="space-y-3">
-        {stationForecast?.observation && (
-          <OpeningCard
-            observation={stationForecast.observation}
-            hasBulletin={Boolean(massif)}
-          />
-        )}
-        {stationForecast?.depthSource === 'posts' && (
-          <p className="px-1 text-xs text-amber-800">
-            Le bulletin de la station ne donne pas de hauteur de neige : elle
-            est estimée d’après les postes de mesure voisins.
-          </p>
-        )}
-        {stationForecast?.depthSource === 'massif' && (
-          <p className="px-1 text-xs text-amber-800">
-            Le bulletin de la station ne donne pas de hauteur de neige : elle
-            vient du bulletin Météo-France du massif.
-          </p>
-        )}
+        {opening}
         {massif && instant}
-        {detail?.facts && stationForecast && (
-          <FactsCard
-            facts={detail.facts}
-            stationName={
-              STATIONS_BY_ID[stationForecast.stationId]?.name ??
-              stationForecast.stationId
-            }
-          />
-        )}
+        {facts}
       </div>
+    </div>
+  ) : (
+    <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+      <div className="space-y-3">
+        {opening}
+        {detail ? instant : withoutDetail}
+      </div>
+      {detail && (
+        <div className="space-y-3">
+          {massif}
+          {facts}
+        </div>
+      )}
     </div>
   );
 };

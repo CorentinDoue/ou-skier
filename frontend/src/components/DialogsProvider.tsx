@@ -15,11 +15,21 @@ import { DialogsContext, type Dialogs } from './dialogs';
 import { Modal } from './Modal';
 import { ScoreHelp } from './ScoreHelp';
 import { WhyContent } from './WhySheet';
+import { WhyTip } from './WhyTip';
 
 type DialogId = 'why' | 'help' | 'departure';
 
 /** Durée d'affichage de la confirmation d'un changement de départ. */
 const TOAST_MS = 3000;
+
+/**
+ * Attente avant la bulle d'une note : la souris qui ne fait que passer sur
+ * une liste n'en fait pas clignoter une à chaque ligne.
+ */
+const TIP_DELAY_MS = 150;
+
+/** Ce que fait le clic sur une note, dit au bas de sa bulle. */
+const TIP_HINT = 'Cliquez pour le détail';
 
 /**
  * Une seule instance de chaque feuille pour tout le site, à la racine : les
@@ -32,8 +42,18 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
   // Gardé après la fermeture : la feuille ne se vide pas pendant l'animation.
   const [why, setWhy] = useState<WhyDetails>();
   const [toast, setToast] = useState<{ name: string }>();
+  const [tip, setTip] = useState<{
+    details: WhyDetails;
+    anchor: DOMRect;
+    hint: string;
+  }>();
+  const tipTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const departureInput = useRef<HTMLInputElement>(null);
   const close = useCallback(() => setOpen(undefined), []);
+  const hideTip = useCallback(() => {
+    clearTimeout(tipTimer.current);
+    setTip(undefined);
+  }, []);
 
   const dialogs = useMemo<Dialogs>(() => {
     const show = (id: DialogId, from: HTMLElement): void => {
@@ -42,17 +62,38 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
     };
     return {
       openWhy: (details, from) => {
+        hideTip();
         setWhy(details);
         show('why', from);
       },
       openHelp: (from) => show('help', from),
       openDeparture: (from) => show('departure', from),
+      showTip: (details, anchor, hint = TIP_HINT) => {
+        clearTimeout(tipTimer.current);
+        tipTimer.current = setTimeout(() => {
+          // L'élément a pu quitter la page pendant l'attente.
+          if (!anchor.isConnected) return;
+          setTip({ details, anchor: anchor.getBoundingClientRect(), hint });
+        }, TIP_DELAY_MS);
+      },
+      hideTip,
     };
-  }, []);
+  }, [hideTip]);
+
+  // La bulle est posée d'après la place de la note : elle part au défilement.
+  useEffect(() => {
+    if (!tip) return undefined;
+    const options = { capture: true, passive: true };
+    window.addEventListener('scroll', hideTip, options);
+    return () => window.removeEventListener('scroll', hideTip, options);
+  }, [tip, hideTip]);
 
   // Changer de page (bouton « retour » du téléphone compris) ferme la feuille.
   const pathname = useLocation({ select: (location) => location.pathname });
-  useEffect(() => close(), [pathname, close]);
+  useEffect(() => {
+    close();
+    hideTip();
+  }, [pathname, close, hideTip]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -102,6 +143,9 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
           <DeparturePicker input={departureInput} onChoose={choose} />
         )}
       </Modal>
+      {tip && (
+        <WhyTip details={tip.details} anchor={tip.anchor} hint={tip.hint} />
+      )}
       <div
         role="status"
         className="toast toast-top toast-center pointer-events-none top-[calc(4rem+env(safe-area-inset-top))] z-tooltip"
