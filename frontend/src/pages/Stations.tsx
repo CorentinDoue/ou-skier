@@ -11,6 +11,7 @@ import {
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { FavoriteButton } from '../components/FavoriteButton';
+import { MomentStrip } from '../components/MomentStrip';
 import { SearchIcon, SkyIcon } from '../components/icons';
 import { Outdated, Page, Waiting } from '../components/Page';
 import { PracticeSwitch, RadioTabs } from '../components/RadioTabs';
@@ -231,12 +232,12 @@ const SORT_TABS: { id: StationSort; label: string }[] = [
   { id: 'nom', label: 'A–Z' },
 ];
 
-/** Toutes les stations intégrées, au moment par défaut de l'accueil. */
+/** Toutes les stations intégrées, au moment choisi dans la frise. */
 export const StationsPage = () => {
   const forecastQuery = useForecast();
   const forecast = forecastQuery.data;
   const { origin, practice: filter, setPractice, favorites } = usePrefs();
-  const { q = '', tri } = useSearch({ from: '/stations' });
+  const { q = '', tri, d, c } = useSearch({ from: '/stations' });
   const now = useNow();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
@@ -268,7 +269,7 @@ export const StationsPage = () => {
     );
   }
   const days = timeline(forecast, now);
-  const when = findMoment(days, {}, now);
+  const when = findMoment(days, { d, c }, now);
   if (!when) {
     return (
       <Outdated
@@ -284,6 +285,8 @@ export const StationsPage = () => {
     void navigate({
       to: '/stations',
       search: {
+        d,
+        c,
         ...(asked.q === '' ? {} : { q: asked.q }),
         ...(asked.tri === 'distance' ? {} : { tri: asked.tri }),
       },
@@ -358,6 +361,7 @@ export const StationsPage = () => {
       wide
     >
       <PracticeSwitch value={filter} onChange={setPractice} />
+      <MomentStrip page="/stations" days={days} selected={when} now={now} />
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-full sm:w-80">
           <RadioTabs<StationSort>

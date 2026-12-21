@@ -10,6 +10,7 @@ import {
   momentName,
   momentSearch,
   type Moment,
+  type When,
 } from '../moment';
 import { bandFor, whyOf } from '../why';
 import { useDialogs } from './dialogs';
@@ -17,9 +18,16 @@ import { SkyIcon } from './icons';
 import { ScoreBadge } from './ui';
 
 /** Pages qui partagent la frise, et ses paramètres d'adresse. */
-export type MomentPage = '/' | '/carte';
+export type MomentPage = '/' | '/carte' | '/stations';
 
-/** Case de la frise : toute la case choisit le moment, sa note comprise. */
+/** Moment de la frise, avec sa recommandation quand la page en a une. */
+type StripMoment = When & { plan?: Moment['plan'] };
+
+/**
+ * Case de la frise : toute la case choisit le moment, sa note comprise. Sans
+ * recommandation (liste des stations, où chaque station a déjà son ciel et sa
+ * note), la case ne montre que le moment.
+ */
 const MomentCell = ({
   page,
   moment,
@@ -28,13 +36,13 @@ const MomentCell = ({
   now,
 }: {
   page: MomentPage;
-  moment: Moment;
+  moment: StripMoment;
   name: string;
   selected: boolean;
   now: Date;
 }) => {
   const { window, plan } = moment;
-  const { best } = plan;
+  const best = plan?.best;
   const { showTip, hideTip } = useDialogs();
   // À la souris, la note de la case se résume dans une bulle ; le clic, lui,
   // choisit le moment, dont la recommandation dit tout juste en dessous.
@@ -68,12 +76,13 @@ const MomentCell = ({
       <span className="sr-only">{momentName(moment, now)}</span>
       <span aria-hidden className="contents">
         <span className={window ? '' : 'font-semibold'}>{name}</span>
-        {band ? (
-          <SkyIcon kind={skyOf(band, hours)} size={22} />
-        ) : (
-          <span className="h-[22px]" />
-        )}
-        <ScoreBadge score={best?.result.score} size="sm" />
+        {plan &&
+          (band ? (
+            <SkyIcon kind={skyOf(band, hours)} size={22} />
+          ) : (
+            <span className="h-[22px]" />
+          ))}
+        {plan && <ScoreBadge score={best?.result.score} size="sm" />}
       </span>
     </>
   );
@@ -90,7 +99,12 @@ const MomentCell = ({
   ) : (
     <Link
       to={page}
-      search={momentSearch(moment)}
+      // La liste des stations garde sa recherche et son tri.
+      search={(previous) => ({
+        ...(page === '/stations' ? previous : {}),
+        c: undefined,
+        ...momentSearch(moment),
+      })}
       replace
       resetScroll={false}
       activeOptions={{ exact: true }}
@@ -108,14 +122,14 @@ const MomentCell = ({
 interface Group {
   caption: string;
   weekend: boolean;
-  days: Moment[][];
+  days: StripMoment[][];
 }
 
 /**
  * Un groupe par jour détaillé, un par week-end ; les autres jours se suivent
  * sans intitulé.
  */
-const groupDays = (days: Moment[][], today: string): Group[] => {
+const groupDays = (days: StripMoment[][], today: string): Group[] => {
   const groups: Group[] = [];
   for (const moments of days) {
     const first = moments[0];
@@ -155,8 +169,8 @@ export const MomentStrip = ({
   now,
 }: {
   page: MomentPage;
-  days: Moment[][];
-  selected: Moment;
+  days: StripMoment[][];
+  selected: When;
   now: Date;
 }) => {
   const strip = useRef<HTMLElement>(null);

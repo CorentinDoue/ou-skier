@@ -155,16 +155,9 @@ const SORT_TABS: { id: RankingSort; label: string }[] = [
 ];
 
 /** Ce que veut dire l'ordre affiché, en une phrase. */
-const sortSentence = (
-  sort: RankingSort,
-  from: string,
-  /** Affichage à l'envers (variant.tsx) */
-  variant: boolean,
-): string =>
+const sortSentence = (sort: RankingSort, from: string): string =>
   ({
-    compromis: variant
-      ? 'À l’envers\u00a0: neige humide, puis dure, d’abord ; jour blanc en tête.'
-      : `Compromis entre la note et la route depuis ${from}\u00a0: plus loin, seulement si la note le vaut.`,
+    compromis: `Compromis entre la note et la route depuis ${from}\u00a0: plus loin, seulement si la note le vaut.`,
     note: `De la meilleure note à la moins bonne ; temps de route depuis ${from}.`,
     trajet: `De la plus proche à la plus lointaine depuis ${from}.`,
   })[sort];
@@ -360,7 +353,7 @@ export const DayPage = () => {
               <ConfidenceTag confidence={ranked[0].day.confidence} />
             )}
             <p className="w-full text-sm text-base-content/70 lg:w-auto lg:flex-1">
-              {sortSentence(sort, origin.name, variant)}
+              {sortSentence(sort, origin.name)}
             </p>
           </div>
           <Warnings warnings={common} scope={() => 'Toutes les stations'} />

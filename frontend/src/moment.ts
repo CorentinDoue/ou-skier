@@ -384,17 +384,24 @@ export const nextGoodMoment = (
     );
 };
 
-/** Nom complet d'une case de la frise, pour les lecteurs d'écran. */
-export const momentName = (moment: Moment, now: Date): string =>
+/**
+ * Nom complet d'une case de la frise, pour les lecteurs d'écran. Sans
+ * recommandation (liste des stations), la case ne dit que le moment.
+ */
+export const momentName = (
+  moment: When & { plan?: DayPlan },
+  now: Date,
+): string =>
   [
     formatDay(moment.date),
     isWeekend(moment.date) && 'week-end',
     moment.slot !== undefined && SLOT_SPOKEN[moment.slot],
     moment.window && `de ${moment.window[0]} h à ${moment.window[1]} h`,
     isPast(moment, now) && 'passé',
-    moment.plan.best
-      ? scoreName(moment.plan.best.result.score).replace('Note', 'note')
-      : 'pas de note',
+    moment.plan &&
+      (moment.plan.best
+        ? scoreName(moment.plan.best.result.score).replace('Note', 'note')
+        : 'pas de note'),
   ]
     .filter(Boolean)
     .join(', ');

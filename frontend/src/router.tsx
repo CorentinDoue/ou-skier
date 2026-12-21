@@ -100,12 +100,13 @@ const stationsRoute = createRoute({
   path: '/stations',
   // Recherche en cours, gardée quand on revient d'une fiche. Un nombre
   // (« 7 ») est lu comme tel dans l'adresse : remis en texte. Tri, par
-  // distance par défaut.
-  validateSearch: readSearch<{ q?: string; tri?: StationSort }>(
-    ['q', 'tri'],
+  // distance par défaut. Moment choisi dans la frise.
+  validateSearch: readSearch<MomentSearch & { q?: string; tri?: StationSort }>(
+    ['d', 'c', 'q', 'tri'],
     (search) => {
       const tri = parseStationSort(search.tri);
       return {
+        ...parseMoment(search),
         ...(search.q === undefined || search.q === ''
           ? {}
           : { q: String(search.q) }),
