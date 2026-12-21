@@ -18,6 +18,7 @@ import {
 } from '../moment';
 import { recommendedId } from '../options';
 import { usePrefs } from '../prefs';
+import { useVariant, worstPlan } from '../variant';
 
 /** La carte en grand, au même moment et pour la même discipline que l'accueil. */
 export const CartePage = () => {
@@ -27,6 +28,8 @@ export const CartePage = () => {
   const search = useSearch({ from: '/carte' });
   const now = useNow();
   const navigate = useNavigate();
+  // Affichage à l'envers, basculé depuis l'accueil : la même recommandation.
+  const variant = useVariant().on;
 
   if (!forecast) {
     return (
@@ -39,6 +42,7 @@ export const CartePage = () => {
     origin,
     filter === 'all' ? undefined : filter,
     now,
+    variant ? worstPlan : undefined,
   );
   const moment = findMoment(days, search, now);
   if (!moment) {

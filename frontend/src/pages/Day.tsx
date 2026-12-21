@@ -38,6 +38,7 @@ import {
   type When,
 } from '../moment';
 import { usePrefs } from '../prefs';
+import { useVariant, worstFirst } from '../variant';
 import {
   arrangeRanking,
   neighbourDays,
@@ -174,6 +175,7 @@ export const DayPage = () => {
   const { origin, practice: preferred, setPractice } = usePrefs();
   const navigate = useNavigate();
   const now = useNow();
+  const variant = useVariant().on;
   // L'adresse prime ; à défaut la discipline préférée, sinon la piste.
   const practice = p ?? (preferred === 'all' ? 'piste' : preferred);
   const sort = tri ?? 'compromis';
@@ -204,7 +206,18 @@ export const DayPage = () => {
         origin,
       )
     : [];
-  const { shown, notAdvised } = arrangeRanking(ranked, sort);
+  // Affichage à l'envers (variant.tsx) : le compromis est retourné, comme la
+  // recommandation de l'accueil, et rien n'est mis à part.
+  const { shown, notAdvised } =
+    variant && sort === 'compromis'
+      ? {
+          shown: worstFirst(ranked).map((entry, index) => ({
+            entry,
+            rank: index + 1,
+          })),
+          notAdvised: [],
+        }
+      : arrangeRanking(ranked, sort);
   const common = sharedWarnings(shown.map((row) => row.entry.result.warnings));
   const { previous, next } = neighbourDays(days, date);
 

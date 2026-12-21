@@ -225,6 +225,31 @@ describe('moment par défaut', () => {
   });
 });
 
+describe('plan des moments', () => {
+  it('prend celui qu’on lui donne, pour chaque moment', () => {
+    const now = paris(TODAY, '07:00');
+    const seen: string[] = [];
+    const days = buildMoments(
+      planned(TODAY),
+      origin,
+      undefined,
+      now,
+      (forecast, date, from, only) => {
+        seen.push(date);
+        return { ...planDay(forecast, date, from, only), best: undefined };
+      },
+    );
+    const moments = days.flat();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(moments.length).toBeGreaterThan(0);
+    expect(moments.every((moment) => moment.plan.best === undefined)).toBe(
+      true,
+    );
+    // Sans recommandation, seul le jour même reste proposé.
+    expect(days.map((moments) => moments[0]?.date)).toEqual([TODAY]);
+  });
+});
+
 describe('vrai jour à Paris', () => {
   it('suit l’horloge et non le fichier, resté à la veille', () => {
     const now = paris(TOMORROW, '07:00');

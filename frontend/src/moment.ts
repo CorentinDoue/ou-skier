@@ -256,13 +256,15 @@ export const buildMoments = (
   origin: Departure,
   only: Practice | undefined,
   now: Date,
+  /** Plan d'un moment : `planDay`, sauf affichage à l'envers (`variant.tsx`) */
+  planOf: typeof planDay = planDay,
 ): Moment[][] => {
   const { date: today } = parisParts(now);
   return timeline(forecast, now)
     .map((moments) =>
       moments.map((when): Moment => ({
         ...when,
-        plan: planDay(
+        plan: planOf(
           forecastAt(forecast, when.date, when.slot),
           when.date,
           origin,

@@ -194,7 +194,7 @@ const Heading = ({
   around,
   compact = false,
 }: {
-  text: string;
+  text: ReactNode;
   around?: [ReactNode, ReactNode];
   forecast: Forecast | undefined;
   action?: ReactNode;
@@ -256,7 +256,7 @@ export const Page = ({
   /** Titre court, dans la barre du haut */
   title: string;
   /** Titre de la page (h1), s'il en dit plus que le titre court */
-  heading?: string;
+  heading?: ReactNode;
   /** Sous-page : un bouton « Retour » à la place du logo */
   back?: boolean;
   forecast?: Forecast;

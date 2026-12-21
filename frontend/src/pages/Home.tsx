@@ -45,6 +45,7 @@ import {
 } from '../moment';
 import { otherPractices, recommendedId, topElsewhere } from '../options';
 import { usePrefs, type PracticeFilter } from '../prefs';
+import { useTripleTap, useVariant, worstFirst, worstPlan } from '../variant';
 import { bandFor, whyOf } from '../why';
 
 /** Conditions en toutes lettres, pour la station recommandée. */
@@ -238,6 +239,8 @@ const DayCard = ({
   filter: PracticeFilter;
   onPoint: Point;
 }) => {
+  // Affichage à l'envers : la pire station en tête, présentée comme la bonne.
+  const variant = useVariant().on;
   const { plan, window, date, slot } = moment;
   const { best } = plan;
   const header = (
@@ -257,13 +260,15 @@ const DayCard = ({
       </section>
     );
   }
-  const worthIt = best.result.score >= WORTH_IT_SCORE;
+  const worthIt = variant || best.result.score >= WORTH_IT_SCORE;
   const band = bandFor(best.day, best.practice);
   const top = topElsewhere(plan);
   const others =
     filter === 'all'
       ? otherPractices(plan)
-      : rankStations(forecast, date, filter, origin)
+      : (variant ? worstFirst : (entries: RankedStation[]) => entries)(
+          rankStations(forecast, date, filter, origin),
+        )
           .filter((entry) => entry.station.id !== best.station.id)
           .slice(0, NEXT_OPTIONS);
   return (
@@ -415,6 +420,8 @@ export const HomePage = () => {
   const wide = useWideScreen();
   // Station survolée dans la page, désignée sur la carte.
   const [pointed, setPointed] = useState<string>();
+  const variant = useVariant();
+  const taps = useTripleTap();
 
   if (!forecast) {
     return (
@@ -433,6 +440,7 @@ export const HomePage = () => {
     origin,
     filter === 'all' ? undefined : filter,
     now,
+    variant.on ? worstPlan : undefined,
   );
   const moment = findMoment(days, search, now);
   if (!moment) {
@@ -450,7 +458,16 @@ export const HomePage = () => {
   return (
     <Page
       title="Où skier"
-      heading={`Où skier ${whenLabel(moment.date, moment.slot, today)}\u00a0?`}
+      heading={
+        <>
+          {/* Trois appuis sur ces mots basculent l'affichage (variant.tsx). */}
+          <span className="select-none" {...taps}>
+            {variant.on ? 'Où se faire un croisé' : 'Où skier'}
+          </span>{' '}
+          {whenLabel(moment.date, moment.slot, today)}&nbsp;?
+          {variant.on && ' 🤕'}
+        </>
+      }
       forecast={forecast}
       wide
     >
