@@ -5,23 +5,26 @@ const DAY_FORMAT = new Intl.DateTimeFormat('fr-FR', {
   timeZone: 'UTC',
 });
 
-const capitalize = (text: string): string =>
+/** Première lettre en capitale : le début d'une phrase ou d'un titre. */
+export const capitalize = (text: string): string =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
 /** « Samedi 26 décembre » pour une date `YYYY-MM-DD`. */
 export const formatDay = (date: string): string =>
   capitalize(DAY_FORMAT.format(new Date(`${date}T00:00:00Z`)));
 
-/** Temps de route, suivi de l'accès retenu quand ce n'est pas le principal. */
-export const formatDrive = (minutes: number, via?: string): string => {
+/** Temps de route : « 50 min », « 2 h 15 ». */
+export const formatDrive = (minutes: number): string => {
   if (minutes === 0) return 'Sur place';
   const rest = minutes % 60;
-  const time =
-    minutes < 60
-      ? `${minutes} min`
-      : `${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${String(rest).padStart(2, '0')}`}`;
-  return via ? `${time} par ${via}` : time;
+  return minutes < 60
+    ? `${minutes} min`
+    : `${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${String(rest).padStart(2, '0')}`}`;
 };
+
+/** « 2 h 15 de route, par Vaujany » ; « Sur place » sans route à faire. */
+export const driveText = (minutes: number, via?: string): string =>
+  `${formatDrive(minutes)}${minutes > 0 ? ' de route' : ''}${via ? `, par ${via}` : ''}`;
 
 export const formatAgo = (iso: string, now = Date.now()): string => {
   const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));

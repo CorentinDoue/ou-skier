@@ -30,7 +30,15 @@ export default defineConfig({
       },
       workbox: {
         navigateFallbackDenylist: [/^\/data\//],
+        // La carte (Leaflet) n'est pas téléchargée d'avance : beaucoup de
+        // visiteurs sur téléphone ne l'ouvrent pas. Gardée une fois ouverte.
+        globIgnores: ['**/node_modules/**/*', '**/SnowMapSection-*'],
         runtimeCaching: [
+          {
+            urlPattern: /\/assets\/SnowMapSection-.*\.(js|css)$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'carte', expiration: { maxEntries: 4 } },
+          },
           {
             // Dernières prévisions gardées pour une consultation hors ligne.
             urlPattern: /\/data\/.*\.json$/,

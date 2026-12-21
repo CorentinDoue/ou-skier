@@ -6,10 +6,10 @@ import {
   addDays,
   parisParts,
   type Forecast,
+  type ModelRun,
   type BandId,
   type DetailSeries,
   type MassifBulletin,
-  type ModelRun,
   type SkyKind,
   type SlopeLevel,
   type StationDetail,
@@ -30,11 +30,11 @@ import {
   SnowflakeIcon,
   WindIcon,
 } from '../components/icons';
-import { AVALANCHE_COLOR } from '../components/ui';
+import { AVALANCHE_COLOR, avalancheName } from '../components/ui';
 import { formatDay, formatTemp } from '../format';
 import { hourSky } from '../hourSky';
 
-/** Onglet « Maintenant » d'une station : ouverture, fiche, relevés, avalanche. */
+/** Onglet « Aujourd'hui » d'une station : avalanche, ouverture, relevés, fiche. */
 
 const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'short',
@@ -52,7 +52,7 @@ const Card = ({
   aside?: ReactNode;
   children: ReactNode;
 }) => (
-  <section className="space-y-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
+  <section className="card space-y-3 border border-base-300 bg-base-100 p-4 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="font-semibold">{title}</h2>
       {aside}
@@ -62,7 +62,7 @@ const Card = ({
 );
 
 const Source = ({ name, href }: { name: string; href?: string }) => (
-  <p className="text-xs text-slate-500">
+  <p className="text-xs text-base-content/70">
     Source : {name}
     {href && (
       <>
@@ -82,7 +82,7 @@ const Chip = ({ href, children }: { href: string; children: ReactNode }) => (
     href={href}
     target="_blank"
     rel="noreferrer"
-    className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-night active:bg-slate-200"
+    className="rounded-full bg-base-200 px-3 py-1.5 text-xs font-medium text-primary active:bg-base-300"
   >
     {children} ↗
   </a>
@@ -90,7 +90,7 @@ const Chip = ({ href, children }: { href: string; children: ReactNode }) => (
 
 type Tone = 'slate' | 'sky' | 'emerald' | 'teal' | 'amber' | 'violet';
 const TONE: Record<Tone, string> = {
-  slate: 'bg-slate-50 text-slate-900',
+  slate: 'bg-base-200 text-base-content',
   sky: 'bg-sky-50 text-sky-950',
   emerald: 'bg-emerald-50 text-emerald-950',
   teal: 'bg-teal-50 text-teal-950',
@@ -117,8 +117,8 @@ const Tile = ({
       {icon}
       {value}
     </p>
-    <p className="text-xs opacity-80">{label}</p>
-    {sub && <p className="mt-0.5 text-xs opacity-60">{sub}</p>}
+    <p className="text-xs">{label}</p>
+    {sub && <p className="mt-0.5 text-xs opacity-80">{sub}</p>}
   </div>
 );
 
@@ -132,7 +132,7 @@ const Meter = ({
   total: number;
   color: string;
 }) => (
-  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+  <div className="h-2 w-full overflow-hidden rounded-full bg-base-200">
     <div
       className="h-full rounded-full"
       style={{
@@ -158,7 +158,7 @@ const CountRow = ({
 }) => (
   <div className="space-y-1">
     <div className="flex items-baseline justify-between gap-2 text-xs">
-      <span className="flex items-center gap-1.5 font-medium text-slate-700">
+      <span className="flex items-center gap-1.5 font-medium text-base-content">
         {dot && (
           <span
             className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
@@ -167,8 +167,8 @@ const CountRow = ({
         )}
         {label}
       </span>
-      <span className="tabular-nums text-slate-500">
-        <span className="font-semibold text-slate-900">{open}</span>/{total}
+      <span className="tabular-nums text-base-content/70">
+        <span className="font-semibold text-base-content">{open}</span>/{total}
       </span>
     </div>
     <Meter open={open} total={total} color={color} />
@@ -188,14 +188,12 @@ const BigCount = ({
   const pct = total > 0 ? Math.round((100 * open) / total) : 0;
   const color = pct >= 80 ? '#059669' : pct >= 40 ? '#f59e0b' : '#94a3b8';
   return (
-    <div className="space-y-1.5 rounded-xl bg-slate-50 p-3">
-      <p className="text-xs text-slate-600">{label}</p>
+    <div className="space-y-1.5 rounded-xl bg-base-200 p-3">
+      <p className="text-xs text-base-content/70">{label}</p>
       <p className="tabular-nums">
         <span className="text-2xl font-semibold">{open}</span>
-        <span className="text-slate-500"> / {total}</span>
-        <span className="ml-2 text-xs font-medium" style={{ color }}>
-          {pct} %
-        </span>
+        <span className="text-base-content/70"> / {total}</span>
+        <span className="ml-2 text-xs font-medium">{pct} %</span>
       </p>
       <Meter open={open} total={total} color={color} />
     </div>
@@ -214,12 +212,9 @@ const STATUS: Record<
   NonNullable<StationObservation['status']>,
   { label: string; className: string }
 > = {
-  open: { label: 'Ouvert', className: 'bg-emerald-600 text-white' },
-  partial: {
-    label: 'Partiellement ouvert',
-    className: 'bg-amber-500 text-white',
-  },
-  closed: { label: 'Fermé', className: 'bg-slate-500 text-white' },
+  open: { label: 'Ouvert', className: 'badge-success' },
+  partial: { label: 'Partiellement ouvert', className: 'badge-warning' },
+  closed: { label: 'Fermé', className: 'badge-neutral' },
 };
 
 const RiskSquare = ({
@@ -232,13 +227,20 @@ const RiskSquare = ({
   <span
     className={`inline-flex shrink-0 items-center justify-center rounded-lg font-bold tabular-nums ${size === 'lg' ? 'h-14 w-14 text-2xl' : 'h-7 min-w-7 px-1 text-sm'}`}
     style={AVALANCHE_COLOR[risk]}
-    title={`Risque d’avalanche ${risk}/5 (${AVALANCHE_LABEL[risk] ?? ''})`}
   >
-    {risk}
+    <span aria-hidden>{risk}</span>
+    <span className="sr-only">{avalancheName(risk)}</span>
   </span>
 );
 
-const OpeningCard = ({ observation }: { observation: StationObservation }) => {
+const OpeningCard = ({
+  observation,
+  hasBulletin,
+}: {
+  observation: StationObservation;
+  /** Le bulletin du massif est sur la page : lui seul fait foi */
+  hasBulletin: boolean;
+}) => {
   const { slopes, lifts, nordicSlopes, grooming, avalancheRisk } = observation;
   const levels = observation.slopesByLevel;
   const status =
@@ -289,11 +291,11 @@ const OpeningCard = ({ observation }: { observation: StationObservation }) => {
     <Card
       title="Ouverture"
       aside={
-        <span className="flex items-center gap-2 text-xs text-slate-500">
+        <span className="flex items-center gap-2 text-xs text-base-content/70">
           {formatDay(observation.date).toLowerCase()}
           {status && (
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS[status].className}`}
+              className={`badge text-xs font-semibold whitespace-nowrap ${STATUS[status].className}`}
             >
               {STATUS[status].label}
             </span>
@@ -367,8 +369,10 @@ const OpeningCard = ({ observation }: { observation: StationObservation }) => {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{snowTiles}</div>
       )}
       {avalancheRisk && (
-        <p className="flex items-center gap-2 text-xs text-slate-600">
-          Risque d’avalanche annoncé par la station :
+        <p className="flex items-center gap-2 text-xs text-base-content/70">
+          {hasBulletin
+            ? 'En complément du bulletin Météo-France, la station annonce :'
+            : 'Risque d’avalanche annoncé par la station :'}
           <RiskSquare risk={avalancheRisk.min} />
           {avalancheRisk.max !== avalancheRisk.min && (
             <>
@@ -547,7 +551,11 @@ const nowIndexOf = (series: DetailSeries): number => {
 };
 
 const tempClass = (tempC: number): string =>
-  tempC < 0 ? 'text-sky-700' : tempC > 3 ? 'text-orange-600' : 'text-slate-900';
+  tempC < 0
+    ? 'text-sky-700'
+    : tempC > 3
+      ? 'text-orange-700'
+      : 'text-base-content';
 
 const Reading = ({
   title,
@@ -562,9 +570,9 @@ const Reading = ({
   tempC?: number;
   lines: ReactNode[];
 }) => (
-  <div className="rounded-xl bg-slate-50 p-3">
-    <p className="text-xs font-medium text-slate-700">{title}</p>
-    <p className="text-xs text-slate-500">{sub}</p>
+  <div className="rounded-xl bg-base-200 p-3">
+    <p className="text-xs font-medium text-base-content">{title}</p>
+    <p className="text-xs text-base-content/70">{sub}</p>
     <div className="mt-1.5 flex items-center gap-2">
       {sky && <SkyIcon kind={sky} size={30} />}
       {tempC !== undefined && (
@@ -575,7 +583,7 @@ const Reading = ({
         </span>
       )}
     </div>
-    <ul className="mt-1.5 space-y-0.5 text-xs text-slate-600">
+    <ul className="mt-1.5 space-y-0.5 text-xs text-base-content/70">
       {lines.map((line, index) => (
         <li key={index} className="flex items-center gap-1.5">
           {line}
@@ -606,10 +614,10 @@ const NowCard = ({
     <Card title="Dernières mesures et prévision de l’heure">
       {bands.length > 0 && (
         <div>
-          <p className="text-xs font-medium text-slate-600">
+          <p className="text-xs font-medium text-base-content/70">
             Prévision pour {hourNow} h–{(hourNow + 1) % 24} h, par altitude
           </p>
-          <p className="mb-1.5 text-xs text-slate-500">
+          <p className="mb-1.5 text-xs text-base-content/70">
             {weatherRuns && weatherRuns.length > 0
               ? `Moyenne des modèles ${runsText(weatherRuns)}.`
               : 'Moyenne des modèles Météo-France, ICON et ECMWF.'}
@@ -648,10 +656,10 @@ const NowCard = ({
       )}
       {posts.length > 0 && (
         <div>
-          <p className="text-xs font-medium text-slate-600">
+          <p className="text-xs font-medium text-base-content/70">
             Derniers relevés des postes Météo-France
           </p>
-          <p className="mb-1.5 text-xs text-slate-500">
+          <p className="mb-1.5 text-xs text-base-content/70">
             Mesures réelles, heure par heure. Météo-France ne publie ces
             fichiers qu’une fois par jour, tôt le matin : les dernières mesures
             datent du petit matin.
@@ -705,7 +713,7 @@ const DepthBars = ({ depths }: { depths: MassifBulletin['depths'] }) => {
   );
   return (
     <div className="space-y-1.5">
-      <p className="flex items-center gap-3 text-xs font-medium text-slate-600">
+      <p className="flex items-center gap-3 text-xs font-medium text-base-content/70">
         Neige au sol
         <span className="flex items-center gap-1 font-normal">
           <span className="h-2 w-3 rounded-sm bg-sky-600" /> nord
@@ -718,7 +726,7 @@ const DepthBars = ({ depths }: { depths: MassifBulletin['depths'] }) => {
         .sort((a, b) => b.altM - a.altM)
         .map((level) => (
           <div key={level.altM} className="flex items-center gap-2 text-xs">
-            <span className="w-14 shrink-0 tabular-nums text-slate-500">
+            <span className="w-14 shrink-0 tabular-nums text-base-content/70">
               {level.altM} m
             </span>
             <div className="flex-1 space-y-0.5">
@@ -733,7 +741,9 @@ const DepthBars = ({ depths }: { depths: MassifBulletin['depths'] }) => {
                     className={`h-2 rounded-full ${color}`}
                     style={{ width: `${Math.max(2, (100 * cm) / max)}%` }}
                   />
-                  <span className="tabular-nums text-slate-600">{cm}</span>
+                  <span className="tabular-nums text-base-content/70">
+                    {cm}
+                  </span>
                 </div>
               ))}
             </div>
@@ -755,7 +765,7 @@ const FreshBars = ({
   const max = Math.max(1, ...days.map((day) => day.maxCm));
   return (
     <div>
-      <p className="mb-1.5 text-xs font-medium text-slate-600">
+      <p className="mb-1.5 text-xs font-medium text-base-content/70">
         Neige fraîche à {altM} m
       </p>
       <div className="flex h-24 items-end gap-2">
@@ -773,7 +783,7 @@ const FreshBars = ({
               className="w-full rounded-t-md bg-sky-400"
               style={{ height: `${Math.max(3, (60 * day.maxCm) / max)}%` }}
             />
-            <span className="text-[10px] text-slate-500">
+            <span className="text-xs text-base-content/70">
               {shortDay(day.date)}
             </span>
           </div>
@@ -788,7 +798,7 @@ const SIX_HOURS_MS = 6 * 3_600_000;
 /**
  * Iso 0 °C, limite pluie-neige et vent du bulletin, toutes les six heures,
  * en graphiques : d'aujourd'hui à la fin de la prévision (le passé est dans
- * l'onglet Évolution), l'étage skiable de
+ * l'onglet « Heure par heure »), l'étage skiable de
  * la station en fond.
  */
 const MassifWeatherCharts = ({
@@ -822,7 +832,7 @@ const MassifWeatherCharts = ({
   const hovered = hover === null ? undefined : weather[hover];
   return (
     <div className="space-y-3">
-      <p className="min-h-4 text-xs text-slate-500">
+      <p className="min-h-4 text-xs text-base-content/70">
         {hovered
           ? `${shortDay(hovered.time.slice(0, 10))} ${hourOf(hovered.time)}`
           : 'Prévision toutes les six heures. Trait pointillé : maintenant.'}
@@ -859,7 +869,7 @@ const MassifWeatherCharts = ({
           },
         ]}
       >
-        <p className={`mt-1 text-[11px] text-slate-600 ${STICKY_LEFT}`}>
+        <p className={`mt-1 text-xs text-base-content/70 ${STICKY_LEFT}`}>
           Sous la limite pluie-neige, les précipitations tombent en neige ; elle
           n’est donnée que lorsqu’il en tombe.
         </p>
@@ -914,15 +924,15 @@ const MassifCard = ({
   );
   return (
     <Card title={`Avalanche · massif ${bulletin.massif}`}>
-      <p className="-mt-2 text-xs text-slate-500">
+      <p className="-mt-2 text-xs text-base-content/70">
         Bulletin Météo-France rédigé le{' '}
         {formatDay(bulletin.issuedAt.slice(0, 10)).toLowerCase()}, pour le{' '}
         {formatDay(bulletin.validDate).toLowerCase()}.
       </p>
       <div className="flex items-center gap-3">
         <RiskSquare risk={risk.max} size="lg" />
-        <div className="space-y-1 text-xs text-slate-600">
-          <p className="text-base font-semibold text-slate-900">
+        <div className="space-y-1 text-xs text-base-content/70">
+          <p className="text-base font-semibold text-base-content">
             Risque {AVALANCHE_LABEL[risk.max]}
           </p>
           {risk.high !== undefined && risk.splitAltM !== undefined && (
@@ -939,13 +949,13 @@ const MassifCard = ({
         </div>
       </div>
       {bulletin.quality && (
-        <p className="rounded-xl bg-sky-50 p-3 text-slate-800">
+        <p className="rounded-xl bg-sky-50 p-3 text-base-content">
           <span className="font-medium">Qualité de la neige.</span>{' '}
           {bulletin.quality}
         </p>
       )}
       {bulletin.snowLine && (
-        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-slate-700">
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-base-content">
           <SnowDepthIcon />
           Neige skiable à partir de
           {bulletin.snowLine.northM !== undefined && (
@@ -973,31 +983,57 @@ const MassifCard = ({
         <MassifWeatherCharts weather={upcoming} domain={domain} />
       )}
       {bulletin.summary && (
-        <details className="text-xs text-slate-600">
-          <summary className="cursor-pointer font-medium text-slate-700">
+        <details className="collapse collapse-arrow rounded-xl bg-base-200 text-xs">
+          <summary className="collapse-title min-h-0 px-3 py-3 pr-12 text-sm font-medium after:top-5!">
             Départs et déclenchements
           </summary>
-          <p className="mt-1 whitespace-pre-line">{bulletin.summary}</p>
+          <p className="collapse-content whitespace-pre-line px-3">
+            {bulletin.summary}
+          </p>
         </details>
       )}
     </Card>
   );
 };
 
-/** Contenu de l'onglet « Maintenant ». */
+/** Contenu de l'onglet « Aujourd'hui ». */
 export const NowView = ({
   stationForecast,
   detail,
   forecast,
+  withoutDetail,
+  avalancheFirst,
 }: {
   stationForecast: StationForecast | undefined;
   detail: StationDetail | undefined;
   forecast: Forecast | undefined;
-}) => (
-  <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-    <div className="space-y-3">
+  /** À la place des cartes du détail, tant qu'il n'est pas là */
+  withoutDetail: ReactNode;
+  /**
+   * Le bulletin d'avalanche en tête, pour qui va en poudreuse. Les autres
+   * viennent d'abord voir si c'est ouvert et ce qu'il fait là-haut.
+   */
+  avalancheFirst: boolean;
+}) => {
+  const massif = detail?.massif && (
+    <MassifCard
+      bulletin={detail.massif}
+      domain={stationForecast && STATIONS_BY_ID[stationForecast.stationId]?.alt}
+    />
+  );
+  const instant = detail && (
+    <NowCard
+      detail={detail}
+      weatherRuns={forecast?.sources['open-meteo']?.runs}
+    />
+  );
+  const opening = (
+    <>
       {stationForecast?.observation && (
-        <OpeningCard observation={stationForecast.observation} />
+        <OpeningCard
+          observation={stationForecast.observation}
+          hasBulletin={Boolean(massif)}
+        />
       )}
       {stationForecast?.depthSource === 'posts' && (
         <p className="px-1 text-xs text-amber-800">
@@ -1011,31 +1047,41 @@ export const NowView = ({
           vient du bulletin Météo-France du massif.
         </p>
       )}
-      {detail?.facts && stationForecast && (
-        <FactsCard
-          facts={detail.facts}
-          stationName={
-            STATIONS_BY_ID[stationForecast.stationId]?.name ??
-            stationForecast.stationId
-          }
-        />
-      )}
+    </>
+  );
+  const facts = detail?.facts && stationForecast && (
+    <FactsCard
+      facts={detail.facts}
+      stationName={
+        STATIONS_BY_ID[stationForecast.stationId]?.name ??
+        stationForecast.stationId
+      }
+    />
+  );
+  // Sur téléphone, les deux colonnes se suivent : la première passe avant.
+  return avalancheFirst ? (
+    <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+      <div className="space-y-3">
+        {detail ? massif || instant : withoutDetail}
+      </div>
+      <div className="space-y-3">
+        {opening}
+        {massif && instant}
+        {facts}
+      </div>
     </div>
-    <div className="space-y-3">
+  ) : (
+    <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+      <div className="space-y-3">
+        {opening}
+        {detail ? instant : withoutDetail}
+      </div>
       {detail && (
-        <NowCard
-          detail={detail}
-          weatherRuns={forecast?.sources['open-meteo']?.runs}
-        />
-      )}
-      {detail?.massif && (
-        <MassifCard
-          bulletin={detail.massif}
-          domain={
-            stationForecast && STATIONS_BY_ID[stationForecast.stationId]?.alt
-          }
-        />
+        <div className="space-y-3">
+          {massif}
+          {facts}
+        </div>
       )}
     </div>
-  </div>
-);
+  );
+};

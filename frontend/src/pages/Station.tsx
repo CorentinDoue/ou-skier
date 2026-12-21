@@ -6,6 +6,7 @@ import {
   PRACTICE_SHORT,
   STATIONS_BY_ID,
   SURFACE_LABEL,
+  parisDate,
   parisParts,
   skyOf,
   type BandDay,
@@ -13,10 +14,11 @@ import {
   type DayForecast,
   type DetailSeries,
   type PostDetail,
+  type Practice,
   type Station,
   type StationDetail,
 } from '@ou-skier/shared';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useParams, useSearch } from '@tanstack/react-router';
 import {
   useEffect,
   useLayoutEffect,
@@ -39,21 +41,29 @@ import {
 import { SkyIcon } from '../components/icons';
 import { WeatherStrip, type StripDay } from '../components/WeatherStrip';
 import { hourSky } from '../hourSky';
+import { FavoriteButton } from '../components/FavoriteButton';
+import { Page, Waiting } from '../components/Page';
+import { Verdict } from '../components/Verdict';
+import { RadioTabs } from '../components/RadioTabs';
+import {
+  Blocks,
+  LoadError,
+  Loader,
+  StationSkeleton,
+} from '../components/states';
 import {
   Conditions,
   ConfidenceTag,
-  Loading,
-  Page,
   ScoreBadge,
   SlotStrip,
-  Tabs,
-  bandFor,
-  scoreWhy,
 } from '../components/ui';
 import { useForecast, useStationDetail } from '../data';
-import { usePrefs } from '../prefs';
-import { formatDay, formatDrive, formatTemp } from '../format';
+import { isWeekend, stationMoment } from '../moment';
+import { usePrefs, type PracticeFilter } from '../prefs';
+import { formatDay, formatTemp } from '../format';
+import { useNow, useWideScreen } from '../hooks';
 import type { StationView } from '../router';
+import { bandFor, whyOf } from '../why';
 import { NowView } from './StationNow';
 
 const BAND_LABEL: Record<BandId, string> = {
@@ -64,8 +74,8 @@ const BAND_LABEL: Record<BandId, string> = {
 const BAND_ORDER: BandId[] = ['high', 'low', 'nordic'];
 
 const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
-  <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">
-    <p className="font-medium text-slate-900">
+  <div className="rounded-xl bg-base-200 px-3 py-2 text-xs text-base-content">
+    <p className="font-medium text-base-content">
       {BAND_LABEL[id]} · {band.altM} m · {SURFACE_LABEL[band.surface]}
     </p>
     <p className="mt-0.5">
@@ -94,48 +104,11 @@ const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
 );
 
 const Card = ({ title, children }: { title?: string; children: ReactNode }) => (
-  <section className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
+  <section className="card border border-base-300 bg-base-100 p-4 text-sm">
     {title && <h2 className="mb-2 font-semibold">{title}</h2>}
     {children}
   </section>
 );
-
-const ExternalLink = ({ href, label }: { href: string; label: string }) => (
-  <a
-    href={href}
-    target="_blank"
-    rel="noreferrer"
-    className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-night active:bg-slate-200"
-  >
-    {label} ↗
-  </a>
-);
-
-const Links = ({ station }: { station: Station }) => {
-  const { links, skipassSlug } = station;
-  if (!links && !skipassSlug) return null;
-  return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      {links?.webcams && <ExternalLink href={links.webcams} label="Webcams" />}
-      {links?.meteoFrance && (
-        <ExternalLink href={links.meteoFrance} label="Météo-France montagne" />
-      )}
-      {links && <ExternalLink href={links.site} label="Site de la station" />}
-      {skipassSlug && (
-        <>
-          <ExternalLink
-            href={`https://www.skipass.com/neige/${skipassSlug}.html`}
-            label="Bulletin Skipass"
-          />
-          <ExternalLink
-            href={`https://www.skipass.com/meteo/${skipassSlug}.html`}
-            label="Météo Skipass"
-          />
-        </>
-      )}
-    </div>
-  );
-};
 
 const HOUR_MS = 3_600_000;
 const toMs = (time: string): number => Date.parse(`${time}:00Z`);
@@ -159,7 +132,6 @@ const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', {
 const shortDay = (date: string): string =>
   SHORT_DAY.format(new Date(`${date}T00:00:00Z`));
 
-/** Par pas de trois heures, pour des barres lisibles sur un petit écran. */
 /** Température : rouge au-dessus de zéro (la neige se dégrade), vert en dessous. */
 const TEMP_STEPS: ColorSteps = [
   { from: -Infinity, color: '#16a34a' },
@@ -255,19 +227,6 @@ const WIND_ZONES: ChartZone[] = [
 
 /** Largeur des graphiques qui défilent, sous grand écran (px). */
 const SCROLL_WIDTH_PX = 960;
-
-/** Vrai en grand écran (lg), où les graphiques tiennent sans défiler. */
-const useWideScreen = (): boolean => {
-  const query = '(min-width: 1024px)';
-  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const update = () => setWide(media.matches);
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  return wide;
-};
 
 const sum = (values: number[], from: number, to: number): number =>
   values.slice(from, to).reduce((total, value) => total + value, 0);
@@ -372,12 +331,15 @@ const SeriesCharts = ({
     (last, value, index) => (value === null ? last : index),
     -1,
   );
+  // Toujours lu à la même tranche : l'altitude choisie, plus bas, ne change pas
+  // ce graphique placé au-dessus du choix.
+  const reference = available[0] ?? band;
   const modelIso0 = onHourlyAxis(
     series.start,
     hours,
     days.map((day) => ({
       time: `${day.date}T12:00`,
-      value: day.bands[band]?.freezingLevelM ?? undefined,
+      value: day.bands[reference]?.freezingLevelM ?? undefined,
     })),
     24,
   ).map((value, index) => (index > lastBulletin ? value : null));
@@ -430,7 +392,7 @@ const SeriesCharts = ({
               }
               series={altitudeSeries}
             >
-              <p className={`mt-1 text-[11px] text-slate-600 ${STICKY_LEFT}`}>
+              <p className={`mt-1 text-xs text-base-content/70 ${STICKY_LEFT}`}>
                 Bulletin Météo-France du massif, toutes les six heures, puis
                 l’isotherme 0 °C du modèle (pointillés). La limite pluie-neige
                 n’est donnée que lorsqu’il précipite : sous elle, il neige.
@@ -439,18 +401,19 @@ const SeriesCharts = ({
           </div>
           <div className={`lg:col-span-2 ${STICKY_LEFT}`}>
             {available.length > 1 && (
-              <div className="mb-2">
-                <Tabs<BandId>
+              <div className="mb-2 max-w-md">
+                <RadioTabs<BandId>
+                  label="Altitude"
                   options={available.map((id) => ({
                     id,
-                    label: `${BAND_LABEL[id]} · ${detail.series[id]?.altM} m`,
+                    label: `${BAND_LABEL[id]} ${detail.series[id]?.altM} m`,
                   }))}
                   value={band}
                   onChange={setPicked}
                 />
               </div>
             )}
-            <p className="mb-2 min-h-8 text-xs text-slate-500">
+            <p className="mb-2 min-h-8 text-xs text-base-content/70">
               {hover === null
                 ? 'Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs.'
                 : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
@@ -573,11 +536,11 @@ const SeriesCharts = ({
 
 const PostTable = ({ post }: { post: PostDetail }) => (
   <div className="overflow-x-auto">
-    <p className="mb-1 text-xs font-medium text-slate-900">
+    <p className="mb-1 text-xs font-medium text-base-content">
       {post.name} · {post.altM} m
     </p>
-    <table className="w-full text-left text-xs tabular-nums text-slate-700">
-      <thead className="text-slate-500">
+    <table className="w-full text-left text-xs tabular-nums text-base-content">
+      <thead className="text-base-content/70">
         <tr>
           <th className="py-1 pr-2 font-normal">Jour</th>
           <th className="py-1 pr-2 font-normal">Min / max</th>
@@ -588,7 +551,7 @@ const PostTable = ({ post }: { post: PostDetail }) => (
       </thead>
       <tbody>
         {post.days.map((day) => (
-          <tr key={day.date} className="border-t border-slate-100">
+          <tr key={day.date} className="border-t border-base-300">
             <td className="py-1 pr-2">{shortDay(day.date)}</td>
             <td className="py-1 pr-2">
               {day.tMinC === undefined || day.tMaxC === undefined
@@ -619,12 +582,12 @@ const PostTable = ({ post }: { post: PostDetail }) => (
 
 /** Détail des derniers jours et relevés bruts, replié sous les graphiques. */
 const HistoryCard = ({ detail }: { detail: StationDetail }) => (
-  <details className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
-    <summary className="cursor-pointer font-semibold">
+  <details className="collapse collapse-arrow border border-base-300 bg-base-100 text-sm">
+    <summary className="collapse-title px-4 pr-12 font-semibold">
       Pour en savoir plus : derniers jours et relevés des postes
     </summary>
-    <div className="mt-3">
-      <ul className="divide-y divide-slate-100">
+    <div className="collapse-content px-4">
+      <ul className="divide-y divide-base-300">
         {detail.history.map((day) => {
           const band = bandFor(day);
           if (!band) return null;
@@ -632,11 +595,11 @@ const HistoryCard = ({ detail }: { detail: StationDetail }) => (
             <li key={day.date} className="flex items-center gap-3 py-2">
               <SkyIcon kind={skyOf(band)} />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-slate-900">
+                <p className="text-xs font-medium text-base-content">
                   {formatDay(day.date)} · {SURFACE_LABEL[band.surface]}
                 </p>
                 <Conditions band={band} showSky={false} />
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-base-content/70">
                   +{Math.round(band.snow24hCm + band.snowDayCm)} cm de neige
                   {band.rainDayMm >= 0.5 && ` · pluie ${band.rainDayMm} mm`} ·
                   nuit {formatTemp(band.tMinNightC)} · rafales {band.gustMaxKmh}{' '}
@@ -648,8 +611,8 @@ const HistoryCard = ({ detail }: { detail: StationDetail }) => (
         })}
       </ul>
       {detail.posts.length > 0 && (
-        <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
-          <p className="text-xs text-slate-500">
+        <div className="mt-3 space-y-3 border-t border-base-300 pt-3">
+          <p className="text-xs text-base-content/70">
             Relevés réels des postes Météo-France voisins :
           </p>
           {detail.posts.map((post) => (
@@ -661,80 +624,122 @@ const HistoryCard = ({ detail }: { detail: StationDetail }) => (
   </details>
 );
 
-const DayBlock = ({ day }: { day: DayForecast }) => (
-  <details className="group rounded-2xl bg-white ring-1 ring-slate-200">
-    <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3">
+/** Disciplines dans l'ordre habituel, la préférée en tête. */
+const preferredFirst = (preferred: PracticeFilter): Practice[] =>
+  [...PRACTICES].sort(
+    (a, b) => Number(b === preferred) - Number(a === preferred),
+  );
+
+/**
+ * Un jour à venir : l'essentiel et ses notes, le détail replié dessous. Les
+ * notes sont à côté du titre repliable, pas dedans : ce sont des boutons.
+ */
+const DayBlock = ({
+  station,
+  day,
+  preferred,
+}: {
+  station: Station;
+  day: DayForecast;
+  preferred: PracticeFilter;
+}) => (
+  <section
+    className={`card border bg-base-100 ${isWeekend(day.date) ? 'border-secondary/50' : 'border-base-300'}`}
+  >
+    <div className="flex items-center gap-3 px-4 pt-3">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{formatDay(day.date)}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <Conditions band={bandFor(day)} />
-        </div>
+        <h2 className="text-sm font-medium">{formatDay(day.date)}</h2>
         <div className="mt-1">
+          <Conditions
+            band={bandFor(day, preferred === 'all' ? undefined : preferred)}
+          />
+        </div>
+        <div className="mt-1 flex flex-wrap gap-1.5">
           <ConfidenceTag confidence={day.confidence} />
+          {isWeekend(day.date) && (
+            <span className="badge badge-soft badge-secondary text-xs font-medium">
+              Week-end
+            </span>
+          )}
         </div>
       </div>
-      {PRACTICES.map((practice) => {
+      {preferredFirst(preferred).map((practice) => {
         const result = day.practices[practice];
         if (!result) return null;
+        const isPreferred = practice === preferred;
         return (
           <div key={practice} className="flex flex-col items-center gap-1">
-            {/* Dans l'en-tête du jour : l'appui sur la note ne déplie pas le jour. */}
             <ScoreBadge
               score={result.score}
-              why={scoreWhy(result, bandFor(day, practice))}
+              size={isPreferred ? 'lg' : 'md'}
+              why={whyOf(station, practice, day)}
             />
-            <span className="text-[10px] text-slate-500">
+            <span
+              className={`text-xs ${isPreferred ? 'font-semibold' : 'text-base-content/70'}`}
+            >
               {PRACTICE_SHORT[practice]}
             </span>
           </div>
         );
       })}
-    </summary>
-    <div className="space-y-2 px-4 pb-4">
-      {BAND_ORDER.map((id) => {
-        const band = day.bands[id];
-        return band ? <BandLine key={id} id={id} band={band} /> : null;
-      })}
-      {PRACTICES.map((practice) => {
-        const result = day.practices[practice];
-        if (!result) return null;
-        return (
-          <div key={practice} className="text-xs text-slate-600">
-            <p>
-              <span className="font-medium text-slate-900">
-                {PRACTICE_LABEL[practice]} {result.score}
-              </span>{' '}
-              · neige {result.snowScore} · météo {result.weatherScore}
-            </p>
-            <SlotStrip slots={day.slots} practice={practice} />
-            {result.warnings.map((warning) => (
-              <p key={warning} className="text-amber-800">
-                {warning}
-              </p>
-            ))}
-          </div>
-        );
-      })}
     </div>
-  </details>
+    <details className="collapse collapse-arrow">
+      <summary className="collapse-title min-h-0 px-4 py-3 text-sm font-medium after:top-5!">
+        Détail par altitude et par discipline
+      </summary>
+      <div className="collapse-content space-y-2 px-4">
+        {BAND_ORDER.map((id) => {
+          const band = day.bands[id];
+          return band ? <BandLine key={id} id={id} band={band} /> : null;
+        })}
+        {PRACTICES.map((practice) => {
+          const result = day.practices[practice];
+          if (!result) return null;
+          return (
+            <div key={practice} className="text-xs text-base-content/70">
+              <p>
+                <span className="font-medium text-base-content">
+                  {PRACTICE_LABEL[practice]} {result.score}
+                </span>{' '}
+                · neige {result.snowScore} · météo {result.weatherScore}
+              </p>
+              <SlotStrip station={station} day={day} practice={practice} />
+              {result.warnings.map((warning) => (
+                <p key={warning} className="text-amber-800">
+                  {warning}
+                </p>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  </section>
 );
 
 const VIEWS: { id: StationView; label: string }[] = [
-  { id: 'maintenant', label: 'Maintenant' },
-
-  { id: 'evolution', label: 'Évolution' },
-  { id: 'avenir', label: 'Jours à venir' },
+  { id: 'maintenant', label: 'Aujourd’hui' },
+  { id: 'avenir', label: 'Prochains jours' },
+  { id: 'evolution', label: 'Heure par heure' },
 ];
 
 const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
+  <p className="card border border-base-300 bg-base-100 p-4 text-sm">
     {children}
   </p>
 );
 
 /** Meilleur jour à venir pour chaque pratique de la station. */
-const BestDays = ({ days }: { days: DayForecast[] }) => {
-  const best = PRACTICES.flatMap((practice) => {
+const BestDays = ({
+  station,
+  days,
+  preferred,
+}: {
+  station: Station;
+  days: DayForecast[];
+  preferred: PracticeFilter;
+}) => {
+  const best = preferredFirst(preferred).flatMap((practice) => {
     const [top] = days
       .flatMap((day) => {
         const result = day.practices[practice];
@@ -755,13 +760,13 @@ const BestDays = ({ days }: { days: DayForecast[] }) => {
           <li key={practice} className="flex items-center gap-3">
             <ScoreBadge
               score={result.score}
-              why={scoreWhy(result, bandFor(day, practice))}
+              why={whyOf(station, practice, day)}
             />
             <div className="min-w-0 text-sm">
               <p className="font-medium">
                 {PRACTICE_LABEL[practice]} · {formatDay(day.date).toLowerCase()}
               </p>
-              <p className="truncate text-xs text-slate-500">
+              <p className="truncate text-xs text-base-content/70">
                 {result.reasons.join(' · ')}
               </p>
             </div>
@@ -774,63 +779,142 @@ const BestDays = ({ days }: { days: DayForecast[] }) => {
 
 export const StationPage = () => {
   const { id } = useParams({ from: '/station/$id' });
-  const { v: view = 'maintenant' } = useSearch({ from: '/station/$id' });
-  const navigate = useNavigate();
-  const { data: forecast, isPending } = useForecast();
-  const { data: detail } = useStationDetail(id);
-  const { origin } = usePrefs();
+  const { v: view = 'maintenant', ...at } = useSearch({
+    from: '/station/$id',
+  });
+  const query = useForecast();
+  const forecast = query.data;
+  const detailQuery = useStationDetail(id);
+  const detail = detailQuery.data;
+  const { practice: preferred } = usePrefs();
+  const now = useNow();
   const station = STATIONS_BY_ID[id];
   const title = station?.name ?? 'Station inconnue';
+  // Un autre onglet commence sous les onglets, souvent au bas de l'écran :
+  // ils remontent en haut, pour que le changement se voie.
+  const tabs = useRef<HTMLElement>(null);
+  const lastView = useRef(view);
+  useEffect(() => {
+    if (lastView.current === view) return;
+    lastView.current = view;
+    // Deux images plus tard : les graphiques du nouvel onglet ont pris leur
+    // hauteur, la page est assez longue pour que les onglets montent.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const top = tabs.current?.getBoundingClientRect().top;
+        if (top === undefined || (top >= 0 && top < window.innerHeight / 3)) {
+          return;
+        }
+        tabs.current?.scrollIntoView({
+          block: 'start',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'auto'
+            : 'smooth',
+        });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view]);
 
-  if (!forecast) return <Loading isPending={isPending} title={title} />;
+  if (!forecast) {
+    return (
+      <Waiting
+        query={{
+          isPending: query.isPending,
+          // Les deux fichiers d'un coup : un seul « Réessayer » suffit.
+          refetch: () => {
+            void query.refetch();
+            if (!detail) void detailQuery.refetch();
+          },
+        }}
+        skeleton={<StationSkeleton />}
+        title={title}
+        back
+        wide
+      />
+    );
+  }
 
   const stationForecast = forecast.stations.find(
     (item) => item.stationId === id,
   );
   const days = stationForecast?.days;
   const notIntegrated = !days || days.length === 0;
+  // Un fichier de la veille commence par un jour déjà passé.
+  const today = parisDate(now);
+  const upcoming = (days ?? []).filter((day) => day.date >= today);
+  const shown = stationMoment(forecast, id, at, now);
+  // Le détail arrive dans un second fichier : ses cartes attendent, ou disent
+  // ce qui manque, sans retenir le reste de la fiche.
+  const withoutDetail = detailQuery.isPending ? (
+    <Loader label="Chargement du détail de la station…" className="space-y-3">
+      <Blocks count={2} className="h-56" />
+    </Loader>
+  ) : (
+    <LoadError
+      message="Impossible de charger le détail de la station. Vérifiez votre connexion."
+      onRetry={() => void detailQuery.refetch()}
+    />
+  );
   return (
-    <Page title={title} back forecast={forecast} wide>
-      {station && (
-        <Card>
-          <p className="font-medium">
-            {station.massif} · {station.alt.low}–{station.alt.high} m
-          </p>
-          <p className="mt-1 text-slate-600">{station.note}</p>
-          {origin.min[station.id] !== undefined && (
-            <p className="mt-2 text-xs text-slate-500">
-              Depuis {origin.name} :{' '}
-              {formatDrive(
-                origin.min[station.id] as number,
-                origin.via?.[station.id],
-              )}
-            </p>
-          )}
-          <Links station={station} />
-        </Card>
+    <Page
+      title={title}
+      back
+      forecast={forecast}
+      wide
+      action={station && <FavoriteButton station={station} />}
+    >
+      {station && stationForecast && shown && (
+        <Verdict
+          station={station}
+          stationForecast={stationForecast}
+          when={shown.when}
+          day={shown.day}
+          view={view}
+          today={today}
+          now={now}
+        />
       )}
-      <Tabs<StationView>
-        options={VIEWS}
-        value={view}
-        onChange={(next) =>
-          void navigate({
-            to: '/station/$id',
-            params: { id },
-            search: next === 'maintenant' ? {} : { v: next },
-            replace: true,
-          })
-        }
-      />
+      <nav
+        ref={tabs}
+        aria-label="Vues de la station"
+        className="tabs tabs-border"
+      >
+        {VIEWS.map((item) => (
+          <Link
+            key={item.id}
+            to="/station/$id"
+            params={{ id }}
+            // Le moment reste le même d'un onglet à l'autre.
+            search={{
+              ...at,
+              ...(item.id === 'maintenant' ? {} : { v: item.id }),
+            }}
+            replace
+            resetScroll={false}
+            activeOptions={{ exact: true }}
+            aria-current={item.id === view ? 'page' : undefined}
+            className="tab flex-1 px-1 font-medium whitespace-nowrap text-base-content/70 aria-[current]:text-base-content sm:flex-none sm:px-4"
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
 
-      {view === 'maintenant' && (
+      {notIntegrated && <Empty>Cette station n’est pas encore intégrée.</Empty>}
+
+      {view === 'maintenant' && !notIntegrated && (
         <NowView
           stationForecast={stationForecast}
           detail={detail}
           forecast={forecast}
+          withoutDetail={withoutDetail}
+          avalancheFirst={preferred === 'powder'}
         />
       )}
 
       {view === 'evolution' &&
+        !notIntegrated &&
         (detail ? (
           <div className="space-y-3">
             <SeriesCharts
@@ -841,22 +925,24 @@ export const StationPage = () => {
             {detail.history.length > 0 && <HistoryCard detail={detail} />}
           </div>
         ) : (
-          <Empty>Pas encore de séries horaires pour cette station.</Empty>
+          withoutDetail
         ))}
 
-      {view === 'avenir' &&
-        (notIntegrated ? (
-          <Empty>Cette station n’est pas encore intégrée.</Empty>
-        ) : (
-          <>
-            <BestDays days={days} />
-            <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-              {days.map((day) => (
-                <DayBlock key={day.date} day={day} />
-              ))}
-            </div>
-          </>
-        ))}
+      {view === 'avenir' && !notIntegrated && station && (
+        <>
+          <BestDays station={station} days={upcoming} preferred={preferred} />
+          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+            {upcoming.map((day) => (
+              <DayBlock
+                key={day.date}
+                station={station}
+                day={day}
+                preferred={preferred}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </Page>
   );
 };

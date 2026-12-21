@@ -31,6 +31,8 @@ export const useForecast = () =>
     queryKey: ['forecast'],
     queryFn: fetchForecast,
     staleTime: 5 * 60_000,
+    // Un seul nouvel essai : l'erreur, et de quoi réessayer, arrivent vite.
+    retry: 1,
   });
 
 /** Fiche détaillée d'une station : séries horaires, jours écoulés, relevés. */

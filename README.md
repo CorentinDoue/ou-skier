@@ -110,8 +110,12 @@ En bref :
 - Le point de départ se choisit dans une table statique des temps de route
   (`frontend/src/origins.json`, produite par `pnpm origins`), chargée
   seulement à l'ouverture de la recherche. Rien de ce qui est calculé côté
-  serveur n'en dépend ; les derniers départs choisis restent dans le
-  navigateur.
+  serveur n'en dépend ; les derniers départs choisis, la discipline préférée
+  et les stations favorites restent dans le navigateur.
+- L'interface utilise [daisyUI](https://daisyui.com), des composants en CSS
+  posés sur Tailwind ; le thème est dans `frontend/src/index.css`. L'accueil,
+  le classement et la fiche d'une station lisent tous leurs notes par
+  `frontend/src/moment.ts`, pour ne jamais se contredire.
 
 ## Commandes
 

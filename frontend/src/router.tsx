@@ -1,66 +1,126 @@
-import { PRACTICES, type Practice } from '@ou-skier/shared';
+import { PRACTICES, STATIONS_BY_ID, type Practice } from '@ou-skier/shared';
 import {
   Outlet,
   createRootRoute,
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
+import { DialogsProvider } from './components/DialogsProvider';
+import { parseMoment, parseSlot, type MomentSearch } from './moment';
+import { readSearch } from './navigation';
+import { parseRankingSort, type RankingSort } from './ranking';
+import { parseStationSort, type StationSort } from './stationSort';
+import { CartePage } from './pages/Carte';
 import { DayPage } from './pages/Day';
 import { HomePage } from './pages/Home';
 import { StationsPage } from './pages/Stations';
 import { StationPage } from './pages/Station';
 
-const rootRoute = createRootRoute({ component: Outlet });
+const rootRoute = createRootRoute({
+  component: () => (
+    <DialogsProvider>
+      <Outlet />
+    </DialogsProvider>
+  ),
+});
 
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   // Jour affiché (YYYY-MM-DD), aujourd'hui par défaut ; créneau (0 à 2)
   // pour les jours détaillés, la journée entière par défaut.
-  validateSearch: (search): { d?: string; c?: number } => {
-    const c = Number(search.c);
-    return {
-      ...(typeof search.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.d)
-        ? { d: search.d }
-        : {}),
-      ...(search.c !== undefined && [0, 1, 2].includes(c) ? { c } : {}),
-    };
-  },
+  validateSearch: readSearch(['d', 'c'], parseMoment),
   component: HomePage,
+});
+
+const mapRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/carte',
+  // Même moment que l'accueil ; station mise en avant, la recommandation par
+  // défaut.
+  validateSearch: readSearch<MomentSearch & { s?: string }>(
+    ['d', 'c', 's'],
+    (search) => ({
+      ...parseMoment(search),
+      ...(typeof search.s === 'string' &&
+      Object.hasOwn(STATIONS_BY_ID, search.s)
+        ? { s: search.s }
+        : {}),
+    }),
+  ),
+  component: CartePage,
 });
 
 const dayRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/jour/$date',
-  validateSearch: (search): { p?: Practice } =>
-    PRACTICES.includes(search.p as Practice) ? { p: search.p as Practice } : {},
+  // Discipline classée ; créneau (0 à 2) pour les jours détaillés, la
+  // journée entière par défaut ; tri, par compromis par défaut.
+  validateSearch: readSearch<{
+    p?: Practice;
+    c?: number;
+    tri?: RankingSort;
+  }>(['p', 'c', 'tri'], (search) => {
+    const c = parseSlot(search.c);
+    const tri = parseRankingSort(search.tri);
+    return {
+      ...(PRACTICES.includes(search.p as Practice)
+        ? { p: search.p as Practice }
+        : {}),
+      ...(c === undefined ? {} : { c }),
+      ...(tri === undefined ? {} : { tri }),
+    };
+  }),
   component: DayPage,
 });
 
 /** Onglets de la fiche d'une station. */
-export const STATION_VIEWS = ['maintenant', 'evolution', 'avenir'] as const;
+export const STATION_VIEWS = ['maintenant', 'avenir', 'evolution'] as const;
 export type StationView = (typeof STATION_VIEWS)[number];
 
 const stationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/station/$id',
-  // Onglet affiché ; « maintenant » par défaut.
-  validateSearch: (search): { v?: StationView } =>
-    STATION_VIEWS.includes(search.v as StationView)
-      ? { v: search.v as StationView }
-      : {},
+  // Moment montré (jour, créneau), celui de la page d'où l'on vient ; onglet
+  // affiché, « maintenant » par défaut.
+  validateSearch: readSearch<MomentSearch & { v?: StationView }>(
+    ['d', 'c', 'v'],
+    (search) => ({
+      ...parseMoment(search),
+      ...(STATION_VIEWS.includes(search.v as StationView)
+        ? { v: search.v as StationView }
+        : {}),
+    }),
+  ),
   component: StationPage,
 });
 
 const stationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/stations',
+  // Recherche en cours, gardée quand on revient d'une fiche. Un nombre
+  // (« 7 ») est lu comme tel dans l'adresse : remis en texte. Tri, par
+  // distance par défaut. Moment choisi dans la frise.
+  validateSearch: readSearch<MomentSearch & { q?: string; tri?: StationSort }>(
+    ['d', 'c', 'q', 'tri'],
+    (search) => {
+      const tri = parseStationSort(search.tri);
+      return {
+        ...parseMoment(search),
+        ...(search.q === undefined || search.q === ''
+          ? {}
+          : { q: String(search.q) }),
+        ...(tri === undefined ? {} : { tri }),
+      };
+    },
+  ),
   component: StationsPage,
 });
 
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     homeRoute,
+    mapRoute,
     dayRoute,
     stationRoute,
     stationsRoute,

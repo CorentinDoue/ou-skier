@@ -19,7 +19,7 @@ const SURFACE: Record<
   Surface,
   { label: string; background: string; color: string }
 > = {
-  powder: { label: 'Poudreuse', background: '#0284c7', color: '#ffffff' },
+  powder: { label: 'Poudreuse', background: '#0369a1', color: '#ffffff' },
   freshPacked: { label: 'Fraîche', background: '#bae6fd', color: '#082f49' },
   packed: { label: 'Tassée', background: '#e2e8f0', color: '#1e293b' },
   spring: { label: 'Transformée', background: '#fde68a', color: '#451a03' },
@@ -38,6 +38,21 @@ export interface StripDay {
   snowCm: number;
   rainMm: number;
 }
+
+/** Le bandeau en une phrase : cumuls, et ciel le plus fréquent. */
+export const stripSummary = (
+  days: Pick<StripDay, 'snowCm' | 'rainMm'>[],
+  hourSkies: SkyKind[],
+): string => {
+  const total = (pick: 'snowCm' | 'rainMm'): number =>
+    Math.round(days.reduce((sum, day) => sum + day[pick], 0));
+  const counts = new Map<SkyKind, number>();
+  for (const sky of hourSkies) counts.set(sky, (counts.get(sky) ?? 0) + 1);
+  const [main] = [...counts].sort((a, b) => b[1] - a[1]);
+  return `Météo : ${total('snowCm')} cm de neige et ${total('rainMm')} mm de pluie sur la période${
+    main ? `, ciel le plus fréquent : ${SKY_LABEL[main[0]].toLowerCase()}` : ''
+  }.`;
+};
 
 /** Lignes du bandeau : libellé et hauteur, identiques pour chaque jour. */
 const ROWS = {
@@ -61,14 +76,14 @@ const Label = ({
   short?: string;
 }) => (
   <div
-    className={`${ROWS[row]} flex items-center text-[11px] leading-tight text-slate-500`}
+    className={`${ROWS[row]} flex items-center text-xs leading-tight text-base-content/70`}
   >
     <span className="lg:hidden">{short ?? children}</span>
     <span className="hidden lg:inline">{children}</span>
   </div>
 );
 
-const Dash = () => <span className="text-slate-300">–</span>;
+const Dash = () => <span className="text-base-content/70">–</span>;
 
 /**
  * Météo sur toute la largeur : une ligne par information (ciel du jour, neige
@@ -121,11 +136,18 @@ export const WeatherStrip = ({
     </div>
   );
   return (
-    <figure>
+    // daisyUI met en ligne et rogne les `figure` d'une carte, pour y loger des
+    // images : un graphique garde sa mise en page et ses libellés collants.
+    <figure className="block overflow-visible rounded-none">
       <figcaption className={`flex justify-between text-xs ${STICKY_LEFT}`}>
-        <span className="font-medium text-slate-900">Météo</span>
+        <span className="font-medium text-base-content">
+          <span aria-hidden>Météo</span>
+          <span className="sr-only">{stripSummary(days, hourSkies)}</span>
+        </span>
         {hover !== null && hourSkies[hover] && (
-          <span className="text-slate-600">{SKY_LABEL[hourSkies[hover]]}</span>
+          <span className="text-base-content/70">
+            {SKY_LABEL[hourSkies[hover]]}
+          </span>
         )}
       </figcaption>
       <div className="mt-1 flex gap-2">
@@ -154,7 +176,7 @@ export const WeatherStrip = ({
           {/* Passé corrigé par les relevés : fond grisé sur toute la hauteur */}
           {observedHours > 0 && (
             <div
-              className="absolute inset-y-0 left-0 rounded-l bg-slate-100"
+              className="absolute inset-y-0 left-0 rounded-l bg-base-200"
               style={{ width: pct(Math.min(hours, observedHours)) }}
             />
           )}
@@ -162,14 +184,14 @@ export const WeatherStrip = ({
             day.index > 0 ? (
               <div
                 key={day.index}
-                className="absolute inset-y-0 w-px bg-slate-200"
+                className="absolute inset-y-0 w-px bg-base-300"
                 style={{ left: pct(day.index) }}
               />
             ) : null,
           )}
           <div className="relative">
             {row('date', (day) => (
-              <span className="truncate text-[11px] text-slate-500">
+              <span className="truncate text-xs text-base-content/70">
                 {day.label}
               </span>
             ))}
@@ -178,7 +200,7 @@ export const WeatherStrip = ({
             )}
             {row('snow', (day) =>
               day.snowCm >= 1 ? (
-                <span className="truncate text-[11px] font-semibold tabular-nums text-blue-700">
+                <span className="truncate text-xs font-semibold tabular-nums text-blue-700">
                   {`+${Math.round(day.snowCm)} cm`}
                 </span>
               ) : (
@@ -187,7 +209,7 @@ export const WeatherStrip = ({
             )}
             {row('rain', (day) =>
               day.rainMm >= 1 ? (
-                <span className="truncate text-[11px] font-semibold tabular-nums text-orange-600">
+                <span className="truncate text-xs font-semibold tabular-nums text-orange-700">
                   {`${Math.round(day.rainMm)} mm`}
                 </span>
               ) : (
@@ -197,12 +219,11 @@ export const WeatherStrip = ({
             {row('surface', (day) =>
               day.surface ? (
                 <span
-                  className="max-w-full truncate rounded px-1 text-center text-[10px] leading-4"
+                  className="max-w-full truncate rounded px-1 text-center text-xs leading-4"
                   style={{
                     background: SURFACE[day.surface].background,
                     color: SURFACE[day.surface].color,
                   }}
-                  title={SURFACE[day.surface].label}
                 >
                   {SURFACE[day.surface].label}
                 </span>
@@ -226,7 +247,7 @@ export const WeatherStrip = ({
           {nowIndex >= 0 && nowIndex < hours && (
             <div
               data-now
-              className="pointer-events-none absolute inset-y-0 border-l-[1.5px] border-dashed border-night"
+              className="pointer-events-none absolute inset-y-0 border-l-[1.5px] border-dashed border-primary"
               style={{ left: pct(nowIndex) }}
             />
           )}

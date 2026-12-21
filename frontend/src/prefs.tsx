@@ -1,13 +1,22 @@
 import {
   DEFAULT_DEPARTURES,
   PRACTICES,
+  STATIONS_BY_ID,
   type Departure,
   type Practice,
 } from '@ou-skier/shared';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+import { parseFavorites, toggled } from './favorites';
 
 const DEPARTURES_KEY = 'ou-skier.departures';
 const PRACTICE_KEY = 'ou-skier.practice';
+const FAVORITES_KEY = 'ou-skier.favorites';
 
 // Clés d'avant le renommage du projet (ski-planner → ou-skier) : reprises une
 // fois, pour ne pas perdre les choix déjà faits par les visiteurs.
@@ -56,6 +65,11 @@ const readPractice = (): PracticeFilter => {
   return PRACTICES.includes(stored as Practice) ? (stored as Practice) : 'all';
 };
 
+const readFavorites = (): string[] =>
+  parseFavorites(localStorage.getItem(FAVORITES_KEY), (id) =>
+    Object.hasOwn(STATIONS_BY_ID, id),
+  );
+
 const PrefsContext = createContext<{
   /** Point de départ en cours */
   origin: Departure;
@@ -64,17 +78,38 @@ const PrefsContext = createContext<{
   recent: Departure[];
   practice: PracticeFilter;
   setPractice: (practice: PracticeFilter) => void;
+  /** Stations favorites, par identifiant */
+  favorites: string[];
+  toggleFavorite: (id: string) => void;
 }>({
   origin: DEFAULT_DEPARTURES[0] as Departure,
   setOrigin: () => undefined,
   recent: DEFAULT_DEPARTURES,
   practice: 'all',
   setPractice: () => undefined,
+  favorites: [],
+  toggleFavorite: () => undefined,
 });
 
 export const PrefsProvider = ({ children }: { children: ReactNode }) => {
   const [recent, setRecent] = useState<Departure[]>(readDepartures);
   const [practice, setPracticeState] = useState<PracticeFilter>(readPractice);
+  const [favorites, setFavorites] = useState(readFavorites);
+  // Changés dans un autre onglet, ou dans l'application installée.
+  useEffect(() => {
+    const update = ({ key }: StorageEvent): void => {
+      // Sans clé : tout le stockage a été vidé.
+      if (key === FAVORITES_KEY || key === null) setFavorites(readFavorites());
+    };
+    window.addEventListener('storage', update);
+    return () => window.removeEventListener('storage', update);
+  }, []);
+  const toggleFavorite = (id: string): void => {
+    // Relus avant d'écrire : ne pas effacer ceux ajoutés ailleurs entre-temps.
+    const next = toggled(readFavorites(), id);
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+    setFavorites(next);
+  };
   const setOrigin = (next: Departure): void => {
     const list = [next, ...recent.filter((item) => item.id !== next.id)].slice(
       0,
@@ -95,6 +130,8 @@ export const PrefsProvider = ({ children }: { children: ReactNode }) => {
         recent,
         practice,
         setPractice,
+        favorites,
+        toggleFavorite,
       }}
     >
       {children}
