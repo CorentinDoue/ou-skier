@@ -16,7 +16,6 @@ import { useState } from 'react';
 import { MapIcon, PinIcon, PracticeIcon, SkyIcon } from '../components/icons';
 import { LazyMap } from '../components/LazyMap';
 import { Announcer } from '../components/Announcer';
-import { useDialogs } from '../components/dialogs';
 import { MomentStrip } from '../components/MomentStrip';
 import { Outdated, Page, Waiting } from '../components/Page';
 import { PracticeSwitch } from '../components/RadioTabs';
@@ -439,7 +438,6 @@ export const HomePage = () => {
   const [pointed, setPointed] = useState<string>();
   const variant = useVariant();
   const taps = useTripleTap();
-  const { openDeparture } = useDialogs();
 
   if (!forecast) {
     return (
@@ -482,18 +480,8 @@ export const HomePage = () => {
           <span className="touch-manipulation select-none" {...taps}>
             {variant.on ? 'Où se faire un croisé' : 'Où skier'}
           </span>{' '}
-          depuis{' '}
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={(event) => openDeparture(event.currentTarget)}
-            className="link decoration-dotted underline-offset-4"
-          >
-            {origin.name}
-            <span aria-hidden>▾</span>
-            <span className="sr-only"> (changer de départ)</span>
-          </button>{' '}
-          {whenLabel(moment.date, moment.slot, today)}&nbsp;?
+          depuis {origin.name} {whenLabel(moment.date, moment.slot, today)}
+          &nbsp;?
           {variant.on && ' 🤕'}
         </>
       }
