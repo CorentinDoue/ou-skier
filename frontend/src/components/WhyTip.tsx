@@ -38,7 +38,7 @@ export const WhyTip = ({
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed z-tooltip space-y-0.5 rounded-box bg-neutral px-3 py-2 text-sm text-neutral-content shadow-lg"
+      className="pointer-events-none fixed z-tooltip space-y-0.5 rounded-box bg-neutral px-3 py-2 text-sm text-neutral-content shadow-float"
       style={{ left, width: WIDTH, ...place }}
     >
       <p className="font-semibold">

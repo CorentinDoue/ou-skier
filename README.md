@@ -113,8 +113,9 @@ En bref :
   serveur n'en dépend ; les derniers départs choisis, la discipline préférée
   et les stations favorites restent dans le navigateur.
 - L'interface utilise [daisyUI](https://daisyui.com), des composants en CSS
-  posés sur Tailwind ; le thème est dans `frontend/src/index.css`. L'accueil,
-  le classement et la fiche d'une station lisent tous leurs notes par
+  posés sur Tailwind ; le thème est dans `frontend/src/index.css`. Ses rôles et
+  ses règles d'usage : voir [docs/design-system.md](docs/design-system.md).
+- L'accueil, le classement et la fiche d'une station lisent tous leurs notes par
   `frontend/src/moment.ts`, pour ne jamais se contredire.
 
 ## Commandes

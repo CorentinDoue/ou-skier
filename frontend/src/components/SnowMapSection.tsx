@@ -23,7 +23,7 @@ import { shownPractices, usePrefs, type PracticeFilter } from '../prefs';
 import { formatDay } from '../format';
 import { FOCUS_SIZE, PIN_SIZE, numberedPins } from '../mapPins';
 import { formatWindow, momentSearch } from '../moment';
-import { scoreFill, scoreName } from '../scoreColor';
+import { scoreBand, scoreFill, scoreName } from '../scoreColor';
 import { RAIN } from '../weatherColors';
 import { whyOf } from '../why';
 import { useDialogs } from './dialogs';
@@ -154,7 +154,7 @@ const pinContent = (
   const mark = document.createElement('span');
   mark.ariaHidden = 'true';
   if (numbered) {
-    mark.className = `flex size-full items-center justify-center rounded-full font-semibold tabular-nums ${
+    mark.className = `flex size-full items-center justify-center rounded-full font-bold tabular-nums font-stretch-82% ${
       focused
         ? 'border-3 border-primary text-sm shadow-lg ring-3 ring-white'
         : 'border-[1.5px] border-white text-xs shadow-md'
@@ -442,8 +442,8 @@ const MapView = ({
         row.className = 'flex items-center gap-2';
         const badge = document.createElement('button');
         badge.type = 'button';
-        badge.className =
-          'badge h-7 min-w-9 cursor-pointer rounded-full border-0 px-1.5 text-xs font-semibold tabular-nums';
+        badge.className = 'note h-7 min-w-9 cursor-pointer px-1.5 text-sm';
+        badge.dataset.palier = scoreBand(score).id;
         Object.assign(badge.style, scoreFill(score));
         badge.textContent = String(score);
         badge.setAttribute('aria-label', `${scoreName(score)} — pourquoi ?`);
@@ -686,11 +686,11 @@ const SnowMapSection = ({
   );
   if (full) {
     return (
-      <section aria-label="Carte" className="flex flex-1 flex-col bg-base-100">
+      <section aria-label="Carte" className="flex flex-1 flex-col">
         <div className="mx-auto w-full max-w-2xl px-4 py-1.5">{tabs}</div>
         {view}
         {/* Une seule ligne : la légende, qui se déplie sur son explication. */}
-        <details className="collapse collapse-arrow rounded-none">
+        <details className="collapse collapse-arrow rounded-none bg-base-100">
           <summary className="collapse-title min-h-0 px-4 py-2.5 pr-10 after:top-4! after:end-4!">
             <span className="sr-only">Lire cette carte. </span>
             <Legend layer={layer} />
@@ -706,10 +706,10 @@ const SnowMapSection = ({
     );
   }
   return (
-    <section className="card overflow-hidden border border-base-300 bg-base-100">
+    <section className="card overflow-hidden bg-base-100 shadow-card">
       <div className="space-y-2 px-4 pb-2 pt-3">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-semibold">
+          <h2 className="card-heading">
             Carte · {formatDay(date).toLowerCase()}
             {mappedWindow &&
               layer !== 'depth' &&

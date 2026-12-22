@@ -16,7 +16,7 @@ import { Announcer } from '../components/Announcer';
 import { ChevronIcon } from '../components/icons';
 import { Page, Waiting } from '../components/Page';
 import { RadioTabs, SinglePracticeSwitch } from '../components/RadioTabs';
-import { RankingSkeleton } from '../components/states';
+import { RANKING_SKELETON } from '../components/states';
 import {
   COVER_LINK,
   Conditions,
@@ -27,7 +27,7 @@ import {
   Warnings,
 } from '../components/ui';
 import { useForecast } from '../data';
-import { driveText, formatDay, formatDrive } from '../format';
+import { driveText, formatDay, formatDrive, lineSafe } from '../format';
 import { useNow } from '../hooks';
 import {
   SLOT_SHORT,
@@ -136,7 +136,7 @@ const StationRow = ({
       </div>
       <div id={details} className="collapse-content px-4">
         <div className="space-y-2">
-          <p className="text-sm">{result.reasons.join(' · ')}</p>
+          <p className="text-sm">{lineSafe(result.reasons.join(' · '))}</p>
           <SlotStrip station={station} day={day} practice={practice} />
           <p className="text-xs text-base-content/70">
             Neige {result.snowScore} · Météo {result.weatherScore} ·{' '}
@@ -182,7 +182,7 @@ export const DayPage = () => {
     return (
       <Waiting
         query={query}
-        skeleton={<RankingSkeleton />}
+        skeleton={RANKING_SKELETON}
         title="Classement"
         heading={formatDay(date)}
         back
@@ -247,7 +247,7 @@ export const DayPage = () => {
         className={side === 'previous' ? 'rotate-90' : '-rotate-90'}
       />
     );
-    const className = 'btn join-item px-4';
+    const className = 'btn btn-masthead join-item px-4';
     const target = day?.[0];
     if (!day || !target) {
       return (
@@ -272,7 +272,7 @@ export const DayPage = () => {
         replace
         resetScroll={false}
         aria-label={`${name} : ${formatDay(target.date).toLowerCase()}`}
-        className={`${className} border-base-300 bg-base-100`}
+        className={className}
       >
         {arrow}
       </Link>
@@ -296,37 +296,43 @@ export const DayPage = () => {
       back
       forecast={forecast}
       wide
-    >
-      <Announcer
-        text={`${spoken}, ${PRACTICE_SHORT[practice]} : ${shown.length} stations classées.`}
-      />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SinglePracticeSwitch
-          value={practice}
-          onChange={(id) => {
-            // « Toutes » reste le choix du reste du site : comparer deux
-            // disciplines ici ne doit pas filtrer l'accueil ensuite.
-            if (preferred !== 'all') setPractice(id);
-            go({ p: id });
-          }}
-        />
-        {slots.length > 0 && (
-          <RadioTabs<SlotChoice>
-            label="Créneau"
-            options={[
-              { id: 'jour', label: 'Journée' },
-              ...slots.map((item) => ({
-                id: `${item.slot!}` as const,
-                label: SLOT_SHORT[item.slot!] ?? '',
-              })),
-            ]}
-            value={when.slot === undefined ? 'jour' : `${when.slot}`}
-            onChange={(id) => go({ c: id === 'jour' ? undefined : Number(id) })}
+      controls={
+        <>
+          <Announcer
+            text={`${spoken}, ${PRACTICE_SHORT[practice]} : ${shown.length} stations classées.`}
           />
-        )}
-      </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <SinglePracticeSwitch
+              value={practice}
+              onChange={(id) => {
+                // « Toutes » reste le choix du reste du site : comparer deux
+                // disciplines ici ne doit pas filtrer l'accueil ensuite.
+                if (preferred !== 'all') setPractice(id);
+                go({ p: id });
+              }}
+            />
+            {slots.length > 0 && (
+              <RadioTabs<SlotChoice>
+                label="Créneau"
+                options={[
+                  { id: 'jour', label: 'Journée' },
+                  ...slots.map((item) => ({
+                    id: `${item.slot!}` as const,
+                    label: SLOT_SHORT[item.slot!] ?? '',
+                  })),
+                ]}
+                value={when.slot === undefined ? 'jour' : `${when.slot}`}
+                onChange={(id) =>
+                  go({ c: id === 'jour' ? undefined : Number(id) })
+                }
+              />
+            )}
+          </div>
+        </>
+      }
+    >
       {ranked.length === 0 ? (
-        <p className="card border border-base-300 bg-base-100 p-4 text-sm">
+        <p className="card bg-base-100 p-4 shadow-card text-sm">
           {moments
             ? 'Aucune station intégrée ne propose cette pratique à ce moment-là.'
             : date < parisDate(now)
@@ -363,16 +369,16 @@ export const DayPage = () => {
           </div>
           <Warnings warnings={common} scope={() => 'Toutes les stations'} />
           {shown.length > 0 ? (
-            <ol className="card divide-y divide-base-300 border border-base-300 bg-base-100">
+            <ol className="card divide-y divide-base-300 bg-base-100 shadow-card">
               {rows(shown, common)}
             </ol>
           ) : (
-            <p className="card border border-base-300 bg-base-100 p-4 text-sm">
+            <p className="card bg-base-100 p-4 shadow-card text-sm">
               Aucune station n’atteint {WORTH_IT_SCORE} à ce moment-là.
             </p>
           )}
           {notAdvised.length > 0 && (
-            <details className="collapse collapse-arrow shrink-0 border border-base-300 bg-base-100">
+            <details className="collapse collapse-arrow shrink-0 bg-base-100 shadow-card">
               <summary className="collapse-title min-h-0 px-4 py-3 text-sm font-medium">
                 Pas conseillé (note sous {WORTH_IT_SCORE}) · {notAdvised.length}{' '}
                 {notAdvised.length > 1 ? 'stations' : 'station'}

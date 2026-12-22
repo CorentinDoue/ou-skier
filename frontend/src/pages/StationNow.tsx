@@ -56,9 +56,9 @@ const Card = ({
   aside?: ReactNode;
   children: ReactNode;
 }) => (
-  <section className="card space-y-3 border border-base-300 bg-base-100 p-4 text-sm">
+  <section className="card space-y-3 bg-base-100 p-4 shadow-card text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-semibold">{title}</h2>
+      <h2 className="card-heading">{title}</h2>
       {aside}
     </div>
     {children}
@@ -72,7 +72,7 @@ const Source = ({ name, href }: { name: string; href?: string }) => (
       <>
         {' '}
         (
-        <a href={href} target="_blank" rel="noreferrer" className="underline">
+        <a href={href} target="_blank" rel="noreferrer" className="link">
           fiche skiradar.fr
         </a>
         )
@@ -86,21 +86,11 @@ const Chip = ({ href, children }: { href: string; children: ReactNode }) => (
     href={href}
     target="_blank"
     rel="noreferrer"
-    className="inline-flex items-center gap-1 rounded-full bg-base-200 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-base-300 active:bg-base-300"
+    className="inline-flex items-center gap-1 rounded-field bg-base-200 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-base-300 active:bg-base-300"
   >
     {children} <ExternalIcon size={14} />
   </a>
 );
-
-type Tone = 'slate' | 'sky' | 'emerald' | 'teal' | 'amber' | 'violet';
-const TONE: Record<Tone, string> = {
-  slate: 'bg-base-200 text-base-content',
-  sky: 'bg-sky-50 text-sky-950',
-  emerald: 'bg-emerald-50 text-emerald-950',
-  teal: 'bg-teal-50 text-teal-950',
-  amber: 'bg-amber-50 text-amber-950',
-  violet: 'bg-violet-50 text-violet-950',
-};
 
 /** Chiffre clé : une valeur en grand, ce qu'elle mesure, un complément. */
 const Tile = ({
@@ -108,16 +98,14 @@ const Tile = ({
   label,
   sub,
   icon,
-  tone = 'slate',
 }: {
   value: ReactNode;
   label: string;
   sub?: ReactNode;
   icon?: ReactNode;
-  tone?: Tone;
 }) => (
-  <div className={`rounded-xl p-3 ${TONE[tone]}`}>
-    <p className="flex items-center gap-1.5 text-xl font-semibold tabular-nums leading-tight">
+  <div className="tile p-3">
+    <p className="tile-value flex items-center gap-1.5 tabular-nums">
       {icon}
       {value}
     </p>
@@ -126,19 +114,22 @@ const Tile = ({
   </div>
 );
 
-/** Jauge : part ouverte d'un total, dans une couleur donnée. */
+/**
+ * Jauge : part ouverte d'un total. Bleue, sauf pour les pistes, qui ont leurs
+ * couleurs officielles.
+ */
 const Meter = ({
   open,
   total,
-  color,
+  color = 'var(--color-primary)',
 }: {
   open: number;
   total: number;
-  color: string;
+  color?: string;
 }) => (
-  <div className="h-2 w-full overflow-hidden rounded-full bg-base-300">
+  <div className="gauge">
     <div
-      className="h-full rounded-full"
+      className="h-full"
       style={{
         width: `${total > 0 ? Math.round((100 * open) / total) : 0}%`,
         background: color,
@@ -152,18 +143,17 @@ const CountRow = ({
   open,
   total,
   color,
-  dot = false,
 }: {
   label: string;
   open: number;
   total: number;
-  color: string;
-  dot?: boolean;
+  /** Couleur officielle d'un niveau de piste, rappelée par une pastille */
+  color?: string;
 }) => (
   <div className="space-y-1">
     <div className="flex items-baseline justify-between gap-2 text-xs">
       <span className="flex items-center gap-1.5 font-medium text-base-content">
-        {dot && (
+        {color && (
           <span
             className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
             style={{ background: color }}
@@ -194,21 +184,21 @@ const BigCount = ({
 }) => {
   const pct = total > 0 ? Math.round((100 * open) / total) : 0;
   return (
-    <div className="space-y-1.5 rounded-xl bg-base-200 p-3">
+    <div className="tile space-y-1.5 p-3">
       <p className="text-xs text-base-content/70">{label}</p>
       <p className="tabular-nums">
         {percent ? (
-          <span className="text-2xl font-semibold">{open}&nbsp;%</span>
+          <span className="tile-value">{open}&nbsp;%</span>
         ) : (
           <>
-            <span className="text-2xl font-semibold">{open}</span>
+            <span className="tile-value">{open}</span>
             <span className="text-base-content/70"> / {total}</span>
             <span className="ml-2 text-xs font-medium">{pct}&nbsp;%</span>
           </>
         )}
       </p>
       {/* Une seule couleur : la longueur dit déjà la part ouverte. */}
-      <Meter open={open} total={total} color="#059669" />
+      <Meter open={open} total={total} />
     </div>
   );
 };
@@ -265,7 +255,6 @@ const OpeningCard = ({
     observation.depthTopCm !== undefined && (
       <Tile
         key="top"
-        tone="sky"
         icon={<SnowDepthIcon />}
         value={`${observation.depthTopCm} cm`}
         label={`en haut${observation.altTopM ? ` · ${observation.altTopM} m` : ''}`}
@@ -274,7 +263,6 @@ const OpeningCard = ({
     observation.depthBottomCm !== undefined && (
       <Tile
         key="bottom"
-        tone="sky"
         icon={<SnowDepthIcon />}
         value={`${observation.depthBottomCm} cm`}
         label={`en bas${observation.altBottomM ? ` · ${observation.altBottomM} m` : ''}`}
@@ -283,7 +271,6 @@ const OpeningCard = ({
     observation.snowLabel && (
       <Tile
         key="quality"
-        tone="violet"
         value={
           observation.snowLabel.charAt(0).toUpperCase() +
           observation.snowLabel.slice(1).toLowerCase()
@@ -294,7 +281,6 @@ const OpeningCard = ({
     observation.lastSnowfall && (
       <Tile
         key="last"
-        tone="sky"
         icon={<SnowflakeIcon />}
         value={
           <span className="text-lg leading-tight">
@@ -354,7 +340,6 @@ const OpeningCard = ({
             return value ? (
               <CountRow
                 key={level}
-                dot
                 label={LEVEL[level].label}
                 open={value.open}
                 total={value.total}
@@ -371,7 +356,6 @@ const OpeningCard = ({
               label="Pistes de fond"
               open={nordicSlopes.open}
               total={nordicSlopes.total}
-              color="#0d9488"
             />
           )}
           {grooming && (
@@ -379,7 +363,6 @@ const OpeningCard = ({
               label="Pistes damées"
               open={grooming.groomed}
               total={grooming.declared}
-              color="#64748b"
             />
           )}
         </div>
@@ -452,19 +435,17 @@ const FactsCard = ({
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {facts.slopesKm !== undefined && (
           <Tile
-            tone="emerald"
             value={formatKm(facts.slopesKm)}
             label="de pistes alpines"
             sub={linked && `${linked.name}\u00a0: ${formatKm(linked.km)}`}
           />
         )}
         {facts.lifts !== undefined && (
-          <Tile tone="slate" value={facts.lifts} label="remontées" />
+          <Tile value={facts.lifts} label="remontées" />
         )}
 
         {pass?.dayAdult !== undefined && (
           <Tile
-            tone="amber"
             value={EUROS.format(pass.dayAdult)}
             label={`forfait journée${pass.season ? ` ${pass.season}` : ''}`}
             sub={[
@@ -479,7 +460,6 @@ const FactsCard = ({
         )}
         {skiableDays && (
           <Tile
-            tone="sky"
             value={skiableDays.mean}
             label="jours skiables par hiver"
             sub={[
@@ -589,15 +569,13 @@ const Reading = ({
   tempC?: number;
   lines: ReactNode[];
 }) => (
-  <div className="rounded-xl bg-base-200 p-3">
+  <div className="tile p-3">
     <p className="text-xs font-medium text-base-content">{title}</p>
     <p className="text-xs text-base-content/70">{sub}</p>
     <div className="mt-1.5 flex items-center gap-2">
       {sky && <SkyIcon kind={sky} size={30} />}
       {tempC !== undefined && (
-        <span
-          className={`text-2xl font-semibold tabular-nums ${tempClass(tempC)}`}
-        >
+        <span className={`tile-value tabular-nums ${tempClass(tempC)}`}>
           {formatTemp(tempC)}
         </span>
       )}
@@ -995,7 +973,7 @@ const MassifCard = ({
         </div>
       </div>
       {bulletin.quality && (
-        <p className="rounded-xl bg-sky-50 p-3 text-base-content">
+        <p className="tile p-3">
           <span className="font-medium">Qualité de la neige.</span>{' '}
           {bulletin.quality}
         </p>
@@ -1029,7 +1007,7 @@ const MassifCard = ({
         <MassifWeatherCharts weather={upcoming} domain={domain} />
       )}
       {bulletin.summary && (
-        <details className="collapse collapse-arrow rounded-xl bg-base-200 text-xs">
+        <details className="tile collapse collapse-arrow text-xs">
           <summary className="collapse-title min-h-0 px-3 py-3 pr-12 text-sm font-medium after:top-5!">
             Départs et déclenchements
           </summary>

@@ -59,22 +59,38 @@ export const Blocks = ({
     <div key={index} aria-hidden className={`skeleton ${className}`} />
   ));
 
-const TABS = 'h-[54px] rounded-full';
+/** Une page qui arrive : ce qui va dans le ciel, puis sur la neige. */
+export interface PageSkeleton {
+  controls?: ReactNode;
+  strip?: ReactNode;
+  /** La première carte est posée à cheval sur l'horizon (voir `Page`) */
+  under?: boolean;
+  /** Le contenu remplit toute la fenêtre (voir `Page`) */
+  full?: boolean;
+  content: ReactNode;
+}
+
+const TABS = 'h-13';
 /** Le choix de la discipline ne s'étire pas sur grand écran. */
-const PRACTICES = `${TABS} lg:max-w-2xl`;
+const PRACTICES = <Blocks count={1} className={`${TABS} lg:max-w-2xl`} />;
 
 /** Frise des moments : des cases de la hauteur donnée. */
 const Strip = ({ height }: { height: string }) => (
-  <div className="flex gap-1 overflow-hidden">
-    <Blocks count={16} className={`${height} w-12 shrink-0 rounded-xl`} />
+  <div className="moment-strip overflow-hidden">
+    <div className="moment-range flex gap-1">
+      <Blocks count={16} className={`${height} w-12 shrink-0`} />
+    </div>
   </div>
 );
 
+/** Frise avec ses notes. L'horizon tient lieu de crête, en dessous. */
+const SCORED_STRIP = <Strip height="h-23.25" />;
+
 /** Accueil : discipline, frise, recommandation, options, carte. */
-export const HomeSkeleton = () => (
-  <>
-    <Blocks count={1} className={PRACTICES} />
-    <Strip height="h-28" />
+export const HOME_SKELETON: PageSkeleton = {
+  controls: PRACTICES,
+  strip: SCORED_STRIP,
+  content: (
     <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-4 lg:space-y-0">
       <div className="space-y-3">
         <Blocks count={1} className="h-64" />
@@ -82,55 +98,61 @@ export const HomeSkeleton = () => (
       </div>
       <Blocks count={1} className="hidden h-[calc(100dvh-24rem)] lg:block" />
     </div>
-  </>
-);
+  ),
+};
 
-/** Classement : discipline, créneau, tri, une ligne par station. */
-export const RankingSkeleton = () => (
-  <>
-    <Blocks count={3} className={TABS} />
-    <div className="space-y-2">
-      <Blocks count={9} className="h-14" />
+/** Classement : discipline et créneau, puis tri, une ligne par station. */
+export const RANKING_SKELETON: PageSkeleton = {
+  controls: (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Blocks count={2} className={TABS} />
     </div>
-  </>
-);
+  ),
+  content: (
+    <>
+      <Blocks count={1} className={TABS} />
+      <div className="space-y-2">
+        <Blocks count={9} className="h-14" />
+      </div>
+    </>
+  ),
+};
 
 /** Liste des stations : discipline, frise, tri, recherche, une carte par station. */
-export const StationsSkeleton = () => (
-  <>
-    <Blocks count={1} className={PRACTICES} />
-    <Strip height="h-14.5" />
-    <div className="flex flex-wrap items-center gap-2">
-      <Blocks count={1} className={`${TABS} w-full sm:w-80`} />
-      <Blocks
-        count={1}
-        className="h-11 w-full rounded-full sm:ml-auto sm:w-72"
-      />
-    </div>
-    <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">
-      <Blocks count={9} className="h-54 sm:h-49" />
-    </div>
-  </>
-);
+export const STATIONS_SKELETON: PageSkeleton = {
+  controls: PRACTICES,
+  strip: <Strip height="h-11.75" />,
+  content: (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Blocks count={1} className={`${TABS} w-full sm:w-80`} />
+        <Blocks count={1} className="h-11 w-full sm:ml-auto sm:w-72" />
+      </div>
+      <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">
+        <Blocks count={9} className="h-54 sm:h-49" />
+      </div>
+    </>
+  ),
+};
 
 /** Fiche d'une station : verdict, onglets, deux colonnes de cartes. */
-export const StationSkeleton = () => (
-  <>
-    <Blocks count={1} className="h-[31rem] sm:h-[26rem] lg:h-[17rem]" />
-    <Blocks count={1} className="h-11 rounded-full" />
-    <div className="grid gap-3 lg:grid-cols-2">
-      <Blocks count={4} className="h-56" />
-    </div>
-  </>
-);
+export const STATION_SKELETON: PageSkeleton = {
+  under: true,
+  content: (
+    <>
+      <Blocks count={1} className="h-[31rem] sm:h-[26rem] lg:h-[17rem]" />
+      <Blocks count={1} className="h-11" />
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Blocks count={4} className="h-56" />
+      </div>
+    </>
+  ),
+};
 
 /** Carte en grand : discipline, frise, puis tout le reste de la fenêtre. */
-export const MapSkeleton = () => (
-  <>
-    <div className="space-y-2 px-4 py-2">
-      <Blocks count={1} className={PRACTICES} />
-      <Strip height="h-28" />
-    </div>
-    <Blocks count={1} className="flex-1 rounded-none" />
-  </>
-);
+export const MAP_SKELETON: PageSkeleton = {
+  controls: PRACTICES,
+  strip: SCORED_STRIP,
+  full: true,
+  content: <Blocks count={1} className="flex-1 rounded-none" />,
+};

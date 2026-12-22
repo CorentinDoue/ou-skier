@@ -3,9 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
+    <!-- L'iPhone ignore les icônes en SVG. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="/src/polices/radio-canada-fr.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <meta name="apple-mobile-web-app-title" content="Où skier" />
-    <meta name="theme-color" content="#0f2a43" />
+    <meta name="theme-color" content="#0b357c" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"

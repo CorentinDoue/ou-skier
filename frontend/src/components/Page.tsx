@@ -20,10 +20,11 @@ import {
   ClockIcon,
   ListIcon,
   MapIcon,
+  Mark,
   PinIcon,
   PracticeIcon,
 } from './icons';
-import { LoadError, Loader } from './states';
+import { LoadError, Loader, type PageSkeleton } from './states';
 
 /** Entrées de la navigation : barre du bas sur téléphone, du haut au-delà. */
 const NAV: { to: Section; label: string; icon: ReactNode }[] = [
@@ -37,9 +38,10 @@ const NAV: { to: Section; label: string; icon: ReactNode }[] = [
 ];
 
 /** Bouton posé sur la barre sombre : clair au repos, au survol et au focus. */
-const ON_PRIMARY =
-  'btn border-transparent bg-transparent text-primary-content shadow-none hover:bg-white/15 focus-visible:outline-primary-content';
+const ON_MASTHEAD =
+  'btn border-transparent bg-transparent text-masthead-content shadow-none hover:bg-white/15 focus-visible:outline-masthead-content';
 
+/** Largeurs du contenu ; la frise s'y aligne (`--page`, dans index.css). */
 const Width = {
   page: 'max-w-2xl',
   wide: 'max-w-2xl lg:max-w-7xl 2xl:max-w-[96rem]',
@@ -58,7 +60,7 @@ const BackButton = () => {
         if (canGoBack) router.history.back();
         else void navigate(parentOf(location.pathname, location.search));
       }}
-      className={`${ON_PRIMARY} btn-circle`}
+      className={`${ON_MASTHEAD} btn-circle`}
     >
       <BackIcon />
     </button>
@@ -106,7 +108,7 @@ const Navbar = ({
   const { openDeparture, openHelp } = useDialogs();
   const taps = useTripleTap();
   return (
-    <header className="sticky top-0 z-header bg-primary pt-[env(safe-area-inset-top)] text-primary-content">
+    <header className="sticky top-0 z-header bg-masthead pt-[env(safe-area-inset-top)] text-masthead-content">
       <div className={`navbar mx-auto min-h-14 gap-2 px-2 py-0 ${width}`}>
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {back ? (
@@ -115,9 +117,9 @@ const Navbar = ({
             <Link
               to="/"
               aria-label="Où skier, accueil"
-              className={`${ON_PRIMARY} btn-circle`}
+              className={`${ON_MASTHEAD} btn-circle`}
             >
-              <img src="/icon.svg" alt="" className="size-9" />
+              <Mark />
             </Link>
           )}
           <p
@@ -135,7 +137,7 @@ const Navbar = ({
                     et avec lui la marque du clavier. */}
                 <NavLink
                   item={item}
-                  className="text-primary-content hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-content focus-visible:outline-solid aria-[current]:bg-white/20"
+                  className="text-masthead-content hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-masthead-content focus-visible:outline-solid aria-[current]:bg-white/20"
                 >
                   {item.icon}
                   {item.label}
@@ -149,7 +151,7 @@ const Navbar = ({
             type="button"
             aria-haspopup="dialog"
             onClick={(event) => openDeparture(event.currentTarget)}
-            className={`${ON_PRIMARY} btn-sm flex-nowrap gap-1 bg-white/10 px-2.5`}
+            className={`${ON_MASTHEAD} btn-sm flex-nowrap gap-1 bg-white/16 px-2.5 lg:text-sm`}
           >
             <PinIcon />
             <span className="sr-only">Départ : </span>
@@ -162,7 +164,7 @@ const Navbar = ({
             aria-label="Comment lire les notes"
             aria-haspopup="dialog"
             onClick={(event) => openHelp(event.currentTarget)}
-            className={`${ON_PRIMARY} btn-circle text-lg`}
+            className={`${ON_MASTHEAD} btn-circle text-lg`}
           >
             ?
           </button>
@@ -205,14 +207,17 @@ const Heading = ({
   forecast,
   action,
   around,
-  compact = false,
+  compact,
+  large,
 }: {
   text: ReactNode;
   around?: [ReactNode, ReactNode];
   forecast: Forecast | undefined;
   action?: ReactNode;
   /** Sur téléphone, la barre du haut suffit : la place va au contenu */
-  compact?: boolean;
+  compact: boolean;
+  /** Un nom court, en grand */
+  large: boolean;
 }) => {
   const now = useNow();
   const online = useOnline();
@@ -223,23 +228,25 @@ const Heading = ({
         className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 ${compact ? 'max-lg:sr-only' : ''}`}
       >
         {around ? (
-          <div className="join w-full sm:w-96">
+          <div className="join day-nav w-full sm:w-96">
             {around[0]}
-            <h1 className="join-item flex min-w-0 flex-1 items-center justify-center border-y border-base-300 bg-base-100 px-2 text-center font-semibold leading-tight">
+            <h1 className="join-item flex min-w-0 flex-1 items-center justify-center px-2 text-center text-lg font-bold leading-tight">
               {text}
             </h1>
             {around[1]}
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-1">
-            <h1 className="text-base font-semibold leading-snug sm:text-xl">
+            <h1
+              className={`font-bold ${large ? 'text-title lg:text-hero' : 'text-lg leading-snug lg:text-2xl'}`}
+            >
               {text}
             </h1>
             {action}
           </div>
         )}
         {forecast && !warning && (
-          <p className="text-xs text-base-content/70">
+          <p className="text-xs text-masthead-soft">
             Mis à jour {formatAgo(readAt(forecast), now.getTime())}
           </p>
         )}
@@ -258,14 +265,24 @@ const Heading = ({
   );
 };
 
-/** Coque commune : barre du haut, titre, contenu, pied, barre du bas. */
+/** Nombre de signes d'un nom que le titre d'une fiche peut montrer en grand. */
+const LARGE_TITLE_MAX = 22;
+
+/**
+ * Coque commune : barre du haut, titre, contenu, pied, barre du bas. Le ciel
+ * porte le titre et ce que l'on choisit ; la réponse suit, sur la neige.
+ */
 export const Page = ({
   title,
   heading = title,
   back = false,
   forecast,
   wide = false,
-  toolbar,
+  controls,
+  strip,
+  horizon = strip === undefined,
+  under = false,
+  full = false,
   action,
   around,
   children,
@@ -279,11 +296,19 @@ export const Page = ({
   forecast?: Forecast;
   /** Occupe toute la largeur disponible sur grand écran */
   wide?: boolean;
+  /** Réglages, dans le ciel, sous le titre */
+  controls?: ReactNode;
+  /** Frise des moments, d'un bord à l'autre du ciel */
+  strip?: ReactNode;
+  /** Ferme le ciel par un relief calme, quand la frise n'a pas sa crête */
+  horizon?: boolean;
+  /** La première carte est posée à cheval sur l'horizon */
+  under?: boolean;
   /**
-   * Réglages au-dessus d'un contenu qui remplit toute la fenêtre, d'un bord à
-   * l'autre ; le pied de page laisse alors sa place.
+   * Le contenu remplit toute la fenêtre, d'un bord à l'autre : ni marges ni
+   * pied de page.
    */
-  toolbar?: ReactNode;
+  full?: boolean;
   /** Bouton posé à côté du titre */
   action?: ReactNode;
   /** Boutons de part et d'autre du titre, comme « précédent » et « suivant » */
@@ -295,43 +320,49 @@ export const Page = ({
     // Marge du bas : la barre fixe du téléphone ne cache jamais le contenu.
     <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
       <Navbar title={title} back={back} width={width} />
-      {toolbar ? (
-        // Contexte d'empilement propre : rien de la page ne passe sur les barres.
-        <main className="isolate flex flex-1 flex-col">
-          <div
-            className={`mx-auto w-full space-y-2 px-4 py-2 lg:py-3 ${width}`}
-          >
-            <Heading text={heading} forecast={forecast} compact />
-            {toolbar}
-          </div>
-          {children}
-        </main>
-      ) : (
-        <main
-          className={`isolate mx-auto flex w-full flex-1 flex-col gap-4 px-4 py-4 ${width}`}
+      {/* Contexte d'empilement propre : rien de la page ne passe sur les barres. */}
+      <main className="isolate flex flex-1 flex-col">
+        <div
+          className={`masthead ${horizon ? 'masthead-horizon' : ''} ${under ? 'masthead-under' : ''}`}
         >
-          <Heading
-            text={heading}
-            forecast={forecast}
-            action={action}
-            around={around}
-          />
-          {children}
-        </main>
-      )}
-      {forecast && !toolbar && (
+          <div
+            className={`mx-auto flex w-full flex-col gap-3 px-4 ${full ? 'lg:pt-2.5' : 'pt-2.5'} ${width}`}
+          >
+            <Heading
+              text={heading}
+              forecast={forecast}
+              action={action}
+              around={around}
+              compact={full}
+              large={under && title.length <= LARGE_TITLE_MAX}
+            />
+            {controls}
+          </div>
+          {strip}
+        </div>
+        {full ? (
+          children
+        ) : (
+          <div
+            className={`mx-auto flex w-full flex-1 flex-col gap-4 px-4 pb-4 ${under ? 'content-over' : 'pt-2.5'} ${width}`}
+          >
+            {children}
+          </div>
+        )}
+      </main>
+      {forecast && !full && (
         <div className={`mx-auto w-full ${width}`}>
           <Footer />
         </div>
       )}
       <nav
         aria-label="Navigation principale"
-        className="dock z-header border-base-300 lg:hidden"
+        className="dock z-header lg:hidden"
       >
         {NAV.map((item) => (
           <NavLink key={item.to} item={item}>
-            {item.icon}
-            <span className="dock-label text-xs">{item.label}</span>
+            <span className="dock-icon">{item.icon}</span>
+            <span className="dock-label">{item.label}</span>
           </NavLink>
         ))}
       </nav>
@@ -350,20 +381,26 @@ export const Waiting = ({
 }: {
   query: { isPending: boolean; refetch: () => unknown };
   /** Blocs à la forme de la page */
-  skeleton: ReactNode;
+  skeleton: PageSkeleton;
   title: string;
   heading?: string;
   back?: boolean;
   wide?: boolean;
-}) => (
-  <Page {...page}>
-    {query.isPending ? (
-      <Loader className="flex flex-1 flex-col gap-4">{skeleton}</Loader>
-    ) : (
-      <LoadError onRetry={() => void query.refetch()} />
-    )}
-  </Page>
-);
+}) => {
+  if (!query.isPending) {
+    return (
+      <Page {...page}>
+        <LoadError onRetry={() => void query.refetch()} />
+      </Page>
+    );
+  }
+  const { content, ...sky } = skeleton;
+  return (
+    <Page {...page} {...sky} horizon>
+      <Loader className="flex flex-1 flex-col gap-4">{content}</Loader>
+    </Page>
+  );
+};
 
 /** Le fichier reçu s'arrête avant aujourd'hui : il n'a plus rien à montrer. */
 export const Outdated = ({

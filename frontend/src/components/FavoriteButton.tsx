@@ -35,7 +35,7 @@ export const FavoriteButton = ({
         strokeWidth="1.8"
         strokeLinejoin="round"
         className={
-          active ? 'fill-warning stroke-amber-700' : 'fill-none stroke-current'
+          active ? 'fill-star stroke-amber-700' : 'fill-none stroke-current'
         }
       >
         <path d="m12 3 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L2.9 9.7l6.3-.9z" />

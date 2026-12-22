@@ -1,5 +1,5 @@
 import { PRACTICES, type Practice } from '@ou-skier/shared';
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import type { PracticeFilter } from '../prefs';
 import { PracticeIcon } from './icons';
 
@@ -31,14 +31,19 @@ export const RadioTabs = <T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="tabs tabs-box w-full flex-nowrap border border-base-300 bg-base-100"
+      className="tabs tabs-box w-full flex-nowrap"
+      // Place du curseur qui glisse sous l'option choisie (index.css).
+      style={
+        {
+          '--n': options.length,
+          '--i': options.findIndex((option) => option.id === value),
+        } as CSSProperties
+      }
     >
       {options.map((option) => (
         <label
           key={option.id}
-          // daisyUI trace le contour du clavier dans la couleur du texte : blanc
-          // sur blanc pour l'option choisie, sans celle-ci.
-          className="tab min-w-0 flex-1 flex-nowrap gap-1.5 whitespace-nowrap px-1 font-medium text-base-content has-checked:bg-primary has-checked:text-primary-content has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-primary"
+          className="tab flex-1 flex-nowrap gap-1.5 whitespace-nowrap px-0.5 font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-50"
         >
           <input
             type="radio"

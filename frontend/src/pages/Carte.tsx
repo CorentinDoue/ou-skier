@@ -5,7 +5,7 @@ import { LazyMap } from '../components/LazyMap';
 import { MomentStrip } from '../components/MomentStrip';
 import { Outdated, Page, Waiting } from '../components/Page';
 import { PracticeSwitch } from '../components/RadioTabs';
-import { MapSkeleton } from '../components/states';
+import { MAP_SKELETON } from '../components/states';
 import { useForecast } from '../data';
 import { useNow } from '../hooks';
 import {
@@ -32,9 +32,7 @@ export const CartePage = () => {
   const variant = useVariant().on;
 
   if (!forecast) {
-    return (
-      <Waiting query={query} skeleton={<MapSkeleton />} title="Carte" wide />
-    );
+    return <Waiting query={query} skeleton={MAP_SKELETON} title="Carte" wide />;
   }
 
   const days = buildMoments(
@@ -62,12 +60,15 @@ export const CartePage = () => {
       heading={`Carte de la neige, ${whenLabel(moment.date, moment.slot, today)}`}
       forecast={forecast}
       wide
-      toolbar={
+      full
+      controls={
         <>
           <Announcer text={momentSummary(moment, today)} />
           <PracticeSwitch value={filter} onChange={setPractice} />
-          <MomentStrip page="/carte" days={days} selected={moment} now={now} />
         </>
+      }
+      strip={
+        <MomentStrip page="/carte" days={days} selected={moment} now={now} />
       }
     >
       <LazyMap

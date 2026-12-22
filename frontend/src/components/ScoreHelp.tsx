@@ -68,7 +68,8 @@ export const ScoreHelp = () => {
           {SCORE_BANDS.map((band) => (
             <li key={band.id} className="flex items-center gap-3">
               <span
-                className="badge w-28 border-0 font-semibold tabular-nums"
+                data-palier={band.id}
+                className="note note-sm w-28"
                 style={{ background: band.background, color: band.color }}
               >
                 {scoreBandRange(band)}

@@ -434,7 +434,7 @@ export const TimeChart = ({
       {caption}
       <div className="sticky left-0 z-10 h-0 w-0">
         <div
-          className="absolute left-0 top-0 bg-white"
+          className="absolute left-0 top-0 bg-base-100"
           style={{ width: pad.left - 4, height: H }}
         >
           {ticks.map((tick) => (
@@ -510,7 +510,9 @@ export const TimeChart = ({
             x2={W - pad.right}
             y1={y(tick)}
             y2={y(tick)}
-            stroke={tick === 0 ? '#94a3b8' : '#e2e8f0'}
+            stroke={
+              tick === 0 ? 'var(--color-chart-zero)' : 'var(--color-chart-grid)'
+            }
             strokeWidth={tick === 0 ? 1 : 0.6}
           />
         ))}
@@ -521,7 +523,7 @@ export const TimeChart = ({
               x2={x(day.index)}
               y1={pad.top}
               y2={pad.top + plotH}
-              stroke="#e2e8f0"
+              stroke="var(--color-chart-grid)"
               strokeWidth="0.6"
             />
             <text
@@ -529,7 +531,7 @@ export const TimeChart = ({
               y={H - 4}
               textAnchor="middle"
               fontSize={FONT_SIZE}
-              fill="#64748b"
+              fill="var(--color-chart-text)"
             >
               {day.label}
             </text>
@@ -592,7 +594,7 @@ export const TimeChart = ({
               x2={x(nowIndex)}
               y1={pad.top - 4}
               y2={pad.top + plotH}
-              stroke="#0f2a43"
+              stroke="var(--color-base-content)"
               strokeWidth="1"
               strokeDasharray="3 2"
             />
@@ -604,7 +606,7 @@ export const TimeChart = ({
             x2={x(hover)}
             y1={pad.top}
             y2={pad.top + plotH}
-            stroke="#475569"
+            stroke="var(--color-chart-text)"
             strokeWidth="0.8"
           />
         )}
