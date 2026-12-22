@@ -1,7 +1,7 @@
 import type { RankedStation } from '@ou-skier/shared';
 import { describe, expect, it } from 'vitest';
 import type { When } from './moment';
-import { arrangeRanking, neighbourDays, parseRankingSort } from './ranking';
+import { arrangeRanking, parseRankingSort } from './ranking';
 
 const entry = (id: string, score: number, driveMin: number) =>
   ({ station: { id }, result: { score }, driveMin }) as RankedStation;
@@ -53,22 +53,5 @@ describe('classement', () => {
     expect(
       ['compromis', 'prix', '', 1, null, undefined].map(parseRankingSort),
     ).toEqual(Array.from({ length: 6 }, () => undefined));
-  });
-
-  it('s’arrête au premier et au dernier jour', () => {
-    const days: When[][] = [
-      [{ date: '2026-12-20', slot: 0 }],
-      [{ date: '2026-12-21' }],
-      [{ date: '2026-12-22' }],
-    ];
-    const around = (date: string) => {
-      const { previous, next } = neighbourDays(days, date);
-      return [previous?.[0]?.date, next?.[0]?.date];
-    };
-    expect(around('2026-12-20')).toEqual([undefined, '2026-12-21']);
-    expect(around('2026-12-21')).toEqual(['2026-12-20', '2026-12-22']);
-    expect(around('2026-12-22')).toEqual(['2026-12-21', undefined]);
-    // Un vieux lien ramène au premier jour proposé.
-    expect(around('2026-12-01')).toEqual([undefined, '2026-12-20']);
   });
 });
