@@ -14,13 +14,17 @@ import {
   type Moment,
   type When,
 } from '../moment';
+import { parseRankingSort } from '../ranking';
 import { bandFor, whyOf } from '../why';
 import { useDialogs } from './dialogs';
 import { SkyIcon } from './icons';
 import { ScoreBadge } from './ui';
 
-/** Pages qui partagent la frise, et ses paramètres d'adresse. */
-export type MomentPage = '/' | '/carte' | '/stations';
+/**
+ * Pages qui partagent la frise, et ses paramètres d'adresse. Le classement
+ * porte son jour dans le chemin (`/jour/…`).
+ */
+export type MomentPage = '/' | '/carte' | '/stations' | '/jour/$date';
 
 /** Moment de la frise, avec sa recommandation quand la page en a une. */
 type StripMoment = When & { plan?: Moment['plan'] };
@@ -110,6 +114,31 @@ const MomentCell = ({
       </span>
     </>
   );
+  const common = {
+    replace: true,
+    resetScroll: false,
+    'aria-current': selected ? ('true' as const) : undefined,
+    onClick: hideTip,
+    ...hover,
+    className,
+  };
+  // Le classement garde sa discipline et son tri ; le jour est dans le chemin.
+  if (page === '/jour/$date') {
+    return (
+      <Link
+        to="/jour/$date"
+        params={{ date: moment.date }}
+        search={(previous) => ({
+          p: previous.p,
+          tri: parseRankingSort(previous.tri),
+          c: moment.slot,
+        })}
+        {...common}
+      >
+        {content}
+      </Link>
+    );
+  }
   return (
     <Link
       to={page}
@@ -119,13 +148,8 @@ const MomentCell = ({
         c: undefined,
         ...momentSearch(moment),
       })}
-      replace
-      resetScroll={false}
       activeOptions={{ exact: true }}
-      aria-current={selected ? 'true' : undefined}
-      onClick={hideTip}
-      {...hover}
-      className={className}
+      {...common}
     >
       {content}
     </Link>
@@ -185,7 +209,8 @@ export const MomentStrip = ({
 }: {
   page: MomentPage;
   days: StripMoment[][];
-  selected: When;
+  /** Rien de choisi : un jour sans prévision, sur le classement */
+  selected: When | undefined;
   now: Date;
 }) => {
   const strip = useRef<HTMLElement>(null);
@@ -200,7 +225,7 @@ export const MomentStrip = ({
     if (inner.left >= outer.left && inner.right <= outer.right) return;
     frame.scrollLeft +=
       inner.left + inner.width / 2 - (outer.left + outer.width / 2);
-  }, [selected.date, selected.slot]);
+  }, [selected?.date, selected?.slot]);
   const today = parisDate(now);
   const moments = days.flat();
   const scored = moments.some((moment) => moment.plan);
@@ -243,7 +268,7 @@ export const MomentStrip = ({
                         : (SLOT_SHORT[moment.slot] ?? '')
                     }
                     selected={
-                      moment.date === selected.date &&
+                      moment.date === selected?.date &&
                       moment.slot === selected.slot
                     }
                     now={now}

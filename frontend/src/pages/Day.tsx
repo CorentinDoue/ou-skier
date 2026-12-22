@@ -14,8 +14,9 @@ import {
 import { useId, useState } from 'react';
 import { Announcer } from '../components/Announcer';
 import { ChevronIcon } from '../components/icons';
+import { MomentStrip } from '../components/MomentStrip';
 import { Page, Waiting } from '../components/Page';
-import { RadioTabs, SinglePracticeSwitch } from '../components/RadioTabs';
+import { SinglePracticeSwitch } from '../components/RadioTabs';
 import { RANKING_SKELETON } from '../components/states';
 import {
   COVER_LINK,
@@ -30,22 +31,17 @@ import { useForecast } from '../data';
 import { driveText, formatDay, formatDrive, lineSafe } from '../format';
 import { useNow } from '../hooks';
 import {
-  SLOT_SHORT,
   SLOT_SPOKEN,
+  buildMoments,
+  findMoment,
   forecastAt,
-  isPast,
   momentSearch,
-  timeline,
+  whenLabel,
   type When,
 } from '../moment';
 import { usePrefs } from '../prefs';
-import { useVariant, worstFirst } from '../variant';
-import {
-  arrangeRanking,
-  neighbourDays,
-  type RankingSort,
-  type Row,
-} from '../ranking';
+import { useVariant, worstFirst, worstPlan } from '../variant';
+import { arrangeRanking, type RankingSort, type Row } from '../ranking';
 import { sharedWarnings } from '../warnings';
 import { bandFor, reasonsBeside, whyOf } from '../why';
 
@@ -148,9 +144,6 @@ const StationRow = ({
   );
 };
 
-/** Choix du créneau : « jour » pour la journée entière, sinon son numéro. */
-type SlotChoice = 'jour' | `${number}`;
-
 const SORT_TABS: { id: RankingSort; label: string }[] = [
   { id: 'compromis', label: 'Compromis' },
   { id: 'note', label: 'Note' },
@@ -191,11 +184,19 @@ export const DayPage = () => {
     );
   }
 
-  const days = timeline(forecast, now);
+  // La même frise que l'accueil, notée pour la discipline classée.
+  const days = buildMoments(
+    forecast,
+    origin,
+    practice,
+    now,
+    variant ? worstPlan : undefined,
+  );
   const moments = days.find((item) => item[0]?.date === date);
-  const slots = moments?.filter((item) => item.slot !== undefined) ?? [];
-  // Un créneau demandé pour un jour qui n'est pas détaillé : la journée.
-  const when: When = slots.find((item) => item.slot === c) ?? { date };
+  // Comme sur l'accueil : un jour détaillé se lit créneau par créneau, le
+  // prochain à venir sans demande. Un jour sans prévision : rien de choisi.
+  const chosen = moments && findMoment([moments], { d: date, c }, now);
+  const when: When = chosen ?? { date };
   const ranked = moments
     ? rankStations(
         forecastAt(forecast, date, when.slot),
@@ -217,7 +218,6 @@ export const DayPage = () => {
         }
       : arrangeRanking(ranked, sort);
   const common = sharedWarnings(shown.map((row) => row.entry.result.warnings));
-  const { previous, next } = neighbourDays(days, date);
 
   const search = (change: {
     p?: typeof practice;
@@ -239,45 +239,6 @@ export const DayPage = () => {
       replace: true,
       resetScroll: false,
     });
-  /** Flèche vers un jour voisin, au même créneau s'il y existe encore. */
-  const dayLink = (day: When[] | undefined, side: 'previous' | 'next') => {
-    const name = side === 'previous' ? 'Jour précédent' : 'Jour suivant';
-    const arrow = (
-      <ChevronIcon
-        className={side === 'previous' ? 'rotate-90' : '-rotate-90'}
-      />
-    );
-    const className = 'btn btn-masthead join-item px-4';
-    const target = day?.[0];
-    if (!day || !target) {
-      return (
-        <span
-          role="link"
-          aria-disabled="true"
-          aria-label={name}
-          className={`${className} btn-disabled`}
-        >
-          {arrow}
-        </span>
-      );
-    }
-    const slot = day.find(
-      (item) => item.slot === when.slot && !isPast(item, now),
-    )?.slot;
-    return (
-      <Link
-        to="/jour/$date"
-        params={{ date: target.date }}
-        search={search({ c: slot })}
-        replace
-        resetScroll={false}
-        aria-label={`${name} : ${formatDay(target.date).toLowerCase()}`}
-        className={className}
-      >
-        {arrow}
-      </Link>
-    );
-  };
   const spoken = `${formatDay(date)}${when.slot === undefined ? '' : `, ${SLOT_SPOKEN[when.slot]}`}`;
   const rows = (list: Row[], hidden: string[]) =>
     list.map((row) => (
@@ -291,8 +252,7 @@ export const DayPage = () => {
   return (
     <Page
       title="Classement"
-      heading={formatDay(date)}
-      around={[dayLink(previous, 'previous'), dayLink(next, 'next')]}
+      heading={`Classement ${whenLabel(date, chosen?.slot, parisDate(now))}`}
       back
       forecast={forecast}
       wide
@@ -301,7 +261,8 @@ export const DayPage = () => {
           <Announcer
             text={`${spoken}, ${PRACTICE_SHORT[practice]} : ${shown.length} stations classées.`}
           />
-          <div className="grid gap-4 lg:grid-cols-2">
+          {/* Même largeur que le choix des autres pages. */}
+          <div className="w-full lg:max-w-2xl">
             <SinglePracticeSwitch
               value={practice}
               onChange={(id) => {
@@ -311,24 +272,16 @@ export const DayPage = () => {
                 go({ p: id });
               }}
             />
-            {slots.length > 0 && (
-              <RadioTabs<SlotChoice>
-                label="Créneau"
-                options={[
-                  { id: 'jour', label: 'Journée' },
-                  ...slots.map((item) => ({
-                    id: `${item.slot!}` as const,
-                    label: SLOT_SHORT[item.slot!] ?? '',
-                  })),
-                ]}
-                value={when.slot === undefined ? 'jour' : `${when.slot}`}
-                onChange={(id) =>
-                  go({ c: id === 'jour' ? undefined : Number(id) })
-                }
-              />
-            )}
           </div>
         </>
+      }
+      strip={
+        <MomentStrip
+          page="/jour/$date"
+          days={days}
+          selected={chosen}
+          now={now}
+        />
       }
     >
       {ranked.length === 0 ? (
@@ -336,8 +289,8 @@ export const DayPage = () => {
           {moments
             ? 'Aucune station intégrée ne propose cette pratique à ce moment-là.'
             : date < parisDate(now)
-              ? 'Ce jour est passé : la flèche de droite mène au premier jour prévu.'
-              : 'Pas encore de prévision pour ce jour : la flèche de gauche mène au dernier jour prévu.'}
+              ? 'Ce jour est passé : choisissez un moment dans la frise.'
+              : 'Pas encore de prévision pour ce jour : choisissez un moment dans la frise.'}
         </p>
       ) : (
         <>

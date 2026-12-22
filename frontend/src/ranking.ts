@@ -52,12 +52,3 @@ export const arrangeRanking = (
     })),
   };
 };
-
-/** Jours voisins parmi ceux proposés ; aucun au-delà du premier ou du dernier. */
-export const neighbourDays = (
-  days: When[][],
-  date: string,
-): { previous: When[] | undefined; next: When[] | undefined } => ({
-  previous: days.filter((moments) => moments[0]!.date < date).at(-1),
-  next: days.find((moments) => moments[0]!.date > date),
-});
