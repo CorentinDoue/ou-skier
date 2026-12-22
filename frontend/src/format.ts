@@ -9,6 +9,15 @@ const DAY_FORMAT = new Intl.DateTimeFormat('fr-FR', {
 export const capitalize = (text: string): string =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
+/**
+ * Texte qui se coupe bien en fin de ligne : aucune ne commence par « / », et un
+ * nombre ne quitte pas son unité.
+ */
+export const lineSafe = (text: string): string =>
+  text
+    .replaceAll(' /', '\u00a0/')
+    .replace(/(\d) (?=(?:°C|cm|mm|km|m|min|h)(?!\p{L}))/gu, '$1\u00a0');
+
 /** « Samedi 26 décembre » pour une date `YYYY-MM-DD`. */
 export const formatDay = (date: string): string =>
   capitalize(DAY_FORMAT.format(new Date(`${date}T00:00:00Z`)));

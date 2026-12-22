@@ -8,7 +8,7 @@ import {
 } from '@ou-skier/shared';
 import { Link } from '@tanstack/react-router';
 import type { CSSProperties } from 'react';
-import { capitalize, formatDrive } from '../format';
+import { capitalize, formatDrive, lineSafe } from '../format';
 import {
   SLOT_SPOKEN,
   bestSlot,
@@ -78,7 +78,7 @@ const StationLinks = ({ station }: { station: Station }) => {
           <ul
             id="plus-de-liens"
             popover="auto"
-            className="dropdown menu w-60 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
+            className="dropdown menu w-60 rounded-box bg-base-100 p-2 shadow-float"
             style={{ positionAnchor: '--plus-de-liens' } as CSSProperties}
           >
             {more.map(({ href, label }) => (
@@ -152,10 +152,10 @@ export const Verdict = ({
   const best = bestSlot(whole, main, now);
   const warnings = day ? warningsOf(day, [main, ...others]) : [];
   return (
-    <section className="card border border-base-300 bg-base-100">
+    <section className="card bg-base-100 shadow-card">
       <div className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold leading-snug">
+          <h2 className="card-heading">
             {capitalize(whenLabel(when.date, when.slot, today))}
             {when.window && (
               <span className="font-normal text-base-content/70">
@@ -176,7 +176,8 @@ export const Verdict = ({
         <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:space-y-0">
           <div className="space-y-3">
             {day ? (
-              <div className="flex items-center justify-between gap-3 lg:justify-start lg:gap-12">
+              // Écran très étroit ou texte agrandi : les autres notes passent dessous.
+              <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start lg:gap-x-12">
                 <div className="flex items-center gap-3">
                   <ScoreBadge
                     score={result?.score}
@@ -184,7 +185,7 @@ export const Verdict = ({
                     why={whyOf(station, main, day, when)}
                   />
                   <p className="leading-tight">
-                    <span className="block text-lg font-semibold">
+                    <span className="block text-lg font-bold font-stretch-88%">
                       {capitalize(PRACTICE_SHORT[main])}
                     </span>
                     {result && (
@@ -254,12 +255,12 @@ export const Verdict = ({
                   }}
                   replace
                   resetScroll={false}
-                  className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-base-200 px-3 text-sm hover:bg-base-300"
+                  className="tile flex min-h-11 items-center justify-between gap-3 px-3 py-1.5 text-sm hover:bg-base-300"
                 >
                   <span>
                     Meilleur créneau {best.remaining && 'restant '}en{' '}
                     {PRACTICE_SHORT[main]}&nbsp;:{' '}
-                    <span className="font-semibold">
+                    <span className="font-semibold whitespace-nowrap">
                       {SLOT_SPOKEN[best.slot]}, {formatWindow(best.window)}
                     </span>
                   </span>
@@ -269,7 +270,7 @@ export const Verdict = ({
           </div>
           <div className="space-y-3">
             {result && result.reasons.length > 0 && (
-              <p className="text-sm">{result.reasons.join(' · ')}</p>
+              <p className="text-sm">{lineSafe(result.reasons.join(' · '))}</p>
             )}
             <Warnings
               warnings={warnings.map((warning) => warning.text)}

@@ -15,7 +15,7 @@ import { MomentStrip } from '../components/MomentStrip';
 import { SearchIcon, SkyIcon } from '../components/icons';
 import { Outdated, Page, Waiting } from '../components/Page';
 import { PracticeSwitch, RadioTabs } from '../components/RadioTabs';
-import { StationsSkeleton } from '../components/states';
+import { STATIONS_SKELETON } from '../components/states';
 import { COVER_LINK, Conditions, ScoreBadge } from '../components/ui';
 import { useForecast } from '../data';
 import { formatDay, formatDrive } from '../format';
@@ -31,7 +31,7 @@ import {
   type When,
 } from '../moment';
 import { shownPractices, usePrefs } from '../prefs';
-import { scoreFill } from '../scoreColor';
+import { scoreBand, scoreFill } from '../scoreColor';
 import { matchesQuery } from '../search';
 import { sortStations, type StationSort } from '../stationSort';
 import { bandFor, whyOf } from '../why';
@@ -102,15 +102,15 @@ const DayStrip = ({
             }`,
         )
         .join(' ; ')}`}
-      className="grid max-w-96 grid-cols-7 gap-1 text-center text-xs leading-4 tabular-nums"
+      className="day-band grid max-w-96 grid-cols-7 text-center text-xs leading-4 tabular-nums"
     >
       {cells.map(({ date, score, snow, sky }) => {
         const weekend = isWeekend(date);
         return (
           <li
             key={date}
-            className={`flex flex-col items-center gap-0.5 rounded-md py-1 ${
-              weekend ? 'bg-base-300' : 'bg-base-200'
+            className={`flex flex-col items-center gap-0.5 py-1 ${
+              weekend ? 'day-weekend' : ''
             }`}
           >
             <span
@@ -124,9 +124,8 @@ const DayStrip = ({
               <span className="h-[18px]" />
             )}
             <span
-              className={`flex h-5 min-w-7 items-center justify-center rounded-full px-1 text-xs font-semibold ${
-                score === undefined ? 'bg-base-100' : ''
-              }`}
+              data-palier={score === undefined ? 'none' : scoreBand(score).id}
+              className="note note-xs"
               style={score === undefined ? undefined : scoreFill(score)}
             >
               {score ?? '–'}
@@ -135,7 +134,7 @@ const DayStrip = ({
               className={
                 snow >= 1
                   ? 'font-semibold text-secondary'
-                  : 'text-base-content/40'
+                  : 'text-base-content/70'
               }
             >
               {snow >= 1 ? `+${snow}` : '·'}
@@ -169,7 +168,7 @@ const StationItem = ({
   practices: Practice[];
   onFavorite: () => void;
 }) => (
-  <li className="card min-w-0 border border-base-300 bg-base-100 py-2 pl-1 pr-3 transition-colors hover:border-primary">
+  <li className="card min-w-0 bg-base-100 py-2 pl-1 pr-3 shadow-card transition-shadow hover:ring-1 hover:ring-primary">
     <div className="flex items-center gap-1">
       <FavoriteButton
         station={station}
@@ -261,7 +260,7 @@ export const StationsPage = () => {
     return (
       <Waiting
         query={forecastQuery}
-        skeleton={<StationsSkeleton />}
+        skeleton={STATIONS_SKELETON}
         title="Stations"
         heading="Les stations"
         wide
@@ -359,9 +358,13 @@ export const StationsPage = () => {
       heading={`Les stations ${whenLabel(when.date, when.slot, days[0]![0]!.date)}`}
       forecast={forecast}
       wide
+      controls={<PracticeSwitch value={filter} onChange={setPractice} />}
+      strip={
+        <MomentStrip page="/stations" days={days} selected={when} now={now} />
+      }
+      // Sans notes, la frise n'a pas de crête.
+      horizon
     >
-      <PracticeSwitch value={filter} onChange={setPractice} />
-      <MomentStrip page="/stations" days={days} selected={when} now={now} />
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-full sm:w-80">
           <RadioTabs<StationSort>
@@ -393,7 +396,7 @@ export const StationsPage = () => {
         tombée en 24&nbsp;h (cm).
       </p>
       {shown.length === 0 && (
-        <div className="card items-start gap-3 border border-base-300 bg-base-100 p-4 text-sm">
+        <div className="card items-start gap-3 bg-base-100 p-4 shadow-card text-sm">
           <p role="status">
             {`Aucune station ne correspond à « ${query.trim()} »${
               filter === 'all' ? '' : ` en ${PRACTICE_SHORT[filter]}`

@@ -49,7 +49,7 @@ import {
   Blocks,
   LoadError,
   Loader,
-  StationSkeleton,
+  STATION_SKELETON,
 } from '../components/states';
 import {
   Conditions,
@@ -61,7 +61,7 @@ import {
 import { useForecast, useStationDetail } from '../data';
 import { isWeekend, stationMoment } from '../moment';
 import { usePrefs, type PracticeFilter } from '../prefs';
-import { formatDay, formatTemp } from '../format';
+import { formatDay, formatTemp, lineSafe } from '../format';
 import { useNow, useWideScreen } from '../hooks';
 import type { StationView } from '../router';
 import { FREEZE, RAIN, THAW, WIND } from '../weatherColors';
@@ -76,7 +76,7 @@ const BAND_LABEL: Record<BandId, string> = {
 const BAND_ORDER: BandId[] = ['high', 'low', 'nordic'];
 
 const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
-  <div className="rounded-xl bg-base-200 px-3 py-2 text-xs text-base-content">
+  <div className="tile px-3 py-2 text-xs">
     <p className="font-medium text-base-content">
       {BAND_LABEL[id]} · {band.altM} m · {SURFACE_LABEL[band.surface]}
     </p>
@@ -106,8 +106,8 @@ const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
 );
 
 const Card = ({ title, children }: { title?: string; children: ReactNode }) => (
-  <section className="card border border-base-300 bg-base-100 p-4 text-sm">
-    {title && <h2 className="mb-2 font-semibold">{title}</h2>}
+  <section className="card bg-base-100 p-4 shadow-card text-sm">
+    {title && <h2 className="card-heading mb-2">{title}</h2>}
     {children}
   </section>
 );
@@ -585,7 +585,7 @@ const PostTable = ({ post }: { post: PostDetail }) => (
 
 /** Détail des derniers jours et relevés bruts, replié sous les graphiques. */
 const HistoryCard = ({ detail }: { detail: StationDetail }) => (
-  <details className="collapse collapse-arrow border border-base-300 bg-base-100 text-sm">
+  <details className="collapse collapse-arrow bg-base-100 shadow-card text-sm">
     <summary className="collapse-title px-4 pr-12 font-semibold">
       Pour en savoir plus : derniers jours et relevés des postes
     </summary>
@@ -647,7 +647,7 @@ const DayBlock = ({
   preferred: PracticeFilter;
 }) => (
   <section
-    className={`card border bg-base-100 ${isWeekend(day.date) ? 'border-secondary/50' : 'border-base-300'}`}
+    className={`card bg-base-100 shadow-card ${isWeekend(day.date) ? 'border border-secondary/50' : ''}`}
   >
     <div className="flex items-center gap-3 px-4 pt-3">
       <div className="min-w-0 flex-1">
@@ -659,11 +659,7 @@ const DayBlock = ({
         </div>
         <div className="mt-1 flex flex-wrap gap-1.5">
           <ConfidenceTag confidence={day.confidence} />
-          {isWeekend(day.date) && (
-            <span className="badge badge-soft badge-secondary text-xs font-medium">
-              Week-end
-            </span>
-          )}
+          {isWeekend(day.date) && <span className="tag">Week-end</span>}
         </div>
       </div>
       {preferredFirst(preferred).map((practice) => {
@@ -723,9 +719,7 @@ const VIEWS: { id: StationView; label: string }[] = [
 ];
 
 const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="card border border-base-300 bg-base-100 p-4 text-sm">
-    {children}
-  </p>
+  <p className="card bg-base-100 p-4 shadow-card text-sm">{children}</p>
 );
 
 /** Meilleur jour à venir pour chaque pratique de la station. */
@@ -789,6 +783,7 @@ export const StationPage = () => {
   const now = useNow();
   const station = STATIONS_BY_ID[id];
   const title = station?.name ?? 'Station inconnue';
+  const heading = lineSafe(title);
   // Un autre onglet commence sous les onglets, souvent au bas de l'écran :
   // ils remontent en haut, pour que le changement se voie.
   const tabs = useRef<HTMLElement>(null);
@@ -826,8 +821,9 @@ export const StationPage = () => {
             if (!detail) void detailQuery.refetch();
           },
         }}
-        skeleton={<StationSkeleton />}
+        skeleton={STATION_SKELETON}
         title={title}
+        heading={heading}
         back
         wide
       />
@@ -858,10 +854,15 @@ export const StationPage = () => {
   return (
     <Page
       title={title}
+      heading={heading}
       back
       forecast={forecast}
       wide
-      action={station && <FavoriteButton station={station} />}
+      // Sans verdict, les onglets arrivent en premier : illisibles sur le ciel.
+      under={Boolean(station && stationForecast && shown)}
+      action={
+        station && <FavoriteButton station={station} className="btn-masthead" />
+      }
     >
       {station && stationForecast && shown && (
         <Verdict
@@ -893,7 +894,7 @@ export const StationPage = () => {
             resetScroll={false}
             activeOptions={{ exact: true }}
             aria-current={item.id === view ? 'page' : undefined}
-            className="tab flex-1 px-1 font-medium whitespace-nowrap text-base-content/70 aria-[current]:text-base-content sm:flex-none sm:px-4"
+            className="tab flex-1 px-1 font-medium whitespace-nowrap text-base-content/70 sm:flex-none sm:px-4"
           >
             {item.label}
           </Link>

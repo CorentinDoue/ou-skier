@@ -1,6 +1,7 @@
 import { parisDate, skyOf } from '@ou-skier/shared';
 import { Link } from '@tanstack/react-router';
-import { useLayoutEffect, useRef, type PointerEvent } from 'react';
+import { useId, useLayoutEffect, useRef, type PointerEvent } from 'react';
+import { CREST_HEIGHT, crestPaths, type CrestMoment } from '../crest';
 import { capitalize } from '../format';
 import {
   SLOT_SHORT,
@@ -23,6 +24,34 @@ export type MomentPage = '/' | '/carte' | '/stations';
 
 /** Moment de la frise, avec sa recommandation quand la page en a une. */
 type StripMoment = When & { plan?: Moment['plan'] };
+
+/** Largeurs des cases (px), comme `moment-slot` et `moment-day` (index.css). */
+const SLOT_WIDTH = 52;
+const DAY_WIDTH = 56;
+
+/** Relief des notes, derrière les cases. Un décor : les notes sont écrites dessus. */
+const Crest = ({ moments }: { moments: CrestMoment[] }) => {
+  const passed = useId();
+  const crest = crestPaths(moments);
+  if (!crest) return null;
+  return (
+    <svg
+      aria-hidden
+      viewBox={`0 0 ${crest.width} ${CREST_HEIGHT}`}
+      className="moment-crest"
+      // En rem, comme les cases : le relief les suit si le texte est agrandi.
+      style={{ width: `${crest.width / 16}rem` }}
+    >
+      <linearGradient id={passed} x1="0" y1="0" x2="0" y2="1">
+        <stop offset=".35" stopColor="var(--color-crest-past)" />
+        <stop offset="1" stopColor="var(--color-base-200)" />
+      </linearGradient>
+      <path fill="var(--color-base-200)" d={crest.snow} />
+      {crest.past && <path fill={`url(#${passed})`} d={crest.past} />}
+      <path fill="var(--color-crest-shade)" d={crest.shade} />
+    </svg>
+  );
+};
 
 /**
  * Case de la frise : toute la case choisit le moment, sa note comprise. Sans
@@ -63,27 +92,20 @@ const MomentCell = ({
   const band = best && bandFor(best.day, best.practice);
   const hours = hoursOf(window);
   const past = isPast(moment, now);
-  const className = `flex shrink-0 flex-col items-center gap-1 rounded-xl border py-1.5 text-xs tabular-nums ${
-    window ? 'w-12' : 'w-14'
-  } ${
-    selected
-      ? 'border-primary bg-primary text-primary-content'
-      : past
-        ? // Passé : en retrait, mais on peut encore le regarder.
-          'border-dashed border-base-300 bg-base-200 text-base-content/70 transition-colors hover:border-primary'
-        : 'border-base-300 bg-base-100 transition-colors hover:border-primary'
+  // Passé : en retrait, mais on peut encore le regarder.
+  const className = `moment ${window ? 'moment-slot' : 'moment-day'} ${
+    past && !selected ? 'moment-past' : ''
   }`;
   const content = (
     <>
       <span className="sr-only">{momentName(moment, now)}</span>
       <span aria-hidden className="contents">
-        <span className={window ? '' : 'font-semibold'}>{name}</span>
-        {plan &&
-          (band ? (
-            <SkyIcon kind={skyOf(band, hours)} size={22} />
-          ) : (
-            <span className="h-[22px]" />
-          ))}
+        <span>{name}</span>
+        {plan && (
+          <span className="moment-sky">
+            {band && <SkyIcon kind={skyOf(band, hours)} size={22} />}
+          </span>
+        )}
         {plan && <ScoreBadge score={best?.result.score} size="sm" />}
       </span>
     </>
@@ -103,7 +125,7 @@ const MomentCell = ({
       aria-current={selected ? 'true' : undefined}
       onClick={hideTip}
       {...hover}
-      className={`${className} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary`}
+      className={className}
     >
       {content}
     </Link>
@@ -152,7 +174,8 @@ const groupDays = (days: StripMoment[][], today: string): Group[] => {
 
 /**
  * Frise des moments, commune aux recommandations et à la carte : trois cases
- * (matin, midi, après-midi) pour les jours détaillés, puis une par jour.
+ * (matin, midi, après-midi) pour les jours détaillés, puis une par jour. Avec
+ * des notes, leur relief ferme le ciel de la page : la crête.
  */
 export const MomentStrip = ({
   page,
@@ -179,47 +202,58 @@ export const MomentStrip = ({
       inner.left + inner.width / 2 - (outer.left + outer.width / 2);
   }, [selected.date, selected.slot]);
   const today = parisDate(now);
+  const moments = days.flat();
+  const scored = moments.some((moment) => moment.plan);
   return (
     <nav
       ref={strip}
       aria-label="Moment"
-      // En position relative : les textes pour lecteurs d'écran, hors du flux,
-      // restent dans la frise au lieu d'élargir la page.
-      className="relative -mx-4 flex shrink-0 items-end gap-1 overflow-x-auto px-3 pb-1"
+      className={`moment-strip ${scored ? '' : 'moment-strip-plain'}`}
     >
-      {groupDays(days, today).map((group) => (
-        <div
-          key={group.days[0]?.[0]?.date}
-          className={`flex shrink-0 flex-col gap-0.5 rounded-xl px-1 pb-1 pt-0.5 ${group.weekend ? 'bg-secondary/15' : ''}`}
-        >
-          {group.caption && (
-            <span
-              aria-hidden
-              className="text-center text-xs font-semibold whitespace-nowrap"
-            >
-              {group.caption}
-            </span>
+      <div className="moment-range">
+        <div className="relative flex items-end">
+          {scored && (
+            <Crest
+              moments={moments.map((moment) => ({
+                width: moment.slot === undefined ? DAY_WIDTH : SLOT_WIDTH,
+                score: moment.plan?.best?.result.score,
+                past: isPast(moment, now),
+              }))}
+            />
           )}
-          <div className="flex gap-1">
-            {group.days.flat().map((moment) => (
-              <MomentCell
-                key={`${moment.date}-${moment.slot}`}
-                page={page}
-                moment={moment}
-                name={
-                  moment.slot === undefined
-                    ? capitalize(dayLabel(moment.date, today))
-                    : (SLOT_SHORT[moment.slot] ?? '')
-                }
-                selected={
-                  moment.date === selected.date && moment.slot === selected.slot
-                }
-                now={now}
-              />
-            ))}
-          </div>
+          {groupDays(days, today).map((group) => (
+            <div
+              key={group.days[0]?.[0]?.date}
+              className={`moment-group ${group.weekend ? 'moment-weekend' : ''}`}
+            >
+              {group.caption && (
+                <span aria-hidden className="moment-caption">
+                  {group.caption}
+                </span>
+              )}
+              <div className="flex">
+                {group.days.flat().map((moment) => (
+                  <MomentCell
+                    key={`${moment.date}-${moment.slot}`}
+                    page={page}
+                    moment={moment}
+                    name={
+                      moment.slot === undefined
+                        ? capitalize(dayLabel(moment.date, today))
+                        : (SLOT_SHORT[moment.slot] ?? '')
+                    }
+                    selected={
+                      moment.date === selected.date &&
+                      moment.slot === selected.slot
+                    }
+                    now={now}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
     </nav>
   );
 };

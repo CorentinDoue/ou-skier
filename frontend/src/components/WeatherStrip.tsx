@@ -158,7 +158,7 @@ export const WeatherStrip = ({
         )}
       </figcaption>
       <div className="mt-1 flex gap-2">
-        <div className="sticky left-0 z-10 w-16 shrink-0 whitespace-nowrap bg-white lg:static lg:w-28">
+        <div className="sticky left-0 z-10 w-16 shrink-0 whitespace-nowrap bg-base-100 lg:static lg:w-28">
           <Label row="date">{''}</Label>
           <Label row="sky" short="Ciel">
             Ciel du jour
@@ -260,7 +260,7 @@ export const WeatherStrip = ({
           )}
           {hover !== null && (
             <div
-              className="pointer-events-none absolute inset-y-0 w-px bg-slate-700"
+              className="pointer-events-none absolute inset-y-0 w-px bg-chart-text"
               style={{ left: pct(hover + 0.5) }}
             />
           )}

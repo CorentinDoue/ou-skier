@@ -25,7 +25,7 @@ import { Announcer } from '../components/Announcer';
 import { MomentStrip } from '../components/MomentStrip';
 import { Outdated, Page, Waiting } from '../components/Page';
 import { PracticeSwitch } from '../components/RadioTabs';
-import { HomeSkeleton } from '../components/states';
+import { HOME_SKELETON } from '../components/states';
 import {
   AvalancheLabel,
   COVER_LINK,
@@ -35,7 +35,7 @@ import {
   Warnings,
 } from '../components/ui';
 import { useForecast } from '../data';
-import { driveText, formatDay, formatTemp } from '../format';
+import { driveText, formatDay, formatTemp, lineSafe } from '../format';
 import { useNow, useWideScreen } from '../hooks';
 import {
   buildMoments,
@@ -55,7 +55,10 @@ import { usePrefs, type PracticeFilter } from '../prefs';
 import { useTripleTap, useVariant, worstFirst, worstPlan } from '../variant';
 import { bandFor, whyOf } from '../why';
 
-/** Conditions en toutes lettres, pour la station recommandée. */
+/**
+ * Conditions en toutes lettres, pour la station recommandée : trois mesures en
+ * grand, côte à côte.
+ */
 const LabelledConditions = ({
   band,
   hours,
@@ -66,35 +69,33 @@ const LabelledConditions = ({
 }) => {
   const sky = skyOf(band, hours);
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm tabular-nums">
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden className="contents">
-          <SkyIcon kind={sky} size={24} />
-        </span>
-        {SKY_LABEL[sky]}
-      </li>
-      <li>
-        <span className="sr-only">Température : </span>
-        <span className="font-semibold">
+    <ul className="measures">
+      <li className="measure">
+        <span className="measure-label">{SKY_LABEL[sky]}</span>{' '}
+        <span className="measure-value">
+          <span aria-hidden className="contents">
+            <SkyIcon kind={sky} size={24} />
+          </span>
+          <span className="sr-only">Température : </span>
           {formatTemp(band.tMeanDayC).replace('°', '\u00a0°C')}
         </span>
       </li>
       {band.depthCm !== null && (
-        <li>
-          Neige au sol{' '}
-          <span className="font-semibold">{band.depthCm}&nbsp;cm</span>
+        <li className="measure">
+          <span className="measure-label">Neige au sol</span>{' '}
+          <span className="measure-value">{band.depthCm}&nbsp;cm</span>
         </li>
       )}
-      <li>
-        Fraîche{' '}
-        <span className="font-semibold">
+      <li className="measure">
+        <span className="measure-label">Fraîche</span>{' '}
+        <span className="measure-value">
           {Math.round(band.powderCm)}&nbsp;cm
         </span>{' '}
-        à&nbsp;{band.altM}&nbsp;m
+        <span className="measure-more">à&nbsp;{band.altM}&nbsp;m</span>
       </li>
       {band.avalancheRisk !== undefined && (
         // Toujours sa propre ligne : le risque ne suit pas une autre mesure.
-        <li className="basis-full">
+        <li className="measure-wide">
           <AvalancheLabel risk={band.avalancheRisk} />
         </li>
       )}
@@ -192,7 +193,7 @@ const NextWindow = ({
   const best = next?.plan.best;
   if (!next || !best) {
     return (
-      <p className="rounded-xl bg-base-200 px-3 py-2.5 text-sm">
+      <p className="tile px-3 py-2.5 text-sm">
         Aucune bonne fenêtre ensuite dans les prévisions disponibles.
       </p>
     );
@@ -203,7 +204,7 @@ const NextWindow = ({
       search={momentSearch(next)}
       replace
       resetScroll={false}
-      className="flex items-center gap-3 rounded-xl bg-base-200 px-3 py-2.5 text-sm hover:bg-base-300 focus-visible:outline-2 focus-visible:outline-primary"
+      className="tile flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-base-300 focus-visible:outline-2 focus-visible:outline-primary"
     >
       <span className="min-w-0 flex-1">
         Prochaine bonne fenêtre&nbsp;:{' '}
@@ -215,6 +216,9 @@ const NextWindow = ({
     </Link>
   );
 };
+
+/** Nombre de signes d'un nom qui tient en très grand à côté de sa note. */
+const HERO_NAME_MAX = 18;
 
 /** Nombre d'options listées sous la recommandation, pour une discipline. */
 const NEXT_OPTIONS = 4;
@@ -260,7 +264,7 @@ const DayCard = ({
   );
   if (!best) {
     return (
-      <section className="card border border-base-300 bg-base-100">
+      <section className="card bg-base-100 shadow-card">
         {header}
         <p className="px-4 py-3">Pas encore de prévision pour ce moment.</p>
       </section>
@@ -278,7 +282,7 @@ const DayCard = ({
           .filter((entry) => entry.station.id !== best.station.id)
           .slice(0, NEXT_OPTIONS);
   return (
-    <section className="card overflow-hidden border border-base-300 bg-base-100">
+    <section className="card overflow-hidden bg-base-100 shadow-card">
       {header}
       <div
         className="space-y-3 px-4 py-3"
@@ -296,7 +300,7 @@ const DayCard = ({
             </p>
           </>
         )}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <ScoreBadge
             score={best.result.score}
             size="xl"
@@ -304,7 +308,13 @@ const DayCard = ({
           />
           <div className="min-w-0">
             <h2
-              className={`font-semibold leading-tight ${worthIt ? 'text-2xl' : 'text-lg'}`}
+              className={`font-bold ${
+                !worthIt
+                  ? 'text-lg leading-tight'
+                  : best.station.name.length > HERO_NAME_MAX
+                    ? 'text-title font-stretch-80%'
+                    : 'text-hero font-stretch-80%'
+              }`}
             >
               <Link
                 to="/station/$id"
@@ -312,17 +322,20 @@ const DayCard = ({
                 search={momentSearch(moment)}
                 className="link link-hover"
               >
-                {best.station.name}
+                {lineSafe(best.station.name)}
               </Link>
             </h2>
-            <p className="mt-0.5">
+            <p className="mt-1 font-stretch-88%">
               {/* Le palier en toutes lettres : la couleur seule fait paraître
                   79 bien plus faible que 80. La note le dit déjà à l'oreille. */}
               <span aria-hidden className="font-semibold">
                 {scoreBand(best.result.score).label} ·{' '}
               </span>
               {PRACTICE_LABEL[best.practice]} ·{' '}
-              {driveText(best.driveMin, best.via)}
+              <span className="whitespace-nowrap">
+                {driveText(best.driveMin)}
+              </span>
+              {best.via && `, par ${best.via}`}
             </p>
             {/* Sur téléphone, sans survol : la station désignée sur la carte.
                 Sous le nom, qui garde toute sa largeur. */}
@@ -339,7 +352,7 @@ const DayCard = ({
         {band && <LabelledConditions band={band} hours={hoursOf(window)} />}
         <Warnings warnings={best.result.warnings} />
         {best.result.reasons.length > 0 && (
-          <p className="text-sm">{best.result.reasons.join(' · ')}</p>
+          <p className="text-sm">{lineSafe(best.result.reasons.join(' · '))}</p>
         )}
         {best.practice === 'powder' && (
           <p className="text-sm">
@@ -409,7 +422,7 @@ const DayCard = ({
 
       {others.length > 0 && (
         <>
-          <h2 className="border-t border-base-300 px-4 pt-3 text-sm font-semibold">
+          <h2 className="card-heading border-t border-base-300 px-4 pt-3">
             {filter === 'all' ? 'Autres disciplines' : 'Ensuite au classement'}
           </h2>
           <ul className="list">
@@ -446,7 +459,7 @@ export const HomePage = () => {
     return (
       <Waiting
         query={query}
-        skeleton={<HomeSkeleton />}
+        skeleton={HOME_SKELETON}
         title="Où skier"
         heading={'Où skier\u00a0?'}
         wide
@@ -490,10 +503,14 @@ export const HomePage = () => {
       }
       forecast={forecast}
       wide
+      controls={
+        <>
+          <Announcer text={momentSummary(moment, today)} />
+          <PracticeSwitch value={filter} onChange={setPractice} />
+        </>
+      }
+      strip={<MomentStrip page="/" days={days} selected={moment} now={now} />}
     >
-      <Announcer text={momentSummary(moment, today)} />
-      <PracticeSwitch value={filter} onChange={setPractice} />
-      <MomentStrip page="/" days={days} selected={moment} now={now} />
       {/* Sur grand écran : recommandation à gauche, carte fixe à droite. */}
       <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-4 lg:space-y-0">
         <DayCard
@@ -521,7 +538,7 @@ export const HomePage = () => {
           <Link
             to="/carte"
             search={momentSearch(moment)}
-            className="card flex-row items-center gap-3 border border-base-300 bg-base-100 px-4 py-3 font-medium transition-colors hover:bg-base-200 active:bg-base-200"
+            className="card min-h-17.5 flex-row items-center gap-3 bg-base-100 shadow-card px-4 py-3 font-medium transition-colors hover:bg-base-200 active:bg-base-200"
           >
             <MapIcon size={22} />
             <span className="flex-1">

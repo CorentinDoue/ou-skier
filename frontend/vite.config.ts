@@ -17,8 +17,8 @@ export default defineConfig({
         description: 'Où skier, quel jour, et pour quelle pratique',
         lang: 'fr',
         display: 'standalone',
-        theme_color: '#0f2a43',
-        background_color: '#f4f7fa',
+        theme_color: '#0b357c',
+        background_color: '#e9f0f9',
         icons: [
           {
             src: '/icon.svg',
@@ -26,9 +26,18 @@ export default defineConfig({
             type: 'image/svg+xml',
             purpose: 'any',
           },
+          {
+            src: '/icon-maskable.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'maskable',
+          },
         ],
       },
       workbox: {
+        // Avec la police, absente de la liste par défaut : elle manquerait hors
+        // connexion.
+        globPatterns: ['**/*.{js,css,html,woff2}'],
         navigateFallbackDenylist: [/^\/data\//],
         // La carte (Leaflet) n'est pas téléchargée d'avance : beaucoup de
         // visiteurs sur téléphone ne l'ouvrent pas. Gardée une fois ouverte.

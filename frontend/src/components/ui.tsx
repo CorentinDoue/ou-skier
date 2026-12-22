@@ -10,7 +10,7 @@ import {
 } from '@ou-skier/shared';
 import { formatTemp } from '../format';
 import { formatWindow, hoursOf, withDayRisk } from '../moment';
-import { scoreFill, scoreName } from '../scoreColor';
+import { scoreBand, scoreFill, scoreName } from '../scoreColor';
 import { groupBySeverity, isSevere } from '../warnings';
 import { whyOf, type WhyDetails } from '../why';
 import { useDialogs } from './dialogs';
@@ -20,6 +20,7 @@ import {
   SnowDepthIcon,
   SnowflakeIcon,
   ThermometerIcon,
+  WarningIcon,
 } from './icons';
 
 /**
@@ -30,6 +31,14 @@ import {
 export const COVER_LINK =
   'after:absolute after:inset-0 after:rounded-box focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary';
 
+/** Tailles d'une note. Jamais moins de 24 px de côté : elle se touche du doigt. */
+const NOTE_SIZE = {
+  sm: 'note-sm',
+  md: 'note-md',
+  lg: 'note-lg',
+  xl: 'note-xl',
+};
+
 /** Pastille d'une note. Avec `why`, un bouton qui ouvre l'explication. */
 export const ScoreBadge = ({
   score,
@@ -37,30 +46,24 @@ export const ScoreBadge = ({
   why,
 }: {
   score: number | undefined;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: keyof typeof NOTE_SIZE;
   /** Explication de la note (voir `whyOf`) */
   why?: WhyDetails;
 }) => {
   const { openWhy, showTip, hideTip } = useDialogs();
-  // Jamais moins de 24 px de côté : la pastille se touche du doigt.
-  const shape = {
-    sm: 'h-6 min-w-8 px-1.5 text-xs',
-    md: 'h-9 w-9 px-0 text-sm',
-    lg: 'h-12 w-12 px-0 text-lg',
-    xl: 'size-16 shrink-0 px-0 text-2xl',
-  }[size];
-  const className = `badge rounded-full border-0 font-semibold tabular-nums ${shape}`;
+  const className = `note ${NOTE_SIZE[size]}`;
   if (score === undefined) {
     return (
-      <span className={`${className} bg-base-200 text-base-content/70`}>
+      <span data-palier="none" className={className}>
         <span aria-hidden>–</span>
         <span className="sr-only">Pas de note</span>
       </span>
     );
   }
+  const { id: palier } = scoreBand(score);
   if (!why) {
     return (
-      <span className={className} style={scoreFill(score)}>
+      <span data-palier={palier} className={className} style={scoreFill(score)}>
         <span aria-hidden>{score}</span>
         <span className="sr-only">{scoreName(score)}</span>
       </span>
@@ -69,6 +72,7 @@ export const ScoreBadge = ({
   return (
     <button
       type="button"
+      data-palier={palier}
       aria-haspopup="dialog"
       aria-label={`${scoreName(score)} — pourquoi ?`}
       onClick={(event) => openWhy(why, event.currentTarget)}
@@ -189,10 +193,13 @@ export const WarningLine = ({ warnings }: { warnings: string[] }) =>
             key={warning}
             className={`flex items-baseline gap-1.5 ${severe ? 'font-semibold text-error' : ''}`}
           >
+            {/* Un triangle : se lit sans la couleur. */}
             <span
               aria-hidden
-              className={`status shrink-0 ${severe ? 'status-error' : 'status-warning'}`}
-            />
+              className={`shrink-0 self-start pt-px ${severe ? '' : 'text-caution'}`}
+            >
+              <WarningIcon />
+            </span>
             <span className="sr-only">Attention : </span>
             {/* Pas de ligne qui commence par « : » ou « % ». */}
             {warning.replace(/ (?=[:%])/g, '\u00a0')}
@@ -282,7 +289,7 @@ export const SlotStrip = ({
       {day.slots.map((slot, index) => (
         <div
           key={slot.window[0]}
-          className="flex items-center justify-between gap-1 rounded-lg bg-base-200 px-2 py-1"
+          className="tile flex items-center justify-between gap-1 px-2 py-1"
         >
           <span className="text-xs">{formatWindow(slot.window)}</span>
           <ScoreBadge
@@ -305,16 +312,44 @@ export const SlotStrip = ({
   );
 };
 
-const CONFIDENCE_DOT: Record<Confidence, string> = {
-  high: 'status-success',
-  medium: 'status-info',
-  low: 'status-warning',
-  trend: 'status-neutral',
+const CONFIDENCE_BARS: Record<Confidence, number> = {
+  high: 4,
+  medium: 3,
+  low: 2,
+  trend: 1,
 };
 
+/**
+ * Quatre barres, comme la réception d'un téléphone : le niveau se lit sans la
+ * couleur.
+ */
+const Signal = ({ level }: { level: number }) => (
+  <svg
+    viewBox="0 0 16 12"
+    width="16"
+    height="12"
+    fill="currentColor"
+    aria-hidden
+    // En contraste élevé, un SVG garde sa couleur : on lui rend celle du texte.
+    className="shrink-0 text-primary forced-colors:text-[CanvasText]"
+  >
+    {[4, 6.5, 9, 12].map((height, index) => (
+      <rect
+        key={height}
+        x={index * 4.2}
+        y={12 - height}
+        width="3"
+        height={height}
+        rx="1"
+        opacity={index < level ? 1 : 0.28}
+      />
+    ))}
+  </svg>
+);
+
 export const ConfidenceTag = ({ confidence }: { confidence: Confidence }) => (
-  <span className="badge badge-soft gap-1.5 whitespace-nowrap text-xs font-medium">
-    <span aria-hidden className={`status ${CONFIDENCE_DOT[confidence]}`} />
+  <span className="tag">
+    <Signal level={CONFIDENCE_BARS[confidence]} />
     {CONFIDENCE_LABEL[confidence]}
   </span>
 );

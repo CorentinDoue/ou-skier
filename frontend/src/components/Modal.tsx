@@ -60,7 +60,7 @@ export const Modal = ({
         className={`modal-box px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 ${className}`}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 id={titleId} className="text-lg font-semibold">
+          <h2 id={titleId} className="text-lg font-bold">
             {title}
           </h2>
           <form method="dialog">

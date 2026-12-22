@@ -1,5 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0f2a43"/>
-  <path d="M64 384 208 160l72 104 48-64 120 184z" fill="#f4f7fa"/>
-  <path d="M208 160l-44 68 44 28 36-24 36 32z" fill="#7cc4f5"/>
+  <defs>
+    <linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b357c"/>
+      <stop offset="1" stop-color="#1d62c6"/>
+    </linearGradient>
+    <clipPath id="bord"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#bord)">
+    <rect width="512" height="512" fill="url(#ciel)"/>
+    <circle cx="378" cy="142" r="52" fill="#ffd034"/>
+    <path fill="#fff" d="M-10 430 218 156l102 134 52-46 150 176v102H-10z"/>
+    <path fill="#a9c2e6" d="M218 156l102 134-22 96-34-62-30-24zM372 244l150 176-92-26-28-72z"/>
+  </g>
 </svg>

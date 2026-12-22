@@ -1,5 +1,6 @@
 import { AVALANCHE_LABEL, PRACTICE_LABEL } from '@ou-skier/shared';
 import { Link, useLocation } from '@tanstack/react-router';
+import { lineSafe } from '../format';
 import { scoreBand } from '../scoreColor';
 import { LOWERS_SCORE, type WhyDetails } from '../why';
 import { AvalancheTag, ConfidenceTag, ScoreBadge, Warnings } from './ui';
@@ -21,7 +22,7 @@ const SubScore = ({
       <span className="shrink-0 tabular-nums">{value}/100</span>
     </p>
     <progress
-      className="progress progress-primary"
+      className="gauge"
       value={value}
       max={100}
       aria-label={`${name} : ${value} sur 100`}
@@ -45,7 +46,7 @@ export const WhyContent = ({
       <div className="flex items-center gap-3">
         <ScoreBadge score={result.score} size="lg" />
         <div className="min-w-0">
-          <p className="text-lg font-semibold leading-snug">{station.name}</p>
+          <p className="text-lg font-bold leading-snug">{station.name}</p>
           <p className="text-sm text-base-content/70">
             {PRACTICE_LABEL[practice]} · {details.moment}
           </p>
@@ -80,7 +81,7 @@ export const WhyContent = ({
       {result.reasons.length > 0 && (
         <ul className="list-disc space-y-1 pl-5">
           {result.reasons.map((reason) => (
-            <li key={reason}>{reason}</li>
+            <li key={reason}>{lineSafe(reason)}</li>
           ))}
         </ul>
       )}

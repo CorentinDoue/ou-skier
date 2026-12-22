@@ -1,11 +1,15 @@
 import type { Practice } from '@ou-skier/shared';
 import type { ReactNode } from 'react';
 import { HOUR_SKY_LABEL, type HourSky } from '../hourSky';
-import { RAIN } from '../weatherColors';
 
-const SUN = '#f2a600';
-const CLOUD = '#94a3b8';
-const SNOW = '#64748b';
+/**
+ * Pictogrammes du ciel : leurs couleurs viennent de la surface qui les porte,
+ * le ciel de la page ou la neige (`--sun`, `--cloud`… dans index.css).
+ */
+const SUN = 'var(--sun)';
+const CLOUD = 'var(--cloud)';
+const CLOUD_EDGE = 'var(--cloud-edge)';
+const FLAKE = 'var(--flake)';
 
 const CLOUD_PATH =
   'M7 18h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.1 9.2 4.4 4.4 0 0 0 7 18z';
@@ -30,7 +34,7 @@ const Sun = ({ cx = 12, cy = 12, r = 4 }) => (
 
 /** Petit flocon à six branches. */
 const Flake = ({ cx, cy, r = 2.3 }: { cx: number; cy: number; r?: number }) => (
-  <g stroke={SNOW} strokeWidth="1.5" strokeLinecap="round">
+  <g stroke={FLAKE} strokeWidth="1.5" strokeLinecap="round">
     {[0, 60, 120].map((angle) => {
       const rad = (angle * Math.PI) / 180;
       return (
@@ -51,15 +55,15 @@ const SKY_SHAPES: Record<HourSky, ReactNode> = {
   partly: (
     <>
       <Sun cx={8.5} cy={8.5} r={3.2} />
-      <path d={CLOUD_PATH} fill="#e2e8f0" stroke={CLOUD} strokeWidth="1.4" />
+      <path d={CLOUD_PATH} fill={CLOUD} stroke={CLOUD_EDGE} strokeWidth="1.4" />
     </>
   ),
   cloud: (
     <path
       d={CLOUD_PATH}
       transform="translate(0 -2)"
-      fill="#e2e8f0"
-      stroke={CLOUD}
+      fill={CLOUD}
+      stroke={CLOUD_EDGE}
       strokeWidth="1.4"
     />
   ),
@@ -68,8 +72,8 @@ const SKY_SHAPES: Record<HourSky, ReactNode> = {
       <path
         d={CLOUD_PATH}
         transform="translate(2.4 -4.4) scale(0.8)"
-        fill="#e2e8f0"
-        stroke={CLOUD}
+        fill={CLOUD}
+        stroke={CLOUD_EDGE}
         strokeWidth="1.6"
       />
       <Flake cx={7.5} cy={18.5} r={3.4} />
@@ -81,8 +85,8 @@ const SKY_SHAPES: Record<HourSky, ReactNode> = {
       <path
         d={CLOUD_PATH}
         transform="translate(0 -5)"
-        fill="#cbd5e1"
-        stroke="#64748b"
+        fill="var(--cloud-dark)"
+        stroke={CLOUD_EDGE}
         strokeWidth="1.4"
       />
       {[8.5, 12.5, 16.5].map((x) => (
@@ -92,7 +96,7 @@ const SKY_SHAPES: Record<HourSky, ReactNode> = {
           y1="16"
           x2={x - 1.5}
           y2="20.5"
-          stroke={RAIN}
+          stroke="var(--rain)"
           strokeWidth="1.8"
           strokeLinecap="round"
         />
@@ -100,7 +104,7 @@ const SKY_SHAPES: Record<HourSky, ReactNode> = {
     </>
   ),
   fog: (
-    <g stroke={CLOUD} strokeWidth="2" strokeLinecap="round">
+    <g stroke={CLOUD_EDGE} strokeWidth="2" strokeLinecap="round">
       <line x1="4" y1="8" x2="20" y2="8" />
       <line x1="6" y1="12" x2="18" y2="12" />
       <line x1="4" y1="16" x2="20" y2="16" />
@@ -111,8 +115,8 @@ const SKY_SHAPES: Record<HourSky, ReactNode> = {
       <Sun cx={12} cy={8} r={3.4} />
       <path
         d="M2 19c2-2.5 4-2.5 6 0 2-2.5 4-2.5 6 0 2-2.5 4-2.5 6 0h2v3H2z"
-        fill="#e2e8f0"
-        stroke={CLOUD}
+        fill={CLOUD}
+        stroke={CLOUD_EDGE}
         strokeWidth="1.2"
       />
     </>
@@ -120,7 +124,7 @@ const SKY_SHAPES: Record<HourSky, ReactNode> = {
   night: (
     <path
       d="M19.5 14.3A8 8 0 0 1 9.7 4.5a8 8 0 1 0 9.8 9.8z"
-      stroke="#475569"
+      stroke="var(--moon)"
       strokeWidth="1.8"
       strokeLinejoin="round"
     />
@@ -195,6 +199,29 @@ export const AvalancheIcon = () => (
   <Glyph>
     <path d="M1.5 3.5 14.5 13.5h-13z" />
     <path d="M6.5 5.5c1.5.3 2.2 1.2 2.4 2.4M10 7.5c1.4.4 2 1.2 2.2 2.4" />
+  </Glyph>
+);
+
+/** Logo : deux sommets, leur versant à l'ombre, le soleil. */
+export const Mark = () => (
+  <svg viewBox="0 0 36 28" width="36" height="28" aria-hidden>
+    <circle cx="26.6" cy="6" r="3.8" fill="var(--color-sunlight)" />
+    <path
+      d="M1 26 14.4 6.6l6 8.6 3.2-3L35 26z"
+      fill="var(--color-masthead-content)"
+    />
+    <path
+      d="m14.4 6.6 6 8.6-1.4 5.6-2.2-3.6-2-1.4zM23.6 12.2 35 26l-7-3-2-4.8z"
+      fill="var(--color-crest-shade)"
+    />
+  </svg>
+);
+
+/** Avertissement : un triangle et son point d'exclamation. */
+export const WarningIcon = () => (
+  <Glyph>
+    <path d="M8 2 1.4 13.6h13.2z" />
+    <path d="M8 6.6v3M8 11.6v.05" />
   </Glyph>
 );
 
