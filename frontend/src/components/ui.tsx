@@ -158,7 +158,7 @@ export const Warnings = ({
           className={`alert alert-soft block space-y-0.5 px-3 py-2 text-sm ${
             severe
               ? 'alert-error border-error font-semibold'
-              : 'alert-warning text-base-content'
+              : 'alert-warning border-warning text-base-content'
           }`}
         >
           {items.map((warning) => (
@@ -181,7 +181,7 @@ export const Warnings = ({
  */
 export const WarningLine = ({ warnings }: { warnings: string[] }) =>
   warnings.length > 0 && (
-    <ul className="mt-1 space-y-0.5 text-xs">
+    <ul className="mt-1 space-y-0.5 text-xs text-base-content">
       {warnings.map((warning) => {
         const severe = isSevere(warning);
         return (
@@ -207,30 +207,43 @@ export const Conditions = ({
   band,
   window,
   showSky = true,
+  aligned = false,
 }: {
   band: BandDay | undefined;
   /** Créneau résumé par cette tranche ; la journée entière sinon */
   window?: HourWindow;
   showSky?: boolean;
+  /**
+   * Une colonne par mesure, à la même place d'une ligne à l'autre d'une liste ;
+   * une valeur absente laisse sa case vide. Demande environ 350 px.
+   */
+  aligned?: boolean;
 }) => {
   if (!band) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+    // Hors grille, les numéros de colonne posés plus bas sont sans effet.
+    <div
+      className={`items-center gap-x-3 text-xs tabular-nums ${
+        aligned
+          ? 'grid grid-cols-[22px_2.75rem_4rem_3.5rem_3rem_auto] justify-start'
+          : 'flex flex-wrap gap-y-1'
+      }`}
+    >
       {showSky && <SkyIcon kind={skyOf(band, hoursOf(window))} size={22} />}
-      <span className="flex items-center gap-0.5">
+      <span className="col-start-2 flex items-center gap-0.5">
         <ThermometerIcon />
         <span className="sr-only">Température en journée : </span>
         {formatTemp(band.tMeanDayC)}
       </span>
       {band.depthCm !== null && (
-        <span className="flex items-center gap-1">
+        <span className="col-start-3 flex items-center gap-1">
           <SnowDepthIcon />
           <span className="sr-only">Neige au sol : </span>
           {band.depthCm} cm
         </span>
       )}
       <span
-        className={`flex items-center gap-0.5 ${
+        className={`col-start-4 flex items-center gap-0.5 ${
           band.powderCm >= 5
             ? 'font-semibold text-secondary'
             : 'text-base-content/70'
@@ -241,9 +254,11 @@ export const Conditions = ({
         {Math.round(band.powderCm)} cm
       </span>
       {band.avalancheRisk !== undefined && (
-        <AvalancheTag risk={band.avalancheRisk} />
+        <span className="col-start-5">
+          <AvalancheTag risk={band.avalancheRisk} />
+        </span>
       )}
-      <span className="text-base-content/70">
+      <span className="col-start-6 text-base-content/70">
         <span className="sr-only">Altitude : </span>
         {band.altM} m
       </span>

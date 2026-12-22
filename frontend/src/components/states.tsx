@@ -59,15 +59,22 @@ export const Blocks = ({
     <div key={index} aria-hidden className={`skeleton ${className}`} />
   ));
 
-const TABS = 'h-11 rounded-full';
+const TABS = 'h-[54px] rounded-full';
+/** Le choix de la discipline ne s'étire pas sur grand écran. */
+const PRACTICES = `${TABS} lg:max-w-2xl`;
+
+/** Frise des moments : des cases de la hauteur donnée. */
+const Strip = ({ height }: { height: string }) => (
+  <div className="flex gap-1 overflow-hidden">
+    <Blocks count={16} className={`${height} w-12 shrink-0 rounded-xl`} />
+  </div>
+);
 
 /** Accueil : discipline, frise, recommandation, options, carte. */
 export const HomeSkeleton = () => (
   <>
-    <Blocks count={1} className={TABS} />
-    <div className="flex gap-1 overflow-hidden">
-      <Blocks count={16} className="h-24 w-12 shrink-0 rounded-xl" />
-    </div>
+    <Blocks count={1} className={PRACTICES} />
+    <Strip height="h-28" />
     <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-4 lg:space-y-0">
       <div className="space-y-3">
         <Blocks count={1} className="h-64" />
@@ -88,13 +95,20 @@ export const RankingSkeleton = () => (
   </>
 );
 
-/** Liste des stations : discipline, tri, recherche, une ligne par station. */
+/** Liste des stations : discipline, frise, tri, recherche, une carte par station. */
 export const StationsSkeleton = () => (
   <>
-    <Blocks count={1} className={TABS} />
-    <Blocks count={2} className={TABS} />
+    <Blocks count={1} className={PRACTICES} />
+    <Strip height="h-14.5" />
+    <div className="flex flex-wrap items-center gap-2">
+      <Blocks count={1} className={`${TABS} w-full sm:w-80`} />
+      <Blocks
+        count={1}
+        className="h-11 w-full rounded-full sm:ml-auto sm:w-72"
+      />
+    </div>
     <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">
-      <Blocks count={9} className="h-24" />
+      <Blocks count={9} className="h-54 sm:h-49" />
     </div>
   </>
 );
@@ -102,8 +116,8 @@ export const StationsSkeleton = () => (
 /** Fiche d'une station : verdict, onglets, deux colonnes de cartes. */
 export const StationSkeleton = () => (
   <>
-    <Blocks count={1} className="h-80" />
-    <Blocks count={1} className={TABS} />
+    <Blocks count={1} className="h-[31rem] sm:h-[26rem] lg:h-[17rem]" />
+    <Blocks count={1} className="h-11 rounded-full" />
     <div className="grid gap-3 lg:grid-cols-2">
       <Blocks count={4} className="h-56" />
     </div>
@@ -114,8 +128,8 @@ export const StationSkeleton = () => (
 export const MapSkeleton = () => (
   <>
     <div className="space-y-2 px-4 py-2">
-      <Blocks count={1} className={TABS} />
-      <Blocks count={1} className="h-24 rounded-xl" />
+      <Blocks count={1} className={PRACTICES} />
+      <Strip height="h-28" />
     </div>
     <Blocks count={1} className="flex-1 rounded-none" />
   </>

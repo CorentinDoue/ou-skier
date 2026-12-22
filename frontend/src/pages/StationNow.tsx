@@ -10,7 +10,6 @@ import {
   type BandId,
   type DetailSeries,
   type MassifBulletin,
-  type SkyKind,
   type SlopeLevel,
   type StationDetail,
   type StationFacts,
@@ -25,6 +24,7 @@ import {
   type ColorSteps,
 } from '../components/charts';
 import {
+  ExternalIcon,
   SkyIcon,
   SnowDepthIcon,
   SnowflakeIcon,
@@ -32,7 +32,8 @@ import {
 } from '../components/icons';
 import { AVALANCHE_COLOR, avalancheName } from '../components/ui';
 import { formatDay, formatTemp } from '../format';
-import { hourSky } from '../hourSky';
+import { hourSky, type HourSky } from '../hourSky';
+import { WIND } from '../weatherColors';
 
 /** Onglet « Aujourd'hui » d'une station : avalanche, ouverture, relevés, fiche. */
 
@@ -42,6 +43,9 @@ const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', {
   month: 'short',
   timeZone: 'UTC',
 });
+/** « dim. 20 déc. » : là où la place manque, « 20 déc. » reste d'un bloc. */
+const dayMonth = (date: string): string =>
+  DAY_MONTH.format(new Date(`${date}T00:00:00Z`)).replace(/(\d) /, '$1\u00a0');
 
 const Card = ({
   title,
@@ -82,9 +86,9 @@ const Chip = ({ href, children }: { href: string; children: ReactNode }) => (
     href={href}
     target="_blank"
     rel="noreferrer"
-    className="rounded-full bg-base-200 px-3 py-1.5 text-xs font-medium text-primary active:bg-base-300"
+    className="inline-flex items-center gap-1 rounded-full bg-base-200 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-base-300 active:bg-base-300"
   >
-    {children} ↗
+    {children} <ExternalIcon size={14} />
   </a>
 );
 
@@ -132,7 +136,7 @@ const Meter = ({
   total: number;
   color: string;
 }) => (
-  <div className="h-2 w-full overflow-hidden rounded-full bg-base-200">
+  <div className="h-2 w-full overflow-hidden rounded-full bg-base-300">
     <div
       className="h-full rounded-full"
       style={{
@@ -180,22 +184,31 @@ const BigCount = ({
   label,
   open,
   total,
+  percent = false,
 }: {
   label: string;
   open: number;
   total: number;
+  /** `open` est déjà un pourcentage : dit une fois, sans total */
+  percent?: boolean;
 }) => {
   const pct = total > 0 ? Math.round((100 * open) / total) : 0;
-  const color = pct >= 80 ? '#059669' : pct >= 40 ? '#f59e0b' : '#94a3b8';
   return (
     <div className="space-y-1.5 rounded-xl bg-base-200 p-3">
       <p className="text-xs text-base-content/70">{label}</p>
       <p className="tabular-nums">
-        <span className="text-2xl font-semibold">{open}</span>
-        <span className="text-base-content/70"> / {total}</span>
-        <span className="ml-2 text-xs font-medium">{pct} %</span>
+        {percent ? (
+          <span className="text-2xl font-semibold">{open}&nbsp;%</span>
+        ) : (
+          <>
+            <span className="text-2xl font-semibold">{open}</span>
+            <span className="text-base-content/70"> / {total}</span>
+            <span className="ml-2 text-xs font-medium">{pct}&nbsp;%</span>
+          </>
+        )}
       </p>
-      <Meter open={open} total={total} color={color} />
+      {/* Une seule couleur : la longueur dit déjà la part ouverte. */}
+      <Meter open={open} total={total} color="#059669" />
     </div>
   );
 };
@@ -213,7 +226,10 @@ const STATUS: Record<
   { label: string; className: string }
 > = {
   open: { label: 'Ouvert', className: 'badge-success' },
-  partial: { label: 'Partiellement ouvert', className: 'badge-warning' },
+  partial: {
+    label: 'Partiellement ouvert',
+    className: 'badge-soft badge-warning border-warning text-base-content',
+  },
   closed: { label: 'Fermé', className: 'badge-neutral' },
 };
 
@@ -280,9 +296,11 @@ const OpeningCard = ({
         key="last"
         tone="sky"
         icon={<SnowflakeIcon />}
-        value={DAY_MONTH.format(
-          new Date(`${observation.lastSnowfall}T00:00:00Z`),
-        )}
+        value={
+          <span className="text-lg leading-tight">
+            {dayMonth(observation.lastSnowfall)}
+          </span>
+        }
         label="dernière chute"
       />
     ),
@@ -323,9 +341,10 @@ const OpeningCard = ({
       )}
       {!slopes && observation.openPct !== undefined && !observation.closed && (
         <BigCount
-          label="Domaine ouvert (%)"
+          label="Domaine ouvert"
           open={observation.openPct}
           total={100}
+          percent
         />
       )}
       {levels && (
@@ -360,7 +379,7 @@ const OpeningCard = ({
               label="Pistes damées"
               open={grooming.groomed}
               total={grooming.declared}
-              color="#7c3aed"
+              color="#64748b"
             />
           )}
         </div>
@@ -371,8 +390,8 @@ const OpeningCard = ({
       {avalancheRisk && (
         <p className="flex items-center gap-2 text-xs text-base-content/70">
           {hasBulletin
-            ? 'En complément du bulletin Météo-France, la station annonce :'
-            : 'Risque d’avalanche annoncé par la station :'}
+            ? 'En complément du bulletin Météo-France, la station annonce\u00a0:'
+            : 'Risque d’avalanche annoncé par la station\u00a0:'}
           <RiskSquare risk={avalancheRisk.min} />
           {avalancheRisk.max !== avalancheRisk.min && (
             <>
@@ -399,7 +418,7 @@ const EUROS = {
 };
 
 const formatKm = (km: number): string =>
-  `${km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
+  `${km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}\u00a0km`;
 
 /** « COL-DES-SAISIES » → « Col des Saisies ». */
 const prettyName = (name: string): string =>
@@ -436,7 +455,7 @@ const FactsCard = ({
             tone="emerald"
             value={formatKm(facts.slopesKm)}
             label="de pistes alpines"
-            sub={linked && `${linked.name} : ${formatKm(linked.km)}`}
+            sub={linked && `${linked.name}\u00a0: ${formatKm(linked.km)}`}
           />
         )}
         {facts.lifts !== undefined && (
@@ -566,7 +585,7 @@ const Reading = ({
 }: {
   title: string;
   sub: string;
-  sky?: SkyKind;
+  sky?: HourSky;
   tempC?: number;
   lines: ReactNode[];
 }) => (
@@ -661,8 +680,8 @@ const NowCard = ({
           </p>
           <p className="mb-1.5 text-xs text-base-content/70">
             Mesures réelles, heure par heure. Météo-France ne publie ces
-            fichiers qu’une fois par jour, tôt le matin : les dernières mesures
-            datent du petit matin.
+            fichiers qu’une fois par jour, tôt le matin&nbsp;: les dernières
+            mesures datent du petit matin.
           </p>
           <div className="grid grid-cols-2 gap-2">
             {posts.map((post) => {
@@ -883,7 +902,7 @@ const MassifWeatherCharts = ({
         series={[
           {
             label: 'Vent',
-            color: '#ea580c',
+            color: WIND.strong.line,
             values: weather.map((step) => step.windKmh ?? null),
             kind: 'line',
             steps: WIND_STEPS,
@@ -896,16 +915,38 @@ const MassifWeatherCharts = ({
 
 /** Vent moyen en altitude : calme, soutenu, fort, tempête. */
 const WIND_STEPS: ColorSteps = [
-  { from: -Infinity, color: '#16a34a' },
-  { from: 30, color: '#d97706' },
-  { from: 50, color: '#ea580c' },
-  { from: 70, color: '#dc2626' },
+  { from: -Infinity, color: WIND.calm.line },
+  { from: 30, color: WIND.fresh.line },
+  { from: 50, color: WIND.strong.line },
+  { from: 70, color: WIND.storm.line },
 ];
 const WIND_ZONES: ChartZone[] = [
-  { to: 30, color: '#f0fdf4', swatch: '#16a34a', label: 'faible' },
-  { from: 30, to: 50, color: '#fffbeb', swatch: '#d97706', label: 'modéré' },
-  { from: 50, to: 70, color: '#fff7ed', swatch: '#ea580c', label: 'fort' },
-  { from: 70, color: '#fef2f2', swatch: '#dc2626', label: 'très fort' },
+  {
+    to: 30,
+    color: WIND.calm.zone,
+    swatch: WIND.calm.line,
+    label: 'faible',
+  },
+  {
+    from: 30,
+    to: 50,
+    color: WIND.fresh.zone,
+    swatch: WIND.fresh.line,
+    label: 'modéré',
+  },
+  {
+    from: 50,
+    to: 70,
+    color: WIND.strong.zone,
+    swatch: WIND.strong.line,
+    label: 'fort',
+  },
+  {
+    from: 70,
+    color: WIND.storm.zone,
+    swatch: WIND.storm.line,
+    label: 'très fort',
+  },
 ];
 
 const MassifCard = ({
@@ -936,9 +977,14 @@ const MassifCard = ({
             Risque {AVALANCHE_LABEL[risk.max]}
           </p>
           {risk.high !== undefined && risk.splitAltM !== undefined && (
-            <p className="flex flex-wrap items-center gap-1.5">
-              <RiskSquare risk={risk.high} /> au-dessus de {risk.splitAltM} m
-              <RiskSquare risk={risk.low} /> en dessous
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {/* Un niveau ne quitte jamais l'altitude qu'il qualifie. */}
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <RiskSquare risk={risk.high} /> au-dessus de {risk.splitAltM} m
+              </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <RiskSquare risk={risk.low} /> en dessous
+              </span>
             </p>
           )}
           {bulletin.nextDay && (
@@ -1037,13 +1083,13 @@ export const NowView = ({
       )}
       {stationForecast?.depthSource === 'posts' && (
         <p className="px-1 text-xs text-amber-800">
-          Le bulletin de la station ne donne pas de hauteur de neige : elle est
-          estimée d’après les postes de mesure voisins.
+          Le bulletin de la station ne donne pas de hauteur de neige&nbsp;: elle
+          est estimée d’après les postes de mesure voisins.
         </p>
       )}
       {stationForecast?.depthSource === 'massif' && (
         <p className="px-1 text-xs text-amber-800">
-          Le bulletin de la station ne donne pas de hauteur de neige : elle
+          Le bulletin de la station ne donne pas de hauteur de neige&nbsp;: elle
           vient du bulletin Météo-France du massif.
         </p>
       )}

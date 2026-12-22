@@ -36,7 +36,9 @@ export const RadioTabs = <T extends string>({
       {options.map((option) => (
         <label
           key={option.id}
-          className="tab min-w-0 flex-1 flex-nowrap gap-1.5 whitespace-nowrap px-1 font-medium text-base-content has-checked:bg-primary has-checked:text-primary-content has-disabled:cursor-not-allowed has-disabled:opacity-50"
+          // daisyUI trace le contour du clavier dans la couleur du texte : blanc
+          // sur blanc pour l'option choisie, sans celle-ci.
+          className="tab min-w-0 flex-1 flex-nowrap gap-1.5 whitespace-nowrap px-1 font-medium text-base-content has-checked:bg-primary has-checked:text-primary-content has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-primary"
         >
           <input
             type="radio"
@@ -78,12 +80,15 @@ export const PracticeSwitch = ({
   value: PracticeFilter;
   onChange: (practice: PracticeFilter) => void;
 }) => (
-  <RadioTabs<PracticeFilter>
-    label="Discipline"
-    options={practiceOptions<PracticeFilter>(['all', ...PRACTICES])}
-    value={value}
-    onChange={onChange}
-  />
+  // Sur grand écran, étiré d'un bord à l'autre, il écraserait la page.
+  <div className="w-full lg:max-w-2xl">
+    <RadioTabs<PracticeFilter>
+      label="Discipline"
+      options={practiceOptions<PracticeFilter>(['all', ...PRACTICES])}
+      value={value}
+      onChange={onChange}
+    />
+  </div>
 );
 
 /** Sans « Toutes », pour un classement : il porte sur une seule discipline. */

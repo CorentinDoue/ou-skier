@@ -66,6 +66,17 @@ export const bandFor = (
     ? day.bands.nordic
     : (day.bands.high ?? day.bands.low ?? day.bands.nordic);
 
+/**
+ * Raisons à montrer à côté des conditions chiffrées, sans ce qu'elles disent
+ * déjà : la neige fraîche et la température. Le moteur publie des phrases, pas
+ * des codes : reconnues à leur texte (un test les compare à ce qu'il écrit).
+ */
+export const reasonsBeside = (reasons: string[]): string[] =>
+  reasons.filter(
+    (reason) =>
+      !/ cm de fraîche à /.test(reason) && !/^[+−]?\d+\s°C$/.test(reason),
+  );
+
 /** Explication de la note d'une station, pour un jour ou un de ses créneaux. */
 export const whyOf = (
   station: { id: string; name: string },

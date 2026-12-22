@@ -1,9 +1,15 @@
-import { useId, type ReactNode } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
-/** Couleurs des séries : bleu pour le froid et la neige, orange pour la pluie. */
+/** Couleurs des séries ; celles qui ont un sens météo sont dans weatherColors. */
 export const SERIES = {
   blue: '#257de0',
-  orange: '#f47230',
   aqua: '#00b894',
   gray: '#94a3b8',
 };
@@ -186,9 +192,47 @@ export const chartSummary = (
   return `${title}, en ${unit} : ${text}.`;
 };
 
+const AXIS = new Intl.NumberFormat('fr-FR', {
+  maximumFractionDigits: 1,
+  useGrouping: false,
+});
+/** Valeur d'un axe ou d'une courbe, écrite comme sur le reste du site. */
+export const axisNumber = (value: number): string =>
+  // Un cumul de pas décimaux peut finir juste sous zéro : jamais de « −0 ».
+  AXIS.format(Math.round(value * 10) / 10 || 0).replace('-', '−');
+
+/** Largeur supposée le temps de mesurer la vraie (px). */
 const WIDTH = 360;
-const HEIGHT = 96;
-const PAD = { left: 30, right: 6, top: 8, bottom: 16 };
+/** Hauteur fixe (px) : elle ne dépend pas de la largeur mesurée. */
+const HEIGHT = 150;
+const FONT_SIZE = 11;
+
+/**
+ * daisyUI met en ligne et rogne les `figure` d'une carte, pour y loger des
+ * images : un graphique garde sa mise en page et ses libellés collants.
+ */
+const FIGURE = 'block overflow-visible rounded-none';
+
+/**
+ * Largeur réelle d'un élément, tenue à jour. Lue avant le premier affichage,
+ * pour que rien ne bouge ensuite ; inutile si elle est déjà connue.
+ */
+const useWidth = (
+  element: RefObject<HTMLElement | null>,
+  known: boolean,
+): number | undefined => {
+  const [width, setWidth] = useState<number>();
+  useLayoutEffect(() => {
+    const target = element.current;
+    if (!target || known) return undefined;
+    const measure = (): void => setWidth(target.clientWidth || undefined);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [element, known]);
+  return width;
+};
 
 /** Pas de graduation « rond » (1, 2, 5 × 10ⁿ), pour trois ou quatre traits. */
 export const niceStep = (range: number): number => {
@@ -201,7 +245,8 @@ export const niceStep = (range: number): number => {
 /**
  * Petit graphique horaire. Tous les graphiques d'une fiche partagent le même
  * axe du temps et le même repère de survol ; chacun a son propre axe vertical
- * (une seule grandeur par graphique).
+ * (une seule grandeur par graphique). Toujours dessiné à l'échelle 1 : son
+ * texte garde la même taille sur tous les écrans.
  */
 export const TimeChart = ({
   title,
@@ -217,7 +262,7 @@ export const TimeChart = ({
   zones,
   emptyLabel,
   pixelWidth,
-  axisWidth = 72,
+  axisWidth,
   stepsPerDay = 24,
   children,
 }: {
@@ -234,32 +279,45 @@ export const TimeChart = ({
   onHover: (index: number | null) => void;
   includeZero?: boolean;
   /**
-   * Largeur réelle en pixels : le graphique est dessiné à l'échelle 1 (texte
-   * lisible) pour défiler horizontalement, graduations collées à gauche.
+   * Largeur imposée en pixels, pour défiler horizontalement, graduations
+   * collées à gauche ; sans elle, le graphique prend la place qu'il a.
    */
   pixelWidth?: number;
   /** Pas par jour (24 pour des heures) : place le libellé au milieu du jour */
   stepsPerDay?: number;
-  /** Marge gauche en mode pixels, alignée sur les libellés du bandeau météo */
+  /** Marge gauche, quand elle s'aligne sur les libellés du bandeau météo */
   axisWidth?: number;
-  /** Texte affiché dans le graphique quand toutes les valeurs sont nulles */
+  /** Texte affiché à la place du graphique quand toutes les valeurs sont nulles */
   emptyLabel?: string;
   /** Zones de fond (plages de valeurs), légendées sous le graphique */
   zones?: ChartZone[];
   children?: ReactNode;
 }) => {
   const gradientId = useId();
-  const pixel = pixelWidth !== undefined;
-  const W = pixelWidth ?? WIDTH;
-  const H = pixel ? 150 : HEIGHT;
-  const pad = pixel ? { left: axisWidth, right: 0, top: 10, bottom: 20 } : PAD;
-  const fontSize = pixel ? 11 : 8;
+  const figure = useRef<HTMLElement>(null);
+  const measured = useWidth(figure, pixelWidth !== undefined);
+  const W = pixelWidth ?? measured ?? WIDTH;
+  const H = HEIGHT;
+  // Le bandeau météo va jusqu'au bord droit : un graphique aligné dessus aussi.
+  const aligned = pixelWidth !== undefined || axisWidth !== undefined;
+  const pad = {
+    left: axisWidth ?? (aligned ? 72 : 40),
+    right: aligned ? 0 : 6,
+    top: 10,
+    bottom: 20,
+  };
   const all = series.flatMap((item) =>
     item.values.filter((value): value is number => value !== null),
   );
-  // Un graphique vide reste affiché : il dit qu'il n'y a rien (ou pas de donnée).
   const noData = all.length === 0;
   const nothing = !noData && all.every((value) => value === 0);
+  // Un graphique vide tient en une ligne : elle dit qu'il n'y a rien (ou pas de
+  // donnée), sans axes à lire pour l'apprendre.
+  const empty = noData
+    ? 'Pas de donnée disponible'
+    : nothing
+      ? emptyLabel
+      : undefined;
   let min = noData ? 0 : Math.min(...all);
   let max = noData ? 1 : Math.max(...all);
   const hasBars = series.some((item) => item.kind === 'bar');
@@ -313,19 +371,20 @@ export const TimeChart = ({
     onHover(Math.min(hours - 1, Math.max(0, index)));
   };
 
-  return (
-    // daisyUI met en ligne et rogne les `figure` d'une carte, pour y loger des
-    // images : un graphique garde sa mise en page et ses libellés collants.
-    <figure className="block overflow-visible rounded-none">
-      <figcaption
-        className={`flex flex-wrap items-baseline justify-between gap-x-3 text-xs ${STICKY_LEFT}`}
-      >
-        <span className="font-medium text-base-content">
-          {title}{' '}
-          <span className="font-normal text-base-content/70">({unit})</span>
-        </span>
-        <span className="flex gap-3 text-base-content/70">
-          {series.map((item) => {
+  const caption = (
+    <figcaption
+      className={`flex flex-wrap items-baseline justify-between gap-x-3 text-xs ${STICKY_LEFT}`}
+    >
+      <span className="font-medium text-base-content">
+        {title}{' '}
+        <span className="font-normal text-base-content/70">({unit})</span>
+      </span>
+      <span className="flex min-h-4 gap-3 text-base-content/70">
+        {/* Une seule courbe : le titre la nomme, sa pastille n'apprend rien
+            tant qu'aucune valeur ne la suit. */}
+        {(series.length > 1 || hover !== null) &&
+          !empty &&
+          series.map((item) => {
             const value = hover === null ? null : item.values[hover];
             const last = [...item.values].reverse().find((v) => v !== null);
             const dot = item.steps
@@ -333,41 +392,65 @@ export const TimeChart = ({
               : item.color;
             return (
               <span key={item.label} className="flex items-center gap-1">
-                <span
-                  className="inline-block h-2 w-2 rounded-full"
-                  style={{ background: dot }}
-                />
+                {item.dashed ? (
+                  // Mêmes tirets que la courbe : si court, un contour pointillé
+                  // serait dessiné plein.
+                  <span
+                    className="h-0.5 w-4.5"
+                    style={{
+                      background: `repeating-linear-gradient(90deg, ${dot} 0 4px, transparent 4px 7px)`,
+                    }}
+                  />
+                ) : (
+                  <span
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{ background: dot }}
+                  />
+                )}
                 {series.length > 1 && item.label}
                 {value !== null && value !== undefined && (
                   <span className="font-semibold tabular-nums text-base-content">
-                    {value}
+                    {axisNumber(value)}
                   </span>
                 )}
               </span>
             );
           })}
-        </span>
-      </figcaption>
-      {pixel && (
-        <div className="sticky left-0 z-10 h-0 w-0">
-          <div
-            className="absolute left-0 top-0 bg-white"
-            style={{ width: pad.left - 4, height: H }}
-          >
-            {ticks.map((tick) => (
-              <span
-                key={tick}
-                className="absolute right-1 text-[11px] leading-none tabular-nums text-base-content/70"
-                style={{ top: y(tick) - 5 }}
-              >
-                {Math.round(tick * 10) / 10}
-              </span>
-            ))}
-          </div>
+      </span>
+    </figcaption>
+  );
+  if (empty) {
+    return (
+      <figure ref={figure} className={FIGURE}>
+        {caption}
+        <p className={`mt-1 text-xs text-base-content/70 ${STICKY_LEFT}`}>
+          {empty}
+        </p>
+      </figure>
+    );
+  }
+  return (
+    <figure ref={figure} className={FIGURE}>
+      {caption}
+      <div className="sticky left-0 z-10 h-0 w-0">
+        <div
+          className="absolute left-0 top-0 bg-white"
+          style={{ width: pad.left - 4, height: H }}
+        >
+          {ticks.map((tick) => (
+            <span
+              key={tick}
+              className="absolute right-1 text-[11px] leading-none tabular-nums text-base-content/70"
+              style={{ top: y(tick) - 5 }}
+            >
+              {axisNumber(tick)}
+            </span>
+          ))}
         </div>
-      )}
+      </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
+        height={H}
         className="block w-full touch-manipulation select-none"
         role="img"
         aria-label={chartSummary(title, unit, series, emptyLabel)}
@@ -421,27 +504,15 @@ export const TimeChart = ({
           />
         )}
         {ticks.map((tick) => (
-          <g key={tick}>
-            <line
-              x1={pad.left}
-              x2={W - pad.right}
-              y1={y(tick)}
-              y2={y(tick)}
-              stroke={tick === 0 ? '#94a3b8' : '#e2e8f0'}
-              strokeWidth={tick === 0 ? 1 : 0.6}
-            />
-            {!pixel && (
-              <text
-                x={pad.left - 4}
-                y={y(tick) + 3}
-                textAnchor="end"
-                fontSize={fontSize}
-                fill="#64748b"
-              >
-                {Math.round(tick * 10) / 10}
-              </text>
-            )}
-          </g>
+          <line
+            key={tick}
+            x1={pad.left}
+            x2={W - pad.right}
+            y1={y(tick)}
+            y2={y(tick)}
+            stroke={tick === 0 ? '#94a3b8' : '#e2e8f0'}
+            strokeWidth={tick === 0 ? 1 : 0.6}
+          />
         ))}
         {dayStarts.map((day) => (
           <g key={day.index}>
@@ -457,7 +528,7 @@ export const TimeChart = ({
               x={x(day.index + stepsPerDay / 2)}
               y={H - 4}
               textAnchor="middle"
-              fontSize={fontSize}
+              fontSize={FONT_SIZE}
               fill="#64748b"
             >
               {day.label}
@@ -526,20 +597,6 @@ export const TimeChart = ({
               strokeDasharray="3 2"
             />
           </g>
-        )}
-        {(noData || (nothing && emptyLabel)) && (
-          <text
-            x={pad.left + plotW / 2}
-            y={pad.top + plotH / 2 + 3}
-            textAnchor="middle"
-            fontSize={fontSize + 1}
-            fill="#64748b"
-            stroke="#ffffff"
-            strokeWidth="4"
-            paintOrder="stroke"
-          >
-            {noData ? 'Pas de donnée disponible' : emptyLabel}
-          </text>
         )}
         {hover !== null && (
           <line
