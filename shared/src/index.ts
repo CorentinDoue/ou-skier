@@ -14,6 +14,7 @@ export * from './engine/clouds';
 export * from './engine/score';
 export * from './engine/precip';
 export * from './engine/sky';
+export * from './engine/temperature';
 export * from './engine/sunshine';
 export * from './engine/bulletin';
 export * from './engine/snowMap';

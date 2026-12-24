@@ -85,6 +85,8 @@ export interface HourlyInput {
   rainSnowMarginM?: number;
   /** Heure corrigée par un relevé réel d'un poste météo */
   observed?: boolean;
+  /** Précipitations mesurées par un pluviomètre, et non prévues */
+  precipObserved?: boolean;
   /** Valeur de chaque modèle, pour mesurer leur désaccord */
   members?: {
     sunshineS: (number | null)[];
