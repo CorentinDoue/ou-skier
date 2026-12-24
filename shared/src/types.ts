@@ -149,6 +149,8 @@ export interface ObservedHour {
   windKmh?: number;
   gustKmh?: number;
   snowDepthCm?: number;
+  /** Secondes de soleil dans l'heure, mesurées par quelques postes seulement */
+  sunshineS?: number;
 }
 
 /** Série de relevés d'un poste météo proche d'une station. */
