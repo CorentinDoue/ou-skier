@@ -130,8 +130,8 @@ const fakeFetch = (calls: {
       cloud_cover_low: 0,
       wind_speed_10m: 10,
       wind_gusts_10m: 20,
-      sunshine_duration: 3600,
       shortwave_radiation: 200,
+      terrestrial_radiation: 280,
     };
     const hourly: Record<string, unknown> = { time };
     for (const model of MODELS) {

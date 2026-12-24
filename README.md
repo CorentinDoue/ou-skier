@@ -169,6 +169,11 @@ complète, et ce qu'il faut relancer après un changement de calcul, est dans
 
 - La météo est une moyenne de trois modèles (Météo-France, ICON, européen).
   Quand ils divergent, la journée est signalée comme incertaine.
+- Le soleil est déduit du rayonnement d'ICON et du modèle européen
+  (`sunshine.ts`), avec une relation calée sur les relevés de six postes : la
+  durée de soleil d'Open-Meteo et le rayonnement de Météo-France sont trop
+  optimistes en montagne. La carte, elle, garde la durée d'Open-Meteo : son
+  ciel peut paraître plus dégagé que celui des stations.
 - Les pluviomètres des postes captent mal la neige : une chute en altitude
   peut manquer dans les jours rejoués alors que la hauteur mesurée monte.
 - Les réglages (`SNOW_PARAMS`, `WEATHER`, `SCORING`) sont calés sur une seule
