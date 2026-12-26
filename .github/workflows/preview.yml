@@ -1,6 +1,6 @@
 # Preview de chaque branche qui touche au site, sur
-# https://<branche>.preview.ou-skier.fr. L'adresse apparaît dans la PR, avec le
-# déploiement « preview ».
+# https://<branche>.preview.ou-skier.fr. L'adresse est donnée en commentaire de
+# la PR.
 #
 # Lancé sur `push`, jamais sur une PR : un fork ne peut pas déclencher ce
 # workflow dans ce dépôt, ni obtenir le rôle AWS (voir infra/preview.ts).
@@ -34,6 +34,8 @@ jobs:
       id-token: write
     environment:
       name: preview
+      url: ${{ steps.address.outputs.url }}
+    outputs:
       url: ${{ steps.address.outputs.url }}
     steps:
       - uses: actions/checkout@v4
@@ -70,3 +72,37 @@ jobs:
           aws s3 cp . "$FOLDER" --recursive --only-show-errors \
             --exclude 'assets/*' --exclude 'workbox-*.js' \
             --cache-control 'max-age=0,no-cache,must-revalidate'
+
+  # À part : le droit d'écrire sur les PR n'est pas donné au job qui exécute le
+  # code de la branche.
+  comment:
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          URL: ${{ needs.preview.outputs.url }}
+        run: |
+          pr=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$OWNER:$GITHUB_REF_NAME" --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            echo "Pas de PR ouverte pour cette branche."
+            exit 0
+          fi
+          marker='<!-- preview -->'
+          body="$marker
+          **Preview** : $URL
+
+          Commit ${GITHUB_SHA:0:7}, avec les données de la prod."
+          # Un seul commentaire par PR, mis à jour à chaque envoi.
+          id=$(gh api "repos/$REPO/issues/$pr/comments?per_page=100" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" --silent
+          else
+            gh api "repos/$REPO/issues/$pr/comments" -f body="$body" --silent
+          fi
