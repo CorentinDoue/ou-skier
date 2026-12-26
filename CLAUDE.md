@@ -29,6 +29,14 @@ Lire le [README](README.md) pour le principe et les commandes.
 - **Voir le site en local avec de vraies données** : `pnpm data:prod`, puis
   `pnpm dev:front`. Pour un changement de calcul ou de format des données,
   `pnpm collect:local` : `data:prod` ne copie que ce que la prod a déjà publié.
+- **Nom de branche.** Il devient l'adresse de la preview : le choisir avant le
+  premier envoi, d'après ce que la PR change pour qui la relit, en deux à quatre
+  mots : `feat/notifications-planning`, `fix/etiquette-fiche`,
+  `chore/captures`. Préfixe `feat/`, `fix/` ou `chore/`, puis minuscules sans
+  accent, chiffres et tirets. Cette règle autorise les agents à pousser sur une
+  telle branche plutôt que sur celle fournie par défaut
+  (`claude/project-thread-…`). Ne pas renommer une branche dont la PR est
+  ouverte.
 - **Captures dans les PR.** Une PR qui change l'interface montre dans sa
   description les écrans touchés, nouveaux compris, dans l'état qui rend le
   changement visible (feuille ouverte, erreur, avant/après). Pas de capture
