@@ -13,9 +13,11 @@ import {
   compareOutlooks,
   forecastAtSlots,
   isPlanOver,
+  isPlanned,
   openSlots,
   parsePlans,
   planDates,
+  plannableSlots,
   reviewPlan,
   slotsLabel,
   tidyPlans,
@@ -195,6 +197,22 @@ describe('moments d’une sortie', () => {
     expect(openSlots('2026-12-19', noon)).toEqual([]);
     expect(isPlanOver(plan(), noon)).toBe(true);
     expect(isPlanOver(plan({ slots: [0, 1] }), noon)).toBe(false);
+  });
+
+  it('se planifient depuis une autre page, s’ils sont encore à venir', () => {
+    const noon = new Date('2026-12-20T10:00:00Z');
+    expect(plannableSlots({ date: TODAY, slot: 1 }, noon)).toEqual([1]);
+    expect(plannableSlots({ date: TODAY }, noon)).toEqual([1, 2]);
+    expect(plannableSlots({ date: TODAY, slot: 0 }, noon)).toBeUndefined();
+    expect(plannableSlots({ date: '2026-12-27' }, noon)).toEqual([0, 1, 2]);
+    expect(plannableSlots({ date: '2026-12-28' }, noon)).toBeUndefined();
+  });
+
+  it('se reconnaissent quand ils sont déjà prévus', () => {
+    const plans = [plan({ slots: [0, 1] })];
+    expect(isPlanned(plans, plan({ slots: [1] }))).toBe(true);
+    expect(isPlanned(plans, plan({ slots: [1, 2] }))).toBe(false);
+    expect(isPlanned(plans, plan({ practice: 'nordic' }))).toBe(false);
   });
 
   it('se disent en toutes lettres', () => {

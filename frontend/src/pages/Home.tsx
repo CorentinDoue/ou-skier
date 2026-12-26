@@ -24,6 +24,7 @@ import { LazyMap } from '../components/LazyMap';
 import { Announcer } from '../components/Announcer';
 import { MomentStrip } from '../components/MomentStrip';
 import { Outdated, Page, Waiting } from '../components/Page';
+import { PlanButton } from '../components/PlanButton';
 import { PracticeSwitch } from '../components/RadioTabs';
 import { HOME_SKELETON } from '../components/states';
 import {
@@ -387,6 +388,12 @@ const DayCard = ({
           >
             Classement {PRACTICE_SHORT[best.practice]}
           </Link>
+          <PlanButton
+            station={best.station}
+            practice={best.practice}
+            when={moment}
+            className="btn-outline flex-auto px-3 whitespace-nowrap"
+          />
         </div>
       </div>
 

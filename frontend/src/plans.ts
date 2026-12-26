@@ -88,6 +88,16 @@ export type PlanChoice = Pick<
   'date' | 'slots' | 'stationId' | 'practice'
 >;
 
+/**
+ * De quoi remplir la feuille « Planifier » : ce que montrait la page d'où l'on
+ * vient. Le reste suit la recommandation du site.
+ */
+export type PlanStart = Pick<Plan, 'date'> &
+  Partial<Pick<Plan, 'slots' | 'stationId' | 'practice'>> & {
+    /** Sortie à modifier ; sinon, une nouvelle */
+    plan?: Plan;
+  };
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
@@ -178,6 +188,31 @@ export const openSlots = (date: string, now: Date): number[] => {
   if (date !== today) return date > today ? [0, 1, 2] : [];
   return [0, 1, 2].filter((slot) => hour < (SLOTS[slot]?.[1] ?? 0));
 };
+
+/**
+ * Créneaux proposés d'emblée pour planifier un moment vu sur le site : le sien,
+ * ou la journée. `undefined` s'il est terminé, ou trop loin pour le planning.
+ */
+export const plannableSlots = (
+  { date, slot }: { date: string; slot?: number | undefined },
+  now: Date,
+): number[] | undefined => {
+  if (!planDates(parisParts(now).date).includes(date)) return undefined;
+  const slots = openSlots(date, now).filter(
+    (item) => slot === undefined || item === slot,
+  );
+  return slots.length > 0 ? slots : undefined;
+};
+
+/** Vrai quand cette sortie, ou une plus longue qui la contient, est prévue. */
+export const isPlanned = (plans: Plan[], choice: PlanChoice): boolean =>
+  plans.some(
+    (plan) =>
+      plan.date === choice.date &&
+      plan.stationId === choice.stationId &&
+      plan.practice === choice.practice &&
+      choice.slots.every((slot) => plan.slots.includes(slot)),
+  );
 
 /** Vrai quand tous les créneaux de la sortie sont terminés. */
 export const isPlanOver = (
