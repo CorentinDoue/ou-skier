@@ -11,7 +11,7 @@ import {
 } from '@ou-skier/shared';
 import { useId, useState } from 'react';
 import { useForecast } from '../data';
-import { formatDay, formatDrive } from '../format';
+import { driveText, formatDay } from '../format';
 import { useNow } from '../hooks';
 import { SLOT_SHORT, formatWindow } from '../moment';
 import {
@@ -117,9 +117,9 @@ const Fields = ({
         : `Ajouté au planning : ${entry.station.name}, ${formatDay(date).toLowerCase()}, ${slotsLabel(slots)}`,
     );
   };
-  const option = ({ station, result, driveMin }: (typeof ranked)[number]) => (
+  const option = ({ station }: (typeof ranked)[number]) => (
     <option key={station.id} value={station.id}>
-      {station.name} · {result.score} · {formatDrive(driveMin)}
+      {station.name}
     </option>
   );
   const day: DayForecast | undefined = entry?.day;
@@ -217,6 +217,9 @@ const Fields = ({
               {entry === ranked[0]
                 ? 'La station conseillée pour ce moment'
                 : `La station conseillée serait ${ranked[0]?.station.name} (${ranked[0]?.result.score})`}
+            </p>
+            <p className="text-sm text-base-content/70">
+              {driveText(entry.driveMin, entry.via)}
             </p>
             <Conditions
               band={bandFor(day, practice)}
