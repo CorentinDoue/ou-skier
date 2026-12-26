@@ -50,7 +50,8 @@ export default defineConfig({
           },
           {
             // Dernières prévisions gardées pour une consultation hors ligne.
-            urlPattern: /\/data\/.*\.json$/,
+            // Pas les versions archivées : elles rempliraient l'appareil.
+            urlPattern: /\/data\/(?!archive\/).*\.json$/,
             handler: 'NetworkFirst',
             options: { cacheName: 'forecast', networkTimeoutSeconds: 5 },
           },

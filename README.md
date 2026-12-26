@@ -101,6 +101,10 @@ En bref :
   (`verification.ts`) : température, rafales, soleil, précipitations et neige,
   du jour même au surlendemain. Voir
   [docs/mises-a-jour.md](docs/mises-a-jour.md#vérification-des-prévisions).
+- Chaque publication est aussi copiée telle quelle dans `data/archive/`,
+  gardée 14 jours. « Revoir les prévisions passées », en pied de page, montre
+  le site tel qu'il était à ce moment. Voir
+  [docs/mises-a-jour.md](docs/mises-a-jour.md#revoir-une-prévision-passée).
 - Le calcul est fait de fonctions pures dans `shared/src/engine` :
   1. `snowpack.ts` fait évoluer la surface de neige heure par heure par un
      bilan d'énergie simplifié (température humide, soleil absorbé,
@@ -138,6 +142,8 @@ pnpm collect:local          # lit les sources échues, écrit frontend/public/da
 pnpm collect:local --force  # relit tout
 pnpm collect:prod           # lance la collecte de prod tout de suite (options : docs/mises-a-jour.md)
 pnpm data:prod              # copie les prévisions publiées par le site, sans relire les sources
+pnpm archives:demo          # fabrique des versions passées, à partir des lectures de collect:local
+pnpm captures <scénario>     # capture les écrans choisis (voir scripts/captures.ts)
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
 pnpm origins                # recalcule la table des temps de route (plusieurs heures)
@@ -165,6 +171,14 @@ Quand la session expire : `aws login --profile ou-skier`.
 - Le fournisseur OIDC et le rôle sont déclarés dans `infra/github.ts`, avec
   le stage prod. Le tout premier déploiement qui les crée se fait depuis un
   poste (`pnpm run deploy`) ; la CI prend le relais ensuite.
+- **Previews** (`infra/preview.ts`) : l'hébergement du site de chaque branche,
+  sur `<branche>.preview.ou-skier.fr`, avec les données de la prod. Le rôle
+  AWS `ou-skier-github-preview` ne peut qu'écrire dans le bucket des previews,
+  et n'accepte que l'environnement GitHub `preview`. À régler une fois, dans
+  Settings → Environments → `preview` → Deployment branches and tags :
+  « Selected branches and tags », avec une règle de branche par préfixe
+  (`claude/*`, `feat/*`, `fix/*`, `chore/*`). Ne jamais y ajouter
+  `refs/pull/*/merge` : les PR venues d'un fork y auraient accès.
 
 ## Intégrer une station
 

@@ -10,6 +10,7 @@ import { parseMoment, parseSlot, type MomentSearch } from './moment';
 import { readSearch } from './navigation';
 import { parseRankingSort, type RankingSort } from './ranking';
 import { parseStationSort, type StationSort } from './stationSort';
+import { ArchivesPage } from './pages/Archives';
 import { CartePage } from './pages/Carte';
 import { DayPage } from './pages/Day';
 import { HomePage } from './pages/Home';
@@ -118,6 +119,19 @@ const stationsRoute = createRoute({
   component: StationsPage,
 });
 
+const archivesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/archives',
+  // Page d'où l'on vient, où ramène le choix d'une version. Une adresse du
+  // site seulement.
+  validateSearch: readSearch<{ de?: string }>(['de'], (search) =>
+    typeof search.de === 'string' && /^\/(?![/\\])/.test(search.de)
+      ? { de: search.de }
+      : {},
+  ),
+  component: ArchivesPage,
+});
+
 const planningRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/planning',
@@ -131,6 +145,7 @@ export const router = createRouter({
     dayRoute,
     stationRoute,
     stationsRoute,
+    archivesRoute,
     planningRoute,
   ]),
   scrollRestoration: true,

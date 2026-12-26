@@ -5,7 +5,7 @@ import { PastPlanRow, PlanCard } from '../components/PlanCard';
 import { PLANNING_SKELETON } from '../components/states';
 import { useForecast } from '../data';
 import { capitalize, formatDay } from '../format';
-import { useNow } from '../hooks';
+import { useNow, useReplayed } from '../hooks';
 import { whenLabel } from '../moment';
 import { isPlanOver, openSlots, planDates } from '../plans';
 import { usePlans } from '../plansStore';
@@ -20,6 +20,7 @@ export const PlanningPage = () => {
   const forecast = query.data;
   const plans = usePlans();
   const now = useNow();
+  const replayed = useReplayed();
   const { openPlan } = useDialogs();
 
   if (!forecast) {
@@ -30,6 +31,18 @@ export const PlanningPage = () => {
         title="Planning"
         wide
       />
+    );
+  }
+
+  // Une sortie choisie ici serait enregistrée avec les conditions d'alors.
+  if (replayed) {
+    return (
+      <Page title="Planning" forecast={forecast} wide>
+        <p className="text-sm">
+          Le planning ne s’utilise qu’au présent : revenez-y pour retrouver vos
+          sorties, telles que vous les avez laissées.
+        </p>
+      </Page>
     );
   }
 

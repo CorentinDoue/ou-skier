@@ -231,9 +231,10 @@ export const Verdict = ({
                 )}
               </p>
               {risk > 0 && <AvalancheLabel risk={risk} altM={riskBand?.altM} />}
+              {/* Hauteur libre : daté, le relevé passe sur deux lignes au téléphone. */}
               {opening && !closed && (
                 <span
-                  className={`badge font-semibold ${OPENING_BADGE[opening.status]}`}
+                  className={`badge h-auto min-h-6 py-px font-semibold ${OPENING_BADGE[opening.status]}`}
                 >
                   {opening.label}
                 </span>

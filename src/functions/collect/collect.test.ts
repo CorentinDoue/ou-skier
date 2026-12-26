@@ -301,6 +301,19 @@ describe('runCollect', () => {
       'open-meteo-map',
     ]);
     expect(second.published).toBe(false);
+    // L'archive est la copie exacte de ce qui a été publié, une fois par
+    // publication : rien pour l'exécution de 12 h.
+    const folder = 'data/archive/2026-12-19T11-10';
+    for (const file of [
+      'forecast.json',
+      'map.json',
+      'stations/chamrousse.json',
+    ]) {
+      expect(storage.files.get(`${folder}/${file}`)).toBe(
+        storage.files.get(`data/${file}`),
+      );
+    }
+    expect(JSON.parse(storage.files.get(KEYS.archiveIndex)!)).toHaveLength(1);
 
     // 17 h : la météo est relue, pas le bulletin, publié une fois par jour.
     const third = await runCollect({

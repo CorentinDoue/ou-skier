@@ -1,7 +1,7 @@
 import { AVALANCHE_LABEL, PRACTICE_LABEL } from '@ou-skier/shared';
 import { Link, useLocation } from '@tanstack/react-router';
 import { lineSafe } from '../format';
-import { useNow } from '../hooks';
+import { useNow, useReplayed } from '../hooks';
 import { plannableSlots, type PlanStart } from '../plans';
 import { scoreBand } from '../scoreColor';
 import { LOWERS_SCORE, type WhyDetails } from '../why';
@@ -47,10 +47,12 @@ export const WhyContent = ({
   const { station, practice, result, avalancheRisk } = details;
   const pathname = useLocation({ select: (location) => location.pathname });
   const now = useNow();
+  const replayed = useReplayed();
   const { d: date, c: slot } = details.search;
-  // Une note vue sur le planning est déjà celle d'une sortie prévue.
+  // Une note vue sur le planning est déjà celle d'une sortie prévue ; rien ne
+  // se prévoit depuis une version passée du site.
   const slots =
-    date === undefined || pathname === '/planning'
+    date === undefined || pathname === '/planning' || replayed
       ? undefined
       : plannableSlots({ date, slot }, now);
   return (

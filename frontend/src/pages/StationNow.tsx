@@ -32,6 +32,7 @@ import {
 } from '../components/icons';
 import { AVALANCHE_COLOR, avalancheName } from '../components/ui';
 import { formatDay, formatTemp } from '../format';
+import { currentTime } from '../replay';
 import { hourSky, type HourSky } from '../hourSky';
 import { WIND } from '../weatherColors';
 
@@ -497,13 +498,13 @@ const hourOf = (time: string): string => `${Number(time.slice(11, 13))}\u00a0h`;
 
 /** Heure de Paris en cours, au format des séries : `YYYY-MM-DDTHH:00`. */
 const parisHourNow = (): string => {
-  const { date, hour } = parisParts(new Date());
+  const { date, hour } = parisParts(currentTime());
   return `${date}T${String(hour).padStart(2, '0')}:00`;
 };
 
 /** Moment d'un relevé (heure de Paris) : « aujourd'hui 6 h », « hier 18 h »… */
 const readingWhen = (time: string): string => {
-  const today = parisParts(new Date()).date;
+  const today = parisParts(currentTime()).date;
   const date = time.slice(0, 10);
   const day =
     date === today
@@ -524,7 +525,7 @@ const hoursSince = (time: string): number =>
 /** Calcul d'un modèle, à l'heure de Paris : « de 13 h », « d’hier 19 h ». */
 const runWhen = (iso: string): string => {
   const { date, hour } = parisParts(new Date(iso));
-  const today = parisParts(new Date()).date;
+  const today = parisParts(currentTime()).date;
   const time = `${hour}\u00a0h`;
   if (date === today) return `de ${time}`;
   if (date === addDays(today, -1)) return `d’hier ${time}`;
@@ -540,7 +541,7 @@ const runsText = (runs: ModelRun[]): string => {
 };
 
 const nowIndexOf = (series: DetailSeries): number => {
-  const { date, hour } = parisParts(new Date());
+  const { date, hour } = parisParts(currentTime());
   const start = Date.parse(`${series.start}:00Z`);
   const now = Date.parse(`${date}T${String(hour).padStart(2, '0')}:00:00Z`);
   return Math.max(
@@ -808,7 +809,7 @@ const MassifWeatherCharts = ({
   const [hover, setHover] = useState<number | null>(null);
   const steps = weather.length;
   const start = Date.parse(`${weather[0]!.time}:00Z`);
-  const { date, hour } = parisParts(new Date());
+  const { date, hour } = parisParts(currentTime());
   const now = Date.parse(`${date}T${String(hour).padStart(2, '0')}:00:00Z`);
   const nowIndex = (now - start) / SIX_HOURS_MS;
   const dayStarts = weather.flatMap((step, index) =>
@@ -937,7 +938,7 @@ const MassifCard = ({
 }) => {
   const { risk } = bulletin;
   // Comme l'ancien tableau : d'aujourd'hui 0 h à la fin de la prévision.
-  const today = parisParts(new Date()).date;
+  const today = parisParts(currentTime()).date;
   const upcoming = bulletin.weather.filter(
     (step) => step.time.slice(0, 10) >= today,
   );
