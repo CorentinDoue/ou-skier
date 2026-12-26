@@ -9,6 +9,7 @@ import { capitalize, driveText, formatAgo, formatDay } from '../format';
 import { SLOT_SPOKEN, momentSearch } from '../moment';
 import {
   baselineOf,
+  conflictsWith,
   openSlots,
   reviewPlan,
   slotHours,
@@ -18,9 +19,10 @@ import {
   type Plan,
   type PlanReview,
 } from '../plans';
-import { removePlan, savePlan } from '../plansStore';
+import { removePlan, savePlan, usePlans } from '../plansStore';
 import { usePrefs } from '../prefs';
 import { bandFor, whyOf } from '../why';
+import { useDialogs } from './dialogs';
 import { PracticeIcon } from './icons';
 import {
   Conditions,
@@ -80,7 +82,7 @@ const EvolutionBlock = ({
       </p>
       {comparesWholeDay && (
         <p className="text-xs text-base-content/70">
-          Le détail par créneau n’était pas encore connu à ce moment-là.
+          Votre choix n’a pas de repère pour ce créneau précis.
         </p>
       )}
       {changes.length > 0 && (
@@ -133,6 +135,8 @@ export const PlanCard = ({
   onEdit: (trigger: HTMLElement) => void;
 }) => {
   const { origin } = usePrefs();
+  const { openPlan } = useDialogs();
+  const plans = usePlans();
   const station = STATIONS_BY_ID[plan.stationId];
   if (!station) return null;
   const { practice, slots, date } = plan;
@@ -150,13 +154,22 @@ export const PlanCard = ({
     .find((item) => item.stationId === station.id)
     ?.days.find((item) => item.date === date);
   const partly = slots.some((slot) => !openSlots(date, now).includes(slot));
-  const switchTo = ({ entry, slots: next }: Alternative): void => {
+  const switchTo = (
+    { entry, slots: next }: Alternative,
+    trigger: HTMLElement,
+  ): void => {
     const choice = {
       date,
       slots: next,
       practice: entry.practice,
       stationId: entry.station.id,
     };
+    // Le nouveau créneau est déjà pris : la feuille demande quoi faire.
+    const taken = conflictsWith(plans, { ...choice, id: plan.id });
+    if (taken.some((item) => !conflictsWith(plans, plan).includes(item))) {
+      openPlan({ ...choice, plan }, trigger);
+      return;
+    }
     const baseline = baselineOf(forecast, choice);
     savePlan({
       ...choice,
@@ -251,7 +264,7 @@ export const PlanCard = ({
                     </p>
                     <button
                       type="button"
-                      onClick={() => switchTo(item)}
+                      onClick={(event) => switchTo(item, event.currentTarget)}
                       aria-label={`Choisir plutôt : ${alternativeText(item)}`}
                       className="btn btn-outline shrink-0"
                     >

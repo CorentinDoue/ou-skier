@@ -214,6 +214,42 @@ export const isPlanned = (plans: Plan[], choice: PlanChoice): boolean =>
       choice.slots.every((slot) => plan.slots.includes(slot)),
   );
 
+/** Autres sorties prévues sur au moins un des mêmes créneaux. */
+export const conflictsWith = (
+  plans: Plan[],
+  choice: Pick<Plan, 'date' | 'slots'> & { id?: string | undefined },
+): Plan[] =>
+  plans.filter(
+    (plan) =>
+      plan.id !== choice.id &&
+      plan.date === choice.date &&
+      plan.slots.some((slot) => choice.slots.includes(slot)),
+  );
+
+/**
+ * Laisse la place à une sortie : les autres perdent les créneaux qu'elle prend,
+ * et s'effacent s'il ne leur en reste aucun. Une sortie raccourcie garde son
+ * repère de la journée ; celui de ses anciens créneaux ne vaut plus.
+ */
+export const makeRoom = (plans: Plan[], choice: Plan): Plan[] => {
+  const taken = conflictsWith(plans, choice);
+  return plans.flatMap((plan) => {
+    if (!taken.includes(plan)) return [plan];
+    const slots = plan.slots.filter((slot) => !choice.slots.includes(slot));
+    if (slots.length === 0) return [];
+    const { baseline, ...rest } = plan;
+    return [
+      {
+        ...rest,
+        slots,
+        ...(baseline
+          ? { baseline: { at: baseline.at, day: baseline.day } }
+          : {}),
+      },
+    ];
+  });
+};
+
 /** Vrai quand tous les créneaux de la sortie sont terminés. */
 export const isPlanOver = (
   plan: Pick<Plan, 'date' | 'slots'>,

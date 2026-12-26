@@ -1,4 +1,5 @@
 import {
+  PRACTICE_SHORT,
   SLOTS,
   STATIONS_BY_ID,
   parisDate,
@@ -15,6 +16,7 @@ import { useNow } from '../hooks';
 import { SLOT_SHORT, formatWindow } from '../moment';
 import {
   baselineOf,
+  conflictsWith,
   forecastAtSlots,
   openSlots,
   slotHours,
@@ -22,7 +24,7 @@ import {
   slotsLabel,
   type PlanStart,
 } from '../plans';
-import { newPlanId, savePlan } from '../plansStore';
+import { newPlanId, savePlan, usePlans } from '../plansStore';
 import { usePrefs } from '../prefs';
 import { bandFor } from '../why';
 import { SinglePracticeSwitch } from './RadioTabs';
@@ -41,20 +43,23 @@ const Fields = ({
 }) => {
   const { origin, practice: preferred, favorites } = usePrefs();
   const { plan } = start;
+  // Fixé à l'ouverture : une fois ajoutée, la sortie n'est pas en conflit avec
+  // elle-même pendant que la feuille se ferme.
+  const [id] = useState(() => plan?.id ?? newPlanId());
   const [date, setDate] = useState(start.date);
   const open = openSlots(date, now);
-  const [slots, setSlots] = useState(plan?.slots ?? start.slots ?? open);
+  const [slots, setSlots] = useState(start.slots ?? plan?.slots ?? open);
   const shown = forecastAtSlots(forecast, date, slots) ?? forecast;
   const [practice, setPractice] = useState<Practice>(
     () =>
-      plan?.practice ??
       start.practice ??
+      plan?.practice ??
       (preferred === 'all'
         ? (planDay(shown, date, origin).best?.practice ?? 'piste')
         : preferred),
   );
   // Sans choix, la station conseillée : elle suit les créneaux et la discipline.
-  const [chosen, setChosen] = useState(plan?.stationId ?? start.stationId);
+  const [chosen, setChosen] = useState(start.stationId ?? plan?.stationId);
   const stationField = useId();
   const dayField = useId();
 
@@ -80,7 +85,8 @@ const Fields = ({
         ? slots.filter((item) => item !== slot)
         : [...slots, slot].sort(),
     );
-  const save = (): void => {
+  const conflicts = conflictsWith(usePlans(), { id, date, slots });
+  const save = (replacing = false): void => {
     if (!entry || slots.length === 0) return;
     const choice = { date, slots, practice, stationId: entry.station.id };
     // Rien de changé : le repère de départ reste, et avec lui l'évolution.
@@ -89,14 +95,21 @@ const Fields = ({
       plan.practice === practice &&
       plan.stationId === choice.stationId &&
       plan.slots.join() === slots.join();
-    if (!same) {
+    if (!same || replacing) {
       const baseline = baselineOf(forecast, choice);
-      savePlan({
-        ...choice,
-        id: plan?.id ?? newPlanId(),
-        savedAt: new Date().toISOString(),
-        ...(baseline ? { baseline } : {}),
-      });
+      savePlan(
+        {
+          ...choice,
+          id,
+          savedAt: same ? plan.savedAt : new Date().toISOString(),
+          ...(same && plan.baseline
+            ? { baseline: plan.baseline }
+            : baseline
+              ? { baseline }
+              : {}),
+        },
+        replacing,
+      );
     }
     onDone(
       plan
@@ -217,13 +230,47 @@ const Fields = ({
           Pas encore de prévision pour cette discipline ce jour-là.
         </p>
       )}
-      <button
-        type="submit"
-        className="btn btn-primary w-full"
-        disabled={!entry || slots.length === 0}
-      >
-        {plan ? 'Enregistrer' : 'Ajouter au planning'}
-      </button>
+      {entry && conflicts.length > 0 ? (
+        <div className="space-y-2">
+          <div className="text-sm" role="status">
+            <p className="font-semibold">Déjà prévu à ce moment</p>
+            <ul>
+              {conflicts.map((item) => {
+                const left = item.slots.filter((slot) => !slots.includes(slot));
+                return (
+                  <li key={item.id}>
+                    {STATIONS_BY_ID[item.stationId]?.name},{' '}
+                    {PRACTICE_SHORT[item.practice]}, {slotsLabel(item.slots)}
+                    {left.length > 0 &&
+                      `. Remplacer garde le reste : ${slotsLabel(left)}`}
+                    .
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => save(true)}
+              className="btn btn-primary flex-auto"
+            >
+              Remplacer
+            </button>
+            <button type="submit" className="btn btn-outline flex-auto">
+              {conflicts.length > 1 ? 'Garder tout' : 'Garder les deux'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="submit"
+          className="btn btn-primary w-full"
+          disabled={!entry || slots.length === 0}
+        >
+          {plan ? 'Enregistrer' : 'Ajouter au planning'}
+        </button>
+      )}
     </form>
   );
 };

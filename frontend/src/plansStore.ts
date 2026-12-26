@@ -1,6 +1,6 @@
 import { STATIONS_BY_ID, parisDate } from '@ou-skier/shared';
 import { useSyncExternalStore } from 'react';
-import { PLANS_KEY, parsePlans, tidyPlans, type Plan } from './plans';
+import { PLANS_KEY, makeRoom, parsePlans, tidyPlans, type Plan } from './plans';
 
 /** Dernière lecture : la même valeur doit rendre le même tableau à React. */
 let last: { stored: string | null; plans: Plan[] } | undefined;
@@ -29,9 +29,17 @@ const update = (change: (plans: Plan[]) => Plan[]): void => {
   listeners.forEach((notify) => notify());
 };
 
-/** Enregistre une sortie : nouvelle, ou à la place de celle du même `id`. */
-export const savePlan = (plan: Plan): void =>
-  update((plans) => [...plans.filter((item) => item.id !== plan.id), plan]);
+/**
+ * Enregistre une sortie : nouvelle, ou à la place de celle du même `id`. Avec
+ * `replacing`, les autres sorties lui laissent ses créneaux.
+ */
+export const savePlan = (plan: Plan, replacing = false): void =>
+  update((plans) => [
+    ...(replacing ? makeRoom(plans, plan) : plans).filter(
+      (item) => item.id !== plan.id,
+    ),
+    plan,
+  ]);
 
 export const removePlan = (id: string): void =>
   update((plans) => plans.filter((plan) => plan.id !== id));
