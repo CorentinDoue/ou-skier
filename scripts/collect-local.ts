@@ -5,9 +5,14 @@
  * `--force skipass,bera` seulement celles-là ; `--republish` recalcule avec
  * les dernières lectures sans rien relire.
  */
+import * as http from 'node:http';
 import * as path from 'node:path';
 import { createFsStorage } from '@functions/collect/fsStorage';
 import { runCollect } from '@functions/collect/run';
+
+// Sessions cloud : le `fetch` de Node ignore HTTPS_PROXY sans cet appel. Sans
+// effet ailleurs.
+http.setGlobalProxyFromEnv?.();
 
 const root = path.resolve(import.meta.dirname, '..');
 
