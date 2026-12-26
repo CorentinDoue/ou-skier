@@ -9,6 +9,7 @@ describe('navigation', () => {
     expect(sectionOf('/carte')).toBe('/carte');
     expect(sectionOf('/cartes-postales')).toBe('/');
     expect(sectionOf('/stations')).toBe('/stations');
+    expect(sectionOf('/planning')).toBe('/planning');
     expect(sectionOf('/station/chamrousse')).toBe('/stations');
   });
 
@@ -48,6 +49,8 @@ describe('navigation', () => {
     // La même entrée revient au moment par défaut ; ailleurs, rien à garder.
     expect(navSearch('/', '/', search)).toEqual({});
     expect(navSearch('/stations', '/', search)).toEqual({});
+    expect(navSearch('/planning', '/', search)).toEqual({});
+    expect(navSearch('/', '/planning')).toEqual({});
     expect(navSearch('/carte', '/station/chamrousse', { v: 'avenir' })).toEqual(
       {},
     );

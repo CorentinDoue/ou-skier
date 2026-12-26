@@ -135,6 +135,15 @@ export const STATIONS_SKELETON: PageSkeleton = {
   ),
 };
 
+/** Planning : un titre et une carte par jour. */
+export const PLANNING_SKELETON: PageSkeleton = {
+  content: (
+    <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
+      <Blocks count={8} className="h-14" />
+    </div>
+  ),
+};
+
 /** Fiche d'une station : verdict, onglets, deux colonnes de cartes. */
 export const STATION_SKELETON: PageSkeleton = {
   under: true,

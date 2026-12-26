@@ -18,7 +18,7 @@ import {
 } from './moment';
 
 /** Mot pour le ciel dans l'explication d'une note. */
-const WEATHER_WORD: Record<SkyKind, string> = {
+export const WEATHER_WORD: Record<SkyKind, string> = {
   sun: 'soleil',
   partly: 'éclaircies',
   cloud: 'nuageux',

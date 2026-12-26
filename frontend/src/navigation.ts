@@ -1,11 +1,12 @@
 import { parseMoment, type MomentSearch } from './moment';
 
 /** Entrées de la navigation : chacune regroupe une page et ses sous-pages. */
-export type Section = '/' | '/carte' | '/stations';
+export type Section = '/' | '/carte' | '/stations' | '/planning';
 
 /** Entrée de la navigation à marquer comme active pour une adresse. */
 export const sectionOf = (pathname: string): Section => {
   if (/^\/stations?(\/|$)/.test(pathname)) return '/stations';
+  if (/^\/planning\/?$/.test(pathname)) return '/planning';
   return /^\/carte\/?$/.test(pathname) ? '/carte' : '/';
 };
 
@@ -43,7 +44,7 @@ export const navSearch = (
   pathname: string,
   search: Record<string, unknown> = {},
 ): MomentSearch => {
-  if (to === '/stations' || to === pathname) return {};
+  if (to === '/stations' || to === '/planning' || to === pathname) return {};
   const parent = parentOf(pathname, search);
   // Une fiche de station porte elle aussi son moment.
   return parent.to === '/stations' || pathname === '/'
