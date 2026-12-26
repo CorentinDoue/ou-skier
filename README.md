@@ -129,6 +129,8 @@ pnpm install
 pnpm collect:local          # lit les sources échues, écrit frontend/public/data/forecast.json
 pnpm collect:local --force  # relit tout
 pnpm collect:prod           # lance la collecte de prod tout de suite (options : docs/mises-a-jour.md)
+pnpm data:prod              # copie les prévisions publiées par le site, sans relire les sources
+pnpm captures               # construit le site et capture ses pages dans .captures/
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
 pnpm origins                # recalcule la table des temps de route (plusieurs heures)
@@ -149,6 +151,11 @@ Quand la session expire : `aws login --profile ou-skier`.
 ### Intégration et déploiement continus
 
 - **CI** (`.github/workflows/ci.yml`) : format, types et tests sur chaque PR.
+- **Captures** (`.github/workflows/captures.yml`) : sur chaque PR qui touche à
+  l'interface, un commentaire montre les pages de la branche, sur téléphone et
+  sur ordinateur, avec les prévisions de prod. Un nouvel écran s'ajoute à
+  `SHOTS` dans `scripts/captures.ts`. Un changement de calcul ne s'y voit pas :
+  les notes viennent de la prod.
 - **CD** (`.github/workflows/deploy.yml`) : à chaque push sur `main`, la CI
   puis `pnpm run deploy`. Le job se connecte à AWS par OIDC : aucune clé
   dans GitHub. Il endosse le rôle `ou-skier-github-deploy`, qui n'accepte

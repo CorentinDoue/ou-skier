@@ -1,0 +1,116 @@
+# Captures d'écran des pages, publiées en commentaire de chaque PR qui touche à
+# l'interface. Le site de la branche est construit avec les prévisions de prod.
+# Aucun accès AWS. Les images vont dans une branche `captures/pr-<numéro>`,
+# réécrite à chaque envoi : rien n'entre dans l'historique de main.
+name: Captures
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'shared/**'
+      - 'scripts/captures.ts'
+      - 'scripts/data-prod.ts'
+      - '.github/workflows/captures.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: captures-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Exécute le code de la PR : lecture seule.
+  capture:
+    # Le dépôt est public : rien n'est publié pour une PR venue d'un fork.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm data:prod
+      # Chrome est déjà installé sur les machines de GitHub.
+      - run: pnpm captures
+      # Même si une page est en erreur : la capture montre laquelle.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: captures
+          path: .captures/*.png
+          include-hidden-files: true
+
+  # A le droit d'écrire, mais n'exécute rien de la PR.
+  publish:
+    needs: capture
+    if: ${{ !cancelled() && needs.capture.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      RESULT: ${{ needs.capture.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: captures
+          path: images
+      - name: Publier les images et le commentaire
+        run: |
+          set -euo pipefail
+          cd images
+          git init -q -b captures
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- *.png
+          git commit -q -m "Captures de la PR #$PR ($HEAD_SHA)"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" "HEAD:refs/heads/captures/pr-$PR"
+          base="https://raw.githubusercontent.com/$REPO/$(git rev-parse HEAD)"
+
+          marker='<!-- captures -->'
+          {
+            echo "$marker"
+            echo "### Captures de la branche"
+            echo
+            echo "Commit ${HEAD_SHA:0:7}, avec les prévisions de prod du moment. Un changement de calcul n'y est donc pas visible, seulement l'interface."
+            if [ "$RESULT" != success ]; then
+              echo
+              echo "**Au moins une page est en erreur** : voir [le détail]($RUN_URL)."
+            fi
+            for device in mobile desktop; do
+              [ "$device" = mobile ] && title='Téléphone' width=260 || { title='Ordinateur'; width=800; }
+              echo
+              echo "<details open><summary>$title</summary>"
+              echo
+              for file in *-"$device".png; do
+                # Noms produits par le code de la PR : rien d'autre qu'un nom simple.
+                [[ "$file" =~ ^[a-z0-9-]+\.png$ ]] || continue
+                echo "<a href=\"$base/$file\"><img width=\"$width\" alt=\"${file%.png}\" title=\"${file%.png}\" src=\"$base/$file\" /></a>"
+              done
+              echo
+              echo "</details>"
+            done
+          } > ../comment.md
+
+          # Un seul commentaire par PR, mis à jour à chaque envoi.
+          id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@../comment.md > /dev/null
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -F body=@../comment.md > /dev/null
+          fi
