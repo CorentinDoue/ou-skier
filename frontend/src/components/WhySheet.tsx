@@ -41,7 +41,7 @@ export const WhyContent = ({
   details: WhyDetails;
   /** Ferme la feuille quand on part vers la station */
   onLeave: () => void;
-  /** Passe à la feuille « Planifier », remplie avec cette note */
+  /** Passe à la feuille du planning, remplie avec cette note */
   onPlan: (start: PlanStart) => void;
 }) => {
   const { station, practice, result, avalancheRisk } = details;
@@ -119,7 +119,7 @@ export const WhyContent = ({
             }
             className="btn btn-outline flex-auto"
           >
-            Planifier
+            Ajouter au planning
           </button>
         )}
       </div>

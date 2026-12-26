@@ -38,11 +38,11 @@ export const PlanButton = ({
     <button
       type="button"
       aria-haspopup="dialog"
-      aria-label={`Planifier : ${station.name}`}
+      aria-label={`Ajouter au planning : ${station.name}`}
       onClick={(event) => openPlan(choice, event.currentTarget)}
       className={`btn ${className}`}
     >
-      Planifier
+      Ajouter au planning
     </button>
   );
 };
