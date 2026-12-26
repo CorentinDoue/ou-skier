@@ -11,11 +11,15 @@ import {
   alternativesTo,
   baselineOf,
   compareOutlooks,
+  conflictsWith,
   forecastAtSlots,
   isPlanOver,
+  isPlanned,
+  makeRoom,
   openSlots,
   parsePlans,
   planDates,
+  plannableSlots,
   reviewPlan,
   slotsLabel,
   tidyPlans,
@@ -197,9 +201,55 @@ describe('moments d’une sortie', () => {
     expect(isPlanOver(plan({ slots: [0, 1] }), noon)).toBe(false);
   });
 
+  it('se planifient depuis une autre page, s’ils sont encore à venir', () => {
+    const noon = new Date('2026-12-20T10:00:00Z');
+    expect(plannableSlots({ date: TODAY, slot: 1 }, noon)).toEqual([1]);
+    expect(plannableSlots({ date: TODAY }, noon)).toEqual([1, 2]);
+    expect(plannableSlots({ date: TODAY, slot: 0 }, noon)).toBeUndefined();
+    expect(plannableSlots({ date: '2026-12-27' }, noon)).toEqual([0, 1, 2]);
+    expect(plannableSlots({ date: '2026-12-28' }, noon)).toBeUndefined();
+  });
+
+  it('se reconnaissent quand ils sont déjà prévus', () => {
+    const plans = [plan({ slots: [0, 1] })];
+    expect(isPlanned(plans, plan({ slots: [1] }))).toBe(true);
+    expect(isPlanned(plans, plan({ slots: [1, 2] }))).toBe(false);
+    expect(isPlanned(plans, plan({ practice: 'nordic' }))).toBe(false);
+  });
+
   it('se disent en toutes lettres', () => {
     expect(slotsLabel([0, 2])).toBe('matin et après-midi');
     expect(slotsLabel([0, 1, 2])).toBe('toute la journée');
+  });
+});
+
+describe('sorties sur un même créneau', () => {
+  const day = outlook();
+  const long = plan({
+    id: 'longue',
+    slots: [0, 1],
+    baseline: { at: 'x', day, slots: day },
+  });
+  const plans = [
+    long,
+    plan({ id: 'aprem', slots: [2] }),
+    plan({ id: 'ailleurs', date: LATER, slots: [0] }),
+  ];
+
+  it('se signalent, sauf la sortie que l’on modifie', () => {
+    const ids = (choice: Parameters<typeof conflictsWith>[1]) =>
+      conflictsWith(plans, choice).map(({ id }) => id);
+    expect(ids({ date: TODAY, slots: [1, 2] })).toEqual(['longue', 'aprem']);
+    expect(ids({ id: 'longue', date: TODAY, slots: [0] })).toEqual([]);
+    expect(ids({ date: LATER, slots: [1] })).toEqual([]);
+  });
+
+  it('laissent leurs créneaux à celle qui les remplace', () => {
+    expect(makeRoom(plans, plan({ id: 'neuve', slots: [1, 2] }))).toEqual([
+      // Le matin reste prévu, avec le seul repère qui vaille encore.
+      { ...long, slots: [0], baseline: { at: 'x', day } },
+      plans[2],
+    ]);
   });
 });
 

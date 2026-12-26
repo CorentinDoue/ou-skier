@@ -16,6 +16,7 @@ import { Announcer } from '../components/Announcer';
 import { ChevronIcon } from '../components/icons';
 import { MomentStrip } from '../components/MomentStrip';
 import { Page, Waiting } from '../components/Page';
+import { PlanButton } from '../components/PlanButton';
 import { SinglePracticeSwitch } from '../components/RadioTabs';
 import { RANKING_SKELETON } from '../components/states';
 import {
@@ -138,6 +139,12 @@ const StationRow = ({
             Neige {result.snowScore} · Météo {result.weatherScore} ·{' '}
             {station.massif} · {driveText(entry.driveMin, entry.via)}
           </p>
+          <PlanButton
+            station={station}
+            practice={practice}
+            when={when}
+            className="btn-outline"
+          />
         </div>
       </div>
     </li>

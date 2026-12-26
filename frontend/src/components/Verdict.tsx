@@ -24,6 +24,7 @@ import { scoreBand } from '../scoreColor';
 import { warningsOf } from '../warnings';
 import { whyOf } from '../why';
 import { ChevronIcon, ExternalIcon } from './icons';
+import { PlanButton } from './PlanButton';
 import { AvalancheLabel, ConfidenceTag, ScoreBadge, Warnings } from './ui';
 
 /** L'orange plein est réservé au risque d'avalanche, affiché juste à côté. */
@@ -267,6 +268,14 @@ export const Verdict = ({
                   <ScoreBadge score={best.score} size="sm" />
                 </Link>
               ))}
+            {result && (
+              <PlanButton
+                station={station}
+                practice={main}
+                when={when}
+                className="btn-primary"
+              />
+            )}
           </div>
           <div className="space-y-3">
             {result && result.reasons.length > 0 && (

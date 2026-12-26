@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { PlanStart } from '../plans';
 import type { WhyDetails } from '../why';
 
 /**
@@ -13,6 +14,8 @@ export interface Dialogs {
   openHelp: (trigger: HTMLElement) => void;
   /** Choix du point de départ */
   openDeparture: (trigger: HTMLElement) => void;
+  /** Planifier une sortie, ou en modifier une */
+  openPlan: (start: PlanStart, trigger: HTMLElement) => void;
   /**
    * Bulle de résumé d'une note, au survol de la souris : le détail reste dans
    * la feuille, au clic. `hint` dit ce que fait le clic, s'il ne l'ouvre pas.
@@ -27,6 +30,7 @@ export const DialogsContext = createContext<Dialogs>({
   openWhy: nothing,
   openHelp: nothing,
   openDeparture: nothing,
+  openPlan: nothing,
   showTip: nothing,
   hideTip: nothing,
 });

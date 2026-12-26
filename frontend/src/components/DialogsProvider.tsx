@@ -9,17 +9,19 @@ import {
   type ReactNode,
 } from 'react';
 import { usePrefs } from '../prefs';
+import type { PlanStart } from '../plans';
 import type { WhyDetails } from '../why';
 import { DeparturePicker } from './DeparturePicker';
 import { DialogsContext, type Dialogs } from './dialogs';
 import { Modal } from './Modal';
+import { PlanForm } from './PlanForm';
 import { ScoreHelp } from './ScoreHelp';
 import { WhyContent } from './WhySheet';
 import { WhyTip } from './WhyTip';
 
-type DialogId = 'why' | 'help' | 'departure';
+type DialogId = 'why' | 'help' | 'departure' | 'plan';
 
-/** Durée d'affichage de la confirmation d'un changement de départ. */
+/** Durée d'affichage de la confirmation (départ changé, sortie ajoutée). */
 const TOAST_MS = 3000;
 
 /**
@@ -41,7 +43,9 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
   const [trigger, setTrigger] = useState<HTMLElement>();
   // Gardé après la fermeture : la feuille ne se vide pas pendant l'animation.
   const [why, setWhy] = useState<WhyDetails>();
-  const [toast, setToast] = useState<{ name: string }>();
+  // `opening` change à chaque ouverture : la feuille repart de zéro.
+  const [plan, setPlan] = useState<{ start: PlanStart; opening: number }>();
+  const [toast, setToast] = useState<{ text: string }>();
   const [tip, setTip] = useState<{
     details: WhyDetails;
     anchor: DOMRect;
@@ -50,6 +54,9 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
   const tipTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const departureInput = useRef<HTMLInputElement>(null);
   const close = useCallback(() => setOpen(undefined), []);
+  // Une feuille qui laisse la place à une autre ne doit pas la fermer.
+  const closed = (id: DialogId): void =>
+    setOpen((current) => (current === id ? undefined : current));
   const hideTip = useCallback(() => {
     clearTimeout(tipTimer.current);
     setTip(undefined);
@@ -68,6 +75,10 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
       },
       openHelp: (from) => show('help', from),
       openDeparture: (from) => show('departure', from),
+      openPlan: (start, from) => {
+        setPlan((last) => ({ start, opening: (last?.opening ?? 0) + 1 }));
+        show('plan', from);
+      },
       showTip: (details, anchor, hint = TIP_HINT) => {
         clearTimeout(tipTimer.current);
         tipTimer.current = setTimeout(() => {
@@ -101,13 +112,16 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // Une fois la feuille fermée : tant qu'elle est ouverte, le reste de la
+  // page est inerte et l'annonce ne serait pas lue.
+  const announce = (text: string): void => {
+    setTimeout(() => setToast({ text }), 100);
+  };
   const choose = (departure: Departure): void => {
     setOrigin(departure);
     close();
     window.scrollTo({ top: 0 });
-    // Une fois la feuille fermée : tant qu'elle est ouverte, le reste de la
-    // page est inerte et l'annonce ne serait pas lue.
-    setTimeout(() => setToast({ name: departure.name }), 100);
+    announce(`Départ : ${departure.name} — classement mis à jour`);
   };
 
   return (
@@ -117,15 +131,22 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
         open={open === 'why'}
         trigger={trigger}
         title="Pourquoi cette note ?"
-        onClose={close}
+        onClose={() => closed('why')}
       >
-        {why && <WhyContent details={why} onLeave={close} />}
+        {why && (
+          <WhyContent
+            details={why}
+            onLeave={close}
+            // La note d'où l'on vient reprendra le focus, pas cette feuille.
+            onPlan={(start) => trigger && dialogs.openPlan(start, trigger)}
+          />
+        )}
       </Modal>
       <Modal
         open={open === 'help'}
         trigger={trigger}
         title="Comment lire les notes"
-        onClose={close}
+        onClose={() => closed('help')}
       >
         {open === 'help' && <ScoreHelp />}
       </Modal>
@@ -135,12 +156,29 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
         open={open === 'departure'}
         trigger={trigger}
         title="D’où partez-vous ?"
-        onClose={close}
+        onClose={() => closed('departure')}
         initialFocus={departureInput}
         className="h-[85dvh] sm:h-auto sm:min-h-96"
       >
         {open === 'departure' && (
           <DeparturePicker input={departureInput} onChoose={choose} />
+        )}
+      </Modal>
+      <Modal
+        open={open === 'plan'}
+        trigger={trigger}
+        title={plan?.start.plan ? 'Modifier la sortie' : 'Planifier une sortie'}
+        onClose={() => closed('plan')}
+      >
+        {plan && (
+          <PlanForm
+            key={plan.opening}
+            start={plan.start}
+            onDone={(text) => {
+              close();
+              if (text) announce(text);
+            }}
+          />
         )}
       </Modal>
       {tip && (
@@ -150,11 +188,7 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
         role="status"
         className="toast toast-top toast-center pointer-events-none top-[calc(4rem+env(safe-area-inset-top))] z-tooltip"
       >
-        {toast && (
-          <p className="alert alert-info">
-            Départ : {toast.name} — classement mis à jour
-          </p>
-        )}
+        {toast && <p className="alert alert-info">{toast.text}</p>}
       </div>
     </DialogsContext.Provider>
   );

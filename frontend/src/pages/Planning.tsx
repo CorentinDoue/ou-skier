@@ -1,8 +1,7 @@
 import { parisDate } from '@ou-skier/shared';
-import { useState } from 'react';
+import { useDialogs } from '../components/dialogs';
 import { Page, Waiting } from '../components/Page';
 import { PastPlanRow, PlanCard } from '../components/PlanCard';
-import { PlanForm, type PlanDraft } from '../components/PlanForm';
 import { PLANNING_SKELETON } from '../components/states';
 import { useForecast } from '../data';
 import { capitalize, formatDay } from '../format';
@@ -22,8 +21,7 @@ export const PlanningPage = () => {
   const plans = usePlans();
   const now = useNow();
   const replayed = useReplayed();
-  const [draft, setDraft] = useState<PlanDraft>();
-  const [open, setOpen] = useState(false);
+  const { openPlan } = useDialogs();
 
   if (!forecast) {
     return (
@@ -49,10 +47,6 @@ export const PlanningPage = () => {
   }
 
   const today = parisDate(now);
-  const edit = (next: Omit<PlanDraft, 'opening'>): void => {
-    setDraft({ ...next, opening: (draft?.opening ?? 0) + 1 });
-    setOpen(true);
-  };
   const past = plans.filter((plan) => isPlanOver(plan, now)).reverse();
   const coming = plans.filter((plan) => !isPlanOver(plan, now));
   return (
@@ -92,9 +86,7 @@ export const PlanningPage = () => {
                     type="button"
                     aria-haspopup="dialog"
                     aria-label={`Planifier une sortie : ${formatDay(date)}`}
-                    onClick={(event) =>
-                      edit({ date, trigger: event.currentTarget })
-                    }
+                    onClick={(event) => openPlan({ date }, event.currentTarget)}
                     className="btn btn-ghost text-primary"
                   >
                     Planifier
@@ -107,7 +99,7 @@ export const PlanningPage = () => {
                   plan={plan}
                   forecast={forecast}
                   now={now}
-                  onEdit={(trigger) => edit({ date, plan, trigger })}
+                  onEdit={(trigger) => openPlan({ date, plan }, trigger)}
                 />
               ))}
             </section>
@@ -132,13 +124,6 @@ export const PlanningPage = () => {
           </div>
         </details>
       )}
-      <PlanForm
-        draft={draft}
-        open={open}
-        forecast={forecast}
-        now={now}
-        onClose={() => setOpen(false)}
-      />
     </Page>
   );
 };
