@@ -24,6 +24,8 @@ Lire le [README](README.md) pour le principe et les commandes.
   de valeur arbitraire (`z-[2000]`) ; une nouvelle couche globale se déclare
   dans le thème.
 - Textes de l'interface et commentaires en français.
+- **Session cloud de Claude Code.** Lancer `pnpm sst install` avant
+  `pnpm test:all` : il installe les types SST, sans lesquels `test:type` échoue.
 
 <!-- BEGIN AWS Agent Toolkit rules -->
 
