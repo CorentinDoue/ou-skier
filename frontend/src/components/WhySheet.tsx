@@ -1,6 +1,8 @@
 import { AVALANCHE_LABEL, PRACTICE_LABEL } from '@ou-skier/shared';
 import { Link, useLocation } from '@tanstack/react-router';
 import { lineSafe } from '../format';
+import { useNow } from '../hooks';
+import { plannableSlots, type PlanStart } from '../plans';
 import { scoreBand } from '../scoreColor';
 import { LOWERS_SCORE, type WhyDetails } from '../why';
 import { AvalancheTag, ConfidenceTag, ScoreBadge, Warnings } from './ui';
@@ -34,13 +36,23 @@ const SubScore = ({
 export const WhyContent = ({
   details,
   onLeave,
+  onPlan,
 }: {
   details: WhyDetails;
   /** Ferme la feuille quand on part vers la station */
   onLeave: () => void;
+  /** Passe à la feuille du planning, remplie avec cette note */
+  onPlan: (start: PlanStart) => void;
 }) => {
   const { station, practice, result, avalancheRisk } = details;
   const pathname = useLocation({ select: (location) => location.pathname });
+  const now = useNow();
+  const { d: date, c: slot } = details.search;
+  // Une note vue sur le planning est déjà celle d'une sortie prévue.
+  const slots =
+    date === undefined || pathname === '/planning'
+      ? undefined
+      : plannableSlots({ date, slot }, now);
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
@@ -86,17 +98,31 @@ export const WhyContent = ({
         </ul>
       )}
       <Warnings warnings={result.warnings} />
-      {pathname !== `/station/${station.id}` && (
-        <Link
-          to="/station/$id"
-          params={{ id: station.id }}
-          search={details.search}
-          onClick={onLeave}
-          className="btn btn-primary btn-block"
-        >
-          Voir la station
-        </Link>
-      )}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        {pathname !== `/station/${station.id}` && (
+          <Link
+            to="/station/$id"
+            params={{ id: station.id }}
+            search={details.search}
+            onClick={onLeave}
+            className="btn btn-primary flex-auto"
+          >
+            Voir la station
+          </Link>
+        )}
+        {date !== undefined && slots && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() =>
+              onPlan({ date, slots, practice, stationId: station.id })
+            }
+            className="btn btn-outline flex-auto"
+          >
+            Ajouter au planning
+          </button>
+        )}
+      </div>
     </div>
   );
 };
