@@ -13,6 +13,3 @@ coverage
 # Données générées en local par `pnpm collect:local`
 .local-data
 frontend/public/data
-
-# Captures d'écran de `pnpm captures`
-.captures

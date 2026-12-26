@@ -10,7 +10,6 @@
     "collect:local": "tsx scripts/collect-local.ts",
     "collect:prod": "tsx scripts/collect-prod.ts",
     "data:prod": "tsx scripts/data-prod.ts",
-    "captures": "pnpm --filter @ou-skier/frontend build && tsx scripts/captures.ts",
     "origins": "tsx scripts/build-origins.ts",
     "dev:front": "pnpm --filter @ou-skier/frontend dev",
     "fix:format": "prettier . --write --ignore-unknown",
@@ -27,7 +26,6 @@
   "devDependencies": {
     "@types/aws-lambda": "^8.10.159",
     "@types/node": "^24.10.1",
-    "playwright-core": "1.63.0",
     "prettier": "^3.7.4",
     "tsx": "^4.20.0",
     "typescript": "^5.9.3",
