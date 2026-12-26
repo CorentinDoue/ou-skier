@@ -39,6 +39,9 @@ const dataQuery = <T>(
     queryKey: [...key, version?.id ?? 'présent'],
     queryFn: () => fetchJson<T>(dataPath(file, version)),
     staleTime: version ? Infinity : FRESH_MS,
+    // Parcourir la frise en ouvre des dizaines : elles quittent vite la mémoire,
+    // le cache du navigateur les garde.
+    ...(version ? { gcTime: 60_000 } : {}),
   });
 const forecastQuery = (version?: ArchivedVersion) =>
   dataQuery<Forecast>(['forecast'], 'forecast.json', version);
@@ -62,6 +65,9 @@ export const useStationDetail = (id: string) =>
 export const useSnowMap = () =>
   useQuery({ ...mapQuery(useReplayed()), retry: false });
 
+/** Ce que devient la version demandée ; dépassée par une demande plus récente. */
+type SwitchOutcome = 'affichée' | 'indisponible' | 'dépassée';
+
 /**
  * Passe d'une version du site à une autre, ou au présent, sans quitter la page.
  * Les fichiers qu'elle montre sont chargés d'abord : elle change d'un coup, et
@@ -72,8 +78,9 @@ export const useVersionSwitch = () => {
   const latest = useRef(0);
   const [pending, setPending] = useState<string>();
   const [failed, setFailed] = useState(false);
-  /** Vrai si la version demandée est maintenant affichée. */
-  const switchTo = async (version?: ArchivedVersion): Promise<boolean> => {
+  const switchTo = async (
+    version?: ArchivedVersion,
+  ): Promise<SwitchOutcome> => {
     const asked = (latest.current += 1);
     setPending(version?.id ?? 'présent');
     setFailed(false);
@@ -87,15 +94,15 @@ export const useVersionSwitch = () => {
       mapShown && client.fetchQuery(mapQuery(version)),
     ]);
     // Un autre choix a été fait entre-temps.
-    if (asked !== latest.current) return false;
+    if (asked !== latest.current) return 'dépassée';
     setPending(undefined);
     // Le présent reste toujours joignable : la page dit elle-même ce qui manque.
     if (version && forecast.status === 'rejected') {
       setFailed(true);
-      return false;
+      return 'indisponible';
     }
     replayedVersion.set(version);
-    return true;
+    return 'affichée';
   };
   return { switchTo, pending, failed };
 };

@@ -142,6 +142,7 @@ pnpm collect:local          # lit les sources échues, écrit frontend/public/da
 pnpm collect:local --force  # relit tout
 pnpm collect:prod           # lance la collecte de prod tout de suite (options : docs/mises-a-jour.md)
 pnpm data:prod              # copie les prévisions publiées par le site, sans relire les sources
+pnpm archives:demo          # fabrique des versions passées, à partir des lectures de collect:local
 pnpm captures               # construit le site et capture ses pages dans .captures/
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests

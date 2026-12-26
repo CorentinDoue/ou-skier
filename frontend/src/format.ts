@@ -24,6 +24,16 @@ export const lineSafe = (text: string): string =>
 export const formatDay = (date: string): string =>
   capitalize(DAY_FORMAT.format(new Date(`${date}T00:00:00Z`)));
 
+const SHORT_DAY_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** « sam. 26 » pour une date `YYYY-MM-DD`. */
+export const formatShortDay = (date: string): string =>
+  SHORT_DAY_FORMAT.format(new Date(`${date}T00:00:00Z`));
+
 /** Temps de route : « 50 min », « 2 h 15 », d'un seul tenant en fin de ligne. */
 export const formatDrive = (minutes: number): string => {
   if (minutes === 0) return 'Sur place';

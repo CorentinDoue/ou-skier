@@ -64,8 +64,10 @@ arborescence que `data/` : `forecast.json`, `stations/<id>.json`, `map.json`.
 `data/archive/index.json` liste les versions disponibles.
 
 - **Sur grand écran** : « Revoir les prévisions passées », en pied de page, ouvre
-  une frise des versions en bas de l'écran. Elle suit d'une page à l'autre, et
-  choisir une version change la page en cours sans la quitter.
+  une frise en bas de l'écran : un curseur, un cran par version. Elle suit d'une
+  page à l'autre, et la page en cours change pendant que le curseur bouge. Une
+  version pèse environ 135 Ko compressée, plus 30 Ko avec la carte ; un seul
+  chargement à la fois, les crans déjà dépassés sont sautés.
 - **Sur téléphone** : le même lien ouvre une page de choix (`/archives`), un jour
   par ligne et une colonne par heure de publication, puis ramène à la page de
   départ.
@@ -73,6 +75,8 @@ arborescence que `data/` : `forecast.json`, `stations/<id>.json`, `map.json`.
   s'arrête à l'heure de sa publication (`frontend/src/replay.ts`). Un bandeau
   d'une ligne le rappelle et ramène au présent ; fermer l'onglet aussi. Le
   planning est désactivé, pour ne pas mêler ses sorties à un moment passé.
+- **En local** : `pnpm archives:demo` fabrique cinq jours de versions à partir des
+  lectures de `pnpm collect:local`, pour essayer l'interface.
 - **Pour comparer à la réalité** : ouvrir la fiche de la station dans la version
   passée, puis « Revenir au présent » : son onglet « Heure par heure » montre les
   mêmes jours rejoués avec les relevés des postes.

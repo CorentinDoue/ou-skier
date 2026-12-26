@@ -53,8 +53,8 @@ export const ArchivesPage = () => {
                       aria-current={version.id === replayed?.id || undefined}
                       aria-busy={version.id === pending || undefined}
                       onClick={() =>
-                        void switchTo(version).then((shown) => {
-                          if (!shown) return;
+                        void switchTo(version).then((outcome) => {
+                          if (outcome !== 'affichée') return;
                           if (de) router.history.push(de);
                           else void navigate({ to: '/' });
                         })
