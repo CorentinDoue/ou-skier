@@ -14,6 +14,8 @@ offre le meilleur compromis entre la qualité attendue et le temps de route.
   état de la neige, météo, vent, risque d'avalanche.
 - **Un point de départ au choix** parmi plus de 200 villes et les stations
   elles-mêmes ; les temps de route tiennent compte des cols fermés l'hiver.
+- **Un planning** des sept prochains jours : on y note ses sorties, et le site
+  dit ensuite comment les conditions ont évolué et s'il y a mieux.
 - **Une carte** de la neige au sol, de la neige fraîche et du ciel.
 - **Une fiche par station** : conditions du moment, relevés réels des postes
   météo voisins, pistes ouvertes, bulletin d'avalanche du massif, évolution
@@ -120,6 +122,12 @@ En bref :
   seulement à l'ouverture de la recherche. Rien de ce qui est calculé côté
   serveur n'en dépend ; les derniers départs choisis, la discipline préférée
   et les stations favorites restent dans le navigateur.
+- Le planning (`frontend/src/plans.ts`) est gardé dans le navigateur, sous la
+  clé `ou-skier.plans`. Chaque sortie garde ce que le site annonçait au moment
+  du choix, pour le comparer ensuite aux prévisions du jour. Créneaux à
+  créneaux si le détail était déjà connu, sinon journée à journée. Une autre
+  option n'est signalée que si le gain de note justifie la route en plus, comme
+  dans le classement. Les sorties passées s'effacent après deux semaines.
 - L'interface utilise [daisyUI](https://daisyui.com), des composants en CSS
   posés sur Tailwind ; le thème est dans `frontend/src/index.css`. Ses rôles et
   ses règles d'usage : voir [docs/design-system.md](docs/design-system.md).

@@ -313,6 +313,13 @@ export const MapIcon = ({ size }: { size?: number }) => (
   </UiGlyph>
 );
 
+/** Planning : une page de calendrier, un jour coché. */
+export const PlanningIcon = ({ size }: { size?: number }) => (
+  <UiGlyph size={size}>
+    <path d="M4 6.5h16v13.5H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4M9 15.2l2.2 2.2 4-4" />
+  </UiGlyph>
+);
+
 export const ListIcon = ({ size }: { size?: number }) => (
   <UiGlyph size={size}>
     <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />

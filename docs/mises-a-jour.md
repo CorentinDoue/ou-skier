@@ -67,6 +67,7 @@ arborescence que `data/` : `forecast.json`, `stations/<id>.json`, `map.json`.
   (`/archives`). Choisir une version rouvre tout le site avec ses fichiers et
   l'horloge arrêtée à l'heure de la publication (`frontend/src/replay.ts`). Un
   bandeau le rappelle et ramène au présent ; fermer l'onglet aussi.
+  Le planning y est désactivé, pour ne pas mêler ses sorties à un moment passé.
 - **Pour comparer à la réalité** : ouvrir la fiche de la station dans la version
   passée, puis « Revenir à maintenant » : son onglet « Heure par heure » montre les
   mêmes jours rejoués avec les relevés des postes.

@@ -14,6 +14,7 @@ import { ArchivesPage } from './pages/Archives';
 import { CartePage } from './pages/Carte';
 import { DayPage } from './pages/Day';
 import { HomePage } from './pages/Home';
+import { PlanningPage } from './pages/Planning';
 import { StationsPage } from './pages/Stations';
 import { StationPage } from './pages/Station';
 
@@ -124,6 +125,12 @@ const archivesRoute = createRoute({
   component: ArchivesPage,
 });
 
+const planningRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/planning',
+  component: PlanningPage,
+});
+
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     homeRoute,
@@ -132,6 +139,7 @@ export const router = createRouter({
     stationRoute,
     stationsRoute,
     archivesRoute,
+    planningRoute,
   ]),
   scrollRestoration: true,
 });
