@@ -42,6 +42,7 @@ Dès qu'au moins une source a été relue, tout est recalculé et republié :
 | `data/forecast.json`      | Notes, conditions et créneaux de toutes les stations      | À chaque lecture réussie d'une source                 |
 | `data/stations/<id>.json` | Fiche détaillée : séries horaires, jours écoulés, relevés | En même temps que `forecast.json`                     |
 | `data/map.json`           | Couches de la carte                                       | À chaque lecture réussie, avec la dernière grille lue |
+| `data/archive/`           | Copie de chaque publication, gardée 14 jours              | À chaque publication                                  |
 
 Soit, sur une journée sans incident, des publications vers 5 h 10, 6 h 10,
 8 h 10, 9 h 10, 11 h 10, 17 h 10 et 21 h 10.
@@ -53,6 +54,39 @@ Ce que cela donne pour qui consulte le site :
 - **En fin d'après-midi pour le lendemain** : prévisions, carte et bulletin
   d'avalanche de 17 h.
 - **Le soir** : dernières prévisions à 21 h.
+
+## Revoir une prévision passée
+
+Pour comprendre après coup pourquoi une sortie ne s'est pas passée comme prévu,
+chaque publication est copiée à l'identique dans
+`data/archive/<date>T<heure>-<minute>/` (heure de Paris), avec la même
+arborescence que `data/` : `forecast.json`, `stations/<id>.json`, `map.json`.
+`data/archive/index.json` liste les versions disponibles.
+
+- **Sur grand écran** : « Revoir les prévisions passées », en pied de page, ouvre
+  une frise en bas de l'écran : un curseur, un cran par version. Elle suit d'une
+  page à l'autre, et la page en cours change pendant que le curseur bouge. Une
+  version pèse environ 135 Ko compressée, plus 30 Ko avec la carte ; un seul
+  chargement à la fois, les crans déjà dépassés sont sautés.
+- **Sur téléphone** : le même lien ouvre une page de choix (`/archives`), un jour
+  par ligne et une colonne par heure de publication, puis ramène à la page de
+  départ.
+- **Dans les deux cas**, le site lit les fichiers de la version et l'horloge
+  s'arrête à l'heure de sa publication (`frontend/src/replay.ts`). Un bandeau
+  d'une ligne le rappelle et ramène au présent ; fermer l'onglet aussi. Le
+  planning est désactivé, pour ne pas mêler ses sorties à un moment passé.
+- **En local** : `pnpm archives:demo` fabrique cinq jours de versions à partir des
+  lectures de `pnpm collect:local`, pour essayer l'interface.
+- **Pour comparer à la réalité** : ouvrir la fiche de la station dans la version
+  passée, puis « Revenir au présent » : son onglet « Heure par heure » montre les
+  mêmes jours rejoués avec les relevés des postes.
+- **Durée** : 14 jours, puis S3 efface les fichiers (règle de cycle de vie dans
+  `infra/index.ts`, `ARCHIVE_DAYS`). Environ 2,6 Mo par publication, soit
+  250 à 300 Mo en tout.
+- Les notes sont celles calculées ce jour-là, mais affichées avec l'interface
+  actuelle. Les lectures brutes des sources (`raw/`, non public) permettent en
+  plus de refaire un calcul.
+- Un échec de l'archivage ne bloque pas la publication.
 
 ## Vérification des prévisions
 

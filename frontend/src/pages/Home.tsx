@@ -37,7 +37,7 @@ import {
 } from '../components/ui';
 import { useForecast } from '../data';
 import { driveText, formatDay, formatTemp, lineSafe } from '../format';
-import { useNow, useWideScreen } from '../hooks';
+import { useNow, useReplayed, useWideScreen } from '../hooks';
 import {
   buildMoments,
   findMoment,
@@ -455,6 +455,7 @@ export const HomePage = () => {
   const { origin, practice: filter, setPractice } = usePrefs();
   const search = useSearch({ from: '/' });
   const now = useNow();
+  const replayed = useReplayed();
   // Pas seulement masquée : sur téléphone, la carte n'est pas téléchargée.
   const wide = useWideScreen();
   // Station survolée dans la page, désignée sur la carte.
@@ -530,7 +531,8 @@ export const HomePage = () => {
           onPoint={setPointed}
         />
         {wide ? (
-          <div className="sticky top-18">
+          // Sous la barre du haut, et le bandeau d'une version passée.
+          <div className={`sticky ${replayed ? 'top-26' : 'top-18'}`}>
             <LazyMap
               forecast={shown}
               date={moment.date}

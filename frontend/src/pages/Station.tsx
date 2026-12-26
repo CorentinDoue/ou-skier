@@ -61,7 +61,8 @@ import {
 import { useForecast, useStationDetail } from '../data';
 import { isWeekend, stationMoment } from '../moment';
 import { usePrefs, type PracticeFilter } from '../prefs';
-import { formatDay, formatTemp, lineSafe } from '../format';
+import { formatDay, formatShortDay, formatTemp, lineSafe } from '../format';
+import { currentTime } from '../replay';
 import { useNow, useWideScreen } from '../hooks';
 import type { StationView } from '../router';
 import { FREEZE, RAIN, THAW, WIND } from '../weatherColors';
@@ -121,18 +122,10 @@ const hourLabel = (time: string): string =>
 
 /** Indice de l'heure courante (heure de Paris) dans une série. */
 const nowIndexOf = (series: DetailSeries): number => {
-  const { date, hour } = parisParts(new Date());
+  const { date, hour } = parisParts(currentTime());
   const now = `${date}T${String(hour).padStart(2, '0')}:00`;
   return Math.round((toMs(now) - toMs(series.start)) / HOUR_MS);
 };
-
-const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
-const shortDay = (date: string): string =>
-  SHORT_DAY.format(new Date(`${date}T00:00:00Z`));
 
 /** Température : orange au-dessus de zéro (la neige se dégrade), bleu en dessous. */
 const TEMP_STEPS: ColorSteps = [
@@ -286,7 +279,7 @@ const SeriesCharts = ({
   const hours = series.tempC.length;
   const dayStarts = Array.from({ length: Math.ceil(hours / 24) }, (_, day) => ({
     index: day * 24,
-    label: shortDay(timeAt(series.start, day * 24).slice(0, 10)),
+    label: formatShortDay(timeAt(series.start, day * 24).slice(0, 10)),
   }));
   const shared = {
     hours,
@@ -555,7 +548,7 @@ const PostTable = ({ post }: { post: PostDetail }) => (
       <tbody>
         {post.days.map((day) => (
           <tr key={day.date} className="border-t border-base-300">
-            <td className="py-1 pr-2">{shortDay(day.date)}</td>
+            <td className="py-1 pr-2">{formatShortDay(day.date)}</td>
             <td className="py-1 pr-2">
               {day.tMinC === undefined || day.tMaxC === undefined
                 ? '–'

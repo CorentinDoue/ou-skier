@@ -9,8 +9,9 @@ import {
 import type { ReactNode } from 'react';
 import { formatAgo } from '../format';
 import { readAt, staleWarning } from '../freshness';
-import { useNow, useOnline } from '../hooks';
+import { useNow, useOnline, useReplayed, useVersionTimeline } from '../hooks';
 import { navSearch, parentOf, sectionOf, type Section } from '../navigation';
+import { versionTimeline } from '../replay';
 import { usePrefs } from '../prefs';
 import { useTripleTap } from '../variant';
 import { useDialogs } from './dialogs';
@@ -25,6 +26,7 @@ import {
   PlanningIcon,
   PracticeIcon,
 } from './icons';
+import { ReplayBanner, VersionTimeline } from './VersionTimeline';
 import { LoadError, Loader, type PageSkeleton } from './states';
 
 /** Entrées de la navigation : barre du bas sur téléphone, du haut au-delà. */
@@ -172,11 +174,14 @@ const Navbar = ({
           </button>
         </div>
       </div>
+      <ReplayBanner width={width} />
     </header>
   );
 };
 
 const Footer = () => {
+  const timeline = useVersionTimeline();
+  const { href } = useLocation();
   const { openHelp } = useDialogs();
   return (
     <footer className="footer gap-x-6 gap-y-2 px-4 pb-4 text-xs text-base-content/70 sm:flex sm:flex-row">
@@ -188,6 +193,22 @@ const Footer = () => {
       >
         Comment lire les notes, sources
       </button>
+      {/* Grand écran : la frise s'ouvre sur place. Téléphone : une page. */}
+      <button
+        type="button"
+        aria-expanded={timeline}
+        onClick={() => versionTimeline.set(!timeline)}
+        className="link hidden min-h-6 lg:inline"
+      >
+        Revoir les prévisions passées
+      </button>
+      <Link
+        to="/archives"
+        search={{ de: href }}
+        className="link min-h-6 lg:hidden"
+      >
+        Revoir les prévisions passées
+      </Link>
       <a
         href="https://github.com/CorentinDoue/ou-skier"
         target="_blank"
@@ -223,6 +244,7 @@ const Heading = ({
 }) => {
   const now = useNow();
   const online = useOnline();
+  const replayed = useReplayed();
   const warning = forecast && staleWarning(forecast, online, now);
   return (
     <div>
@@ -247,7 +269,7 @@ const Heading = ({
             {action}
           </div>
         )}
-        {forecast && !warning && (
+        {forecast && !warning && !replayed && (
           <p className="text-xs text-masthead-soft">
             Mis à jour {formatAgo(readAt(forecast), now.getTime())}
           </p>
@@ -357,6 +379,7 @@ export const Page = ({
           <Footer />
         </div>
       )}
+      <VersionTimeline />
       <nav
         aria-label="Navigation principale"
         className="dock z-header lg:hidden"

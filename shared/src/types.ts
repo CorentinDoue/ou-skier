@@ -324,6 +324,13 @@ export interface ModelRun {
   runAt: string;
 }
 
+/** Une publication du site gardée en archive (`data/archive/index.json`). */
+export interface ArchivedVersion {
+  /** Nom de son dossier dans `data/archive/` : heure de Paris, `2026-12-25T17-10` */
+  id: string;
+  generatedAt: string;
+}
+
 export interface Forecast {
   generatedAt: string;
   /** Date du jour à Paris au moment du calcul */

@@ -101,6 +101,10 @@ En bref :
   (`verification.ts`) : température, rafales, soleil, précipitations et neige,
   du jour même au surlendemain. Voir
   [docs/mises-a-jour.md](docs/mises-a-jour.md#vérification-des-prévisions).
+- Chaque publication est aussi copiée telle quelle dans `data/archive/`,
+  gardée 14 jours. « Revoir les prévisions passées », en pied de page, montre
+  le site tel qu'il était à ce moment. Voir
+  [docs/mises-a-jour.md](docs/mises-a-jour.md#revoir-une-prévision-passée).
 - Le calcul est fait de fonctions pures dans `shared/src/engine` :
   1. `snowpack.ts` fait évoluer la surface de neige heure par heure par un
      bilan d'énergie simplifié (température humide, soleil absorbé,
@@ -138,6 +142,7 @@ pnpm collect:local          # lit les sources échues, écrit frontend/public/da
 pnpm collect:local --force  # relit tout
 pnpm collect:prod           # lance la collecte de prod tout de suite (options : docs/mises-a-jour.md)
 pnpm data:prod              # copie les prévisions publiées par le site, sans relire les sources
+pnpm archives:demo          # fabrique des versions passées, à partir des lectures de collect:local
 pnpm captures               # construit le site et capture ses pages dans .captures/
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
