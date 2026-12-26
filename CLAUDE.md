@@ -26,6 +26,17 @@ Lire le [README](README.md) pour le principe et les commandes.
 - Textes de l'interface et commentaires en français.
 - **Session cloud de Claude Code.** Lancer `pnpm sst install` avant
   `pnpm test:all` : il installe les types SST, sans lesquels `test:type` échoue.
+- **Voir le site en local avec de vraies données** : `pnpm data:prod`, puis
+  `pnpm dev:front`. Pour un changement de calcul ou de format des données,
+  `pnpm collect:local` : `data:prod` ne copie que ce que la prod a déjà publié.
+- **Captures dans les PR.** Une PR qui change l'interface montre dans sa
+  description les écrans touchés, nouveaux compris, dans l'état qui rend le
+  changement visible (feuille ouverte, erreur, avant/après). Pas de capture
+  d'une page inchangée. Choisir les écrans, les décrire dans un scénario, puis
+  `pnpm captures <scénario>` : mode d'emploi en tête de `scripts/captures.ts`.
+  Copier les images retenues dans `docs/captures/`, les lier par
+  `raw.githubusercontent.com/…/<commit>/…`, puis les retirer dans un commit
+  suivant : elles restent visibles par leur commit.
 
 <!-- BEGIN AWS Agent Toolkit rules -->
 
