@@ -10,6 +10,7 @@ import { parseMoment, parseSlot, type MomentSearch } from './moment';
 import { readSearch } from './navigation';
 import { parseRankingSort, type RankingSort } from './ranking';
 import { parseStationSort, type StationSort } from './stationSort';
+import { ArchivesPage } from './pages/Archives';
 import { CartePage } from './pages/Carte';
 import { DayPage } from './pages/Day';
 import { HomePage } from './pages/Home';
@@ -117,6 +118,12 @@ const stationsRoute = createRoute({
   component: StationsPage,
 });
 
+const archivesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/archives',
+  component: ArchivesPage,
+});
+
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     homeRoute,
@@ -124,6 +131,7 @@ export const router = createRouter({
     dayRoute,
     stationRoute,
     stationsRoute,
+    archivesRoute,
   ]),
   scrollRestoration: true,
 });

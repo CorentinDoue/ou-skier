@@ -99,6 +99,10 @@ En bref :
   (`verification.ts`) : température, rafales, soleil, précipitations et neige,
   du jour même au surlendemain. Voir
   [docs/mises-a-jour.md](docs/mises-a-jour.md#vérification-des-prévisions).
+- Chaque publication est aussi copiée telle quelle dans `data/archive/`,
+  gardée 14 jours. La page `/archives` rouvre le site tel qu'il était à ce
+  moment. Voir
+  [docs/mises-a-jour.md](docs/mises-a-jour.md#revoir-une-prévision-passée).
 - Le calcul est fait de fonctions pures dans `shared/src/engine` :
   1. `snowpack.ts` fait évoluer la surface de neige heure par heure par un
      bilan d'énergie simplifié (température humide, soleil absorbé,

@@ -62,6 +62,7 @@ import { useForecast, useStationDetail } from '../data';
 import { isWeekend, stationMoment } from '../moment';
 import { usePrefs, type PracticeFilter } from '../prefs';
 import { formatDay, formatTemp, lineSafe } from '../format';
+import { currentTime } from '../replay';
 import { useNow, useWideScreen } from '../hooks';
 import type { StationView } from '../router';
 import { FREEZE, RAIN, THAW, WIND } from '../weatherColors';
@@ -121,7 +122,7 @@ const hourLabel = (time: string): string =>
 
 /** Indice de l'heure courante (heure de Paris) dans une série. */
 const nowIndexOf = (series: DetailSeries): number => {
-  const { date, hour } = parisParts(new Date());
+  const { date, hour } = parisParts(currentTime());
   const now = `${date}T${String(hour).padStart(2, '0')}:00`;
   return Math.round((toMs(now) - toMs(series.start)) / HOUR_MS);
 };

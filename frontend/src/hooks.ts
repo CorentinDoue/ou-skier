@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { currentTime } from './replay';
 
 /** Pas de l'horloge affichée : une minute suffit aux créneaux et aux « il y a ». */
 const TICK_MS = 60_000;
@@ -8,9 +9,9 @@ const TICK_MS = 60_000;
  * téléphone, elle reste ouverte en arrière-plan du soir au matin.
  */
 export const useNow = (): Date => {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => currentTime());
   useEffect(() => {
-    const update = (): void => setNow(new Date());
+    const update = (): void => setNow(currentTime());
     const timer = setInterval(update, TICK_MS);
     document.addEventListener('visibilitychange', update);
     return () => {

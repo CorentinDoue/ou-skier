@@ -11,6 +11,7 @@ import { formatAgo } from '../format';
 import { readAt, staleWarning } from '../freshness';
 import { useNow, useOnline } from '../hooks';
 import { navSearch, parentOf, sectionOf, type Section } from '../navigation';
+import { REPLAYED, stopReplay, versionLabel } from '../replay';
 import { usePrefs } from '../prefs';
 import { useTripleTap } from '../variant';
 import { useDialogs } from './dialogs';
@@ -186,6 +187,9 @@ const Footer = () => {
       >
         Comment lire les notes, sources
       </button>
+      <Link to="/archives" className="link min-h-6">
+        Revoir les prévisions passées
+      </Link>
       <a
         href="https://github.com/CorentinDoue/ou-skier"
         target="_blank"
@@ -253,6 +257,14 @@ const Heading = ({
       </div>
       {/* Toujours présent, même vide : un bandeau qui arrive est annoncé. */}
       <div role="status">
+        {REPLAYED && (
+          <div className="alert alert-warning alert-soft mt-2 flex flex-wrap items-center justify-between gap-2 border-warning/40 px-4 py-2 text-sm text-base-content">
+            <span>Le site tel qu’il était le {versionLabel(REPLAYED)}.</span>
+            <button type="button" onClick={stopReplay} className="btn">
+              Revenir à maintenant
+            </button>
+          </div>
+        )}
         {/* Une information datée, plus discrète qu'un avertissement du moteur. */}
         {warning && (
           <p className="alert alert-warning alert-soft mt-2 gap-2 border-warning/40 px-4 py-2 text-sm text-base-content">

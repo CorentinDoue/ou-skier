@@ -1,10 +1,12 @@
 import type {
+  ArchivedVersion,
   Forecast,
   OriginsTable,
   SnowMap,
   StationDetail,
 } from '@ou-skier/shared';
 import { useQuery } from '@tanstack/react-query';
+import { dataPath } from './replay';
 // Table des temps de route : Vite la copie sous un nom qui change avec son
 // contenu, servi avec un cache d'un an. Une adresse fixe resterait en cache
 // dans le navigateur après une nouvelle table.
@@ -24,7 +26,7 @@ const fetchJson = async <T>(path: string): Promise<T> => {
 };
 
 const fetchForecast = (): Promise<Forecast> =>
-  fetchJson<Forecast>('/data/forecast.json');
+  fetchJson<Forecast>(dataPath('forecast.json'));
 
 export const useForecast = () =>
   useQuery({
@@ -39,7 +41,7 @@ export const useForecast = () =>
 export const useStationDetail = (id: string) =>
   useQuery({
     queryKey: ['station', id],
-    queryFn: () => fetchJson<StationDetail>(`/data/stations/${id}.json`),
+    queryFn: () => fetchJson<StationDetail>(dataPath(`stations/${id}.json`)),
     staleTime: 5 * 60_000,
     retry: false,
   });
@@ -48,9 +50,18 @@ export const useStationDetail = (id: string) =>
 export const useSnowMap = () =>
   useQuery({
     queryKey: ['map'],
-    queryFn: () => fetchJson<SnowMap>('/data/map.json'),
+    queryFn: () => fetchJson<SnowMap>(dataPath('map.json')),
     staleTime: 5 * 60_000,
     retry: false,
+  });
+
+/** Versions du site gardées ces deux dernières semaines, la plus récente en tête. */
+export const useArchive = () =>
+  useQuery({
+    queryKey: ['archive'],
+    queryFn: () => fetchJson<ArchivedVersion[]>('/data/archive/index.json'),
+    staleTime: 5 * 60_000,
+    retry: 1,
   });
 
 /**

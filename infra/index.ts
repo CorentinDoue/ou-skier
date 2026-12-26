@@ -1,8 +1,20 @@
 import { setupCollect } from '@functions/collect/config';
+import { ARCHIVE_DAYS } from '@functions/collect/storage';
 import { setupGithubDeploy } from './github';
 
 // Seul le préfixe `data/` de ce bucket est exposé, en lecture, via CloudFront.
-export const dataBucket = new sst.aws.Bucket('Data', { access: 'cloudfront' });
+export const dataBucket = new sst.aws.Bucket('Data', {
+  access: 'cloudfront',
+  // S3 efface lui-même les versions trop anciennes ; la liste, réécrite à
+  // chaque publication, reste.
+  lifecycle: [
+    {
+      id: 'expire-archive',
+      prefix: 'data/archive/',
+      expiresIn: `${ARCHIVE_DAYS} days`,
+    },
+  ],
+});
 
 // Domaine acheté sur Route 53 : SST crée le certificat (us-east-1, requis par
 // CloudFront) et les enregistrements DNS dans la zone ou-skier.fr.

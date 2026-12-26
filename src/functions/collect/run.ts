@@ -16,6 +16,7 @@ import {
 } from '@ou-skier/shared';
 import type { MeteoFranceObs } from './sources/meteoFranceObs';
 import { readSkiradar, type SkiradarData } from './sources/skiradar';
+import { archivePublication } from './archive';
 import { isDue } from './schedule';
 import { SOURCES, type Source } from './sources/registry';
 import { KEYS, type Storage } from './storage';
@@ -183,7 +184,13 @@ export const runCollect = async (args: {
     }
     await storage.put(KEYS.latest(SOURCES.bera.id), JSON.stringify(massifs));
   }
-  const publicCache = { cacheControl: 'public, max-age=300' };
+  /** Fichiers publiés par cette exécution, archivés à l'identique ensuite. */
+  const published: Record<string, string> = {};
+  const publishFile = async (key: string, content: unknown): Promise<void> => {
+    const body = JSON.stringify(content);
+    await storage.put(key, body, { cacheControl: 'public, max-age=300' });
+    published[key] = body;
+  };
 
   // Hauteurs de neige mesurées : postes météo, et bulletins des stations.
   const snowPoints: SnowPoint[] = [...(posts?.data.snowPoints ?? [])];
@@ -223,13 +230,9 @@ export const runCollect = async (args: {
       facts: radar.facts,
       now,
     });
-    await storage.put(KEYS.forecast, JSON.stringify(forecast), publicCache);
+    await publishFile(KEYS.forecast, forecast);
     for (const detail of details) {
-      await storage.put(
-        KEYS.station(detail.stationId),
-        JSON.stringify(detail),
-        publicCache,
-      );
+      await publishFile(KEYS.station(detail.stationId), detail);
     }
     result.published = true;
   }
@@ -243,7 +246,16 @@ export const runCollect = async (args: {
       today: parisDate(now),
       now,
     });
-    await storage.put(KEYS.map, JSON.stringify(map), publicCache);
+    await publishFile(KEYS.map, map);
+  }
+
+  // L'archive est un plus : son échec ne doit rien bloquer.
+  if (result.published) {
+    try {
+      await archivePublication({ storage, now, files: published });
+    } catch (error) {
+      console.warn('Archivage de la publication impossible :', error);
+    }
   }
 
   // La vérification est un plus : son échec ne doit rien bloquer. De nouveaux
