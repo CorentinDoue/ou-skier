@@ -143,7 +143,7 @@ pnpm collect:local --force  # relit tout
 pnpm collect:prod           # lance la collecte de prod tout de suite (options : docs/mises-a-jour.md)
 pnpm data:prod              # copie les prévisions publiées par le site, sans relire les sources
 pnpm archives:demo          # fabrique des versions passées, à partir des lectures de collect:local
-pnpm captures               # construit le site et capture ses pages dans .captures/
+pnpm captures <scénario>     # capture les écrans choisis (voir scripts/captures.ts)
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
 pnpm origins                # recalcule la table des temps de route (plusieurs heures)
@@ -164,11 +164,6 @@ Quand la session expire : `aws login --profile ou-skier`.
 ### Intégration et déploiement continus
 
 - **CI** (`.github/workflows/ci.yml`) : format, types et tests sur chaque PR.
-- **Captures** (`.github/workflows/captures.yml`) : sur chaque PR qui touche à
-  l'interface, un commentaire montre les pages de la branche, sur téléphone et
-  sur ordinateur, avec les prévisions de prod. Un nouvel écran s'ajoute à
-  `SHOTS` dans `scripts/captures.ts`. Un changement de calcul ne s'y voit pas :
-  les notes viennent de la prod.
 - **CD** (`.github/workflows/deploy.yml`) : à chaque push sur `main`, la CI
   puis `pnpm run deploy`. Le job se connecte à AWS par OIDC : aucune clé
   dans GitHub. Il endosse le rôle `ou-skier-github-deploy`, qui n'accepte
@@ -176,6 +171,8 @@ Quand la session expire : `aws login --profile ou-skier`.
 - Le fournisseur OIDC et le rôle sont déclarés dans `infra/github.ts`, avec
   le stage prod. Le tout premier déploiement qui les crée se fait depuis un
   poste (`pnpm run deploy`) ; la CI prend le relais ensuite.
+- **Previews** (`infra/preview.ts`) : chaque branche a son site sur
+  `<branche>.preview.ou-skier.fr`, avec les données de la prod.
 
 ## Intégrer une station
 

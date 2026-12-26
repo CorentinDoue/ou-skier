@@ -1,6 +1,7 @@
 import { setupCollect } from '@functions/collect/config';
 import { ARCHIVE_DAYS } from '@functions/collect/storage';
 import { setupGithubDeploy } from './github';
+import { setupPreview } from './preview';
 
 // Seul le préfixe `data/` de ce bucket est exposé, en lecture, via CloudFront.
 export const dataBucket = new sst.aws.Bucket('Data', {
@@ -56,4 +57,7 @@ export const frontend = new sst.aws.StaticSite('Frontend', {
 
 setupCollect({ dataBucket });
 
-export const githubDeployRole = setupGithubDeploy();
+const githubDeploy = setupGithubDeploy();
+export const githubDeployRole = githubDeploy?.role;
+
+setupPreview({ dataBucket, githubProvider: githubDeploy?.provider });

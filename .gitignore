@@ -14,5 +14,5 @@ coverage
 .local-data
 frontend/public/data
 
-# Captures d'écran de `pnpm captures`
+# Scénarios et images de `pnpm captures`
 .captures

@@ -11,7 +11,7 @@
     "collect:prod": "tsx scripts/collect-prod.ts",
     "data:prod": "tsx scripts/data-prod.ts",
     "archives:demo": "tsx scripts/archives-demo.ts",
-    "captures": "pnpm --filter @ou-skier/frontend build && tsx scripts/captures.ts",
+    "captures": "tsx scripts/captures.ts",
     "origins": "tsx scripts/build-origins.ts",
     "dev:front": "pnpm --filter @ou-skier/frontend dev",
     "fix:format": "prettier . --write --ignore-unknown",

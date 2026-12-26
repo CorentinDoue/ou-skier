@@ -14,7 +14,7 @@ const BRANCH = 'main';
 // Le dépôt émet des sujets OIDC « immuables » : propriétaire et dépôt suivis de
 // leurs identifiants numériques (GET repos/{dépôt}/actions/oidc/customization/sub).
 // Un dépôt renommé, ou recréé sous le même nom, ne peut donc pas endosser le rôle.
-const SUBJECT_PREFIX = 'repo:CorentinDoue@31917261/ou-skier@1503135877';
+export const SUBJECT_PREFIX = 'repo:CorentinDoue@31917261/ou-skier@1503135877';
 export const DEPLOY_ROLE_NAME = 'ou-skier-github-deploy';
 
 export const setupGithubDeploy = () => {
@@ -59,5 +59,5 @@ export const setupGithubDeploy = () => {
     policyArn: 'arn:aws:iam::aws:policy/AdministratorAccess',
   });
 
-  return role;
+  return { role, provider };
 };
