@@ -13,6 +13,7 @@ import { parseStationSort, type StationSort } from './stationSort';
 import { CartePage } from './pages/Carte';
 import { DayPage } from './pages/Day';
 import { HomePage } from './pages/Home';
+import { PlanningPage } from './pages/Planning';
 import { StationsPage } from './pages/Stations';
 import { StationPage } from './pages/Station';
 
@@ -117,6 +118,12 @@ const stationsRoute = createRoute({
   component: StationsPage,
 });
 
+const planningRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/planning',
+  component: PlanningPage,
+});
+
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     homeRoute,
@@ -124,6 +131,7 @@ export const router = createRouter({
     dayRoute,
     stationRoute,
     stationsRoute,
+    planningRoute,
   ]),
   scrollRestoration: true,
 });

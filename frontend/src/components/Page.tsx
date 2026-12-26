@@ -22,6 +22,7 @@ import {
   MapIcon,
   Mark,
   PinIcon,
+  PlanningIcon,
   PracticeIcon,
 } from './icons';
 import { LoadError, Loader, type PageSkeleton } from './states';
@@ -35,6 +36,7 @@ const NAV: { to: Section; label: string; icon: ReactNode }[] = [
   },
   { to: '/carte', label: 'Carte', icon: <MapIcon size={22} /> },
   { to: '/stations', label: 'Stations', icon: <ListIcon size={22} /> },
+  { to: '/planning', label: 'Planning', icon: <PlanningIcon size={22} /> },
 ];
 
 /** Bouton posé sur la barre sombre : clair au repos, au survol et au focus. */
