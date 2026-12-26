@@ -171,14 +171,8 @@ Quand la session expire : `aws login --profile ou-skier`.
 - Le fournisseur OIDC et le rôle sont déclarés dans `infra/github.ts`, avec
   le stage prod. Le tout premier déploiement qui les crée se fait depuis un
   poste (`pnpm run deploy`) ; la CI prend le relais ensuite.
-- **Previews** (`infra/preview.ts`) : l'hébergement du site de chaque branche,
-  sur `<branche>.preview.ou-skier.fr`, avec les données de la prod. Le rôle
-  AWS `ou-skier-github-preview` ne peut qu'écrire dans le bucket des previews,
-  et n'accepte que l'environnement GitHub `preview`. À régler une fois, dans
-  Settings → Environments → `preview` → Deployment branches and tags :
-  « Selected branches and tags », avec une règle de branche par préfixe
-  (`claude/*`, `feat/*`, `fix/*`, `chore/*`). Ne jamais y ajouter
-  `refs/pull/*/merge` : les PR venues d'un fork y auraient accès.
+- **Previews** (`infra/preview.ts`) : chaque branche a son site sur
+  `<branche>.preview.ou-skier.fr`, avec les données de la prod.
 
 ## Intégrer une station
 

@@ -9,7 +9,7 @@
 // Une PR venue d'un fork ne peut pas y accéder :
 //   - GitHub ne lui donne pas de jeton OIDC (`id-token: write` est refusé) ;
 //   - l'environnement n'accepte que des branches de ce dépôt, pas les
-//     références `refs/pull/…` des PR (réglage GitHub, voir le README) ;
+//     références `refs/pull/…` des PR : ne jamais les ajouter à ses règles ;
 //   - un workflow lancé dans le fork porte l'identité du fork, pas la nôtre.
 // Ne jamais publier de preview depuis `pull_request_target` ou `workflow_run` :
 // ces événements donneraient nos droits à du code venu d'un fork.
