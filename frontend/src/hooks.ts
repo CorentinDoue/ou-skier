@@ -1,17 +1,28 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { currentTime } from './replay';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { ArchivedVersion } from '@ou-skier/shared';
+import { replayedVersion, versionTimeline } from './replay';
 
 /** Pas de l'horloge affichée : une minute suffit aux créneaux et aux « il y a ». */
 const TICK_MS = 60_000;
 
+/** Version passée que l'on revoit, absente en temps normal. */
+export const useReplayed = (): ArchivedVersion | undefined =>
+  useSyncExternalStore(replayedVersion.subscribe, replayedVersion.get);
+
+/** Frise des versions ouverte (grand écran). */
+export const useVersionTimeline = (): boolean =>
+  useSyncExternalStore(versionTimeline.subscribe, versionTimeline.get);
+
 /**
  * Heure courante, tenue à jour. Aussi au retour sur l'application : sur
- * téléphone, elle reste ouverte en arrière-plan du soir au matin.
+ * téléphone, elle reste ouverte en arrière-plan du soir au matin. Arrêtée à
+ * l'heure de sa publication quand on revoit une version passée.
  */
 export const useNow = (): Date => {
-  const [now, setNow] = useState(() => currentTime());
+  const replayed = useReplayed();
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const update = (): void => setNow(currentTime());
+    const update = (): void => setNow(new Date());
     const timer = setInterval(update, TICK_MS);
     document.addEventListener('visibilitychange', update);
     return () => {
@@ -19,7 +30,10 @@ export const useNow = (): Date => {
       document.removeEventListener('visibilitychange', update);
     };
   }, []);
-  return now;
+  return useMemo(
+    () => (replayed ? new Date(replayed.generatedAt) : now),
+    [replayed, now],
+  );
 };
 
 const subscribeOnline = (notify: () => void): (() => void) => {

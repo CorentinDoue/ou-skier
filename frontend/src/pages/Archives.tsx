@@ -1,54 +1,77 @@
-import { parisDate, type ArchivedVersion } from '@ou-skier/shared';
-import { Blocks, LoadError, Loader } from '../components/states';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { Page } from '../components/Page';
-import { useArchive } from '../data';
+import { Blocks, LoadError, Loader } from '../components/states';
+import { useArchive, useVersionSwitch } from '../data';
 import { formatDay } from '../format';
-import { REPLAYED, startReplay, versionTime } from '../replay';
+import { useReplayed } from '../hooks';
+import { versionColumn, versionDays, versionLabel } from '../replay';
 
-/** Versions regroupées par jour (heure de Paris), dans l'ordre reçu. */
-const byDay = (versions: ArchivedVersion[]): [string, ArchivedVersion[]][] => {
-  const days = new Map<string, ArchivedVersion[]>();
-  for (const version of versions) {
-    const date = parisDate(new Date(version.generatedAt));
-    days.set(date, [...(days.get(date) ?? []), version]);
-  }
-  return [...days];
-};
-
-/** Choix d'une version passée du site, pour revoir ce qu'il affichait. */
+/**
+ * Choix d'une version passée du site, sur téléphone : un jour par ligne, une
+ * colonne par heure de publication. Sur grand écran, la frise en bas des pages.
+ */
 export const ArchivesPage = () => {
   const query = useArchive();
+  const replayed = useReplayed();
+  const router = useRouter();
+  const navigate = useNavigate();
+  const { de } = useSearch({ from: '/archives' });
+  const { switchTo, pending, failed } = useVersionSwitch();
+  const days = versionDays(query.data ?? []).reverse();
   return (
     <Page title="Prévisions passées" back wide>
       <p className="text-sm">
-        Le site garde ce qu’il a affiché ces deux dernières semaines. Choisissez
-        une mise à jour pour le revoir tel qu’il était à ce moment.
+        Choisissez une mise à jour : la page d’où vous venez s’affiche telle
+        qu’elle était à ce moment.
       </p>
+      {failed && (
+        <p role="alert" className="text-sm font-medium">
+          Cette version n’est plus disponible.
+        </p>
+      )}
       {query.data ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {byDay(query.data).map(([date, versions]) => (
-            <section key={date} className="card bg-base-100 p-4 shadow-card">
-              <h2 className="card-heading mb-2">{formatDay(date)}</h2>
-              <ul className="flex flex-wrap gap-2">
-                {versions.map((version) => (
-                  <li key={version.id}>
+        <ol className="card max-w-2xl divide-y divide-base-300 bg-base-100 shadow-card">
+          {days.length === 0 && (
+            <li className="p-4 text-sm">
+              Aucune version gardée pour l’instant.
+            </li>
+          )}
+          {days.map(({ date, versions }) => (
+            <li key={date} className="px-2 pt-2 pb-1.5">
+              <h2 className="px-1.5 text-sm font-semibold">
+                {formatDay(date)}
+              </h2>
+              <ul className="grid grid-flow-row-dense grid-cols-7 gap-1">
+                {versions.map(({ version, label }) => (
+                  <li
+                    key={version.id}
+                    style={{ gridColumn: versionColumn(version) + 1 }}
+                  >
                     <button
                       type="button"
-                      className="btn"
-                      aria-pressed={version.id === REPLAYED?.id}
-                      onClick={() => startReplay(version)}
+                      aria-label={versionLabel(version)}
+                      aria-current={version.id === replayed?.id || undefined}
+                      aria-busy={version.id === pending || undefined}
+                      onClick={() =>
+                        void switchTo(version).then((shown) => {
+                          if (!shown) return;
+                          if (de) router.history.push(de);
+                          else void navigate({ to: '/' });
+                        })
+                      }
+                      className="min-h-11 w-full cursor-pointer rounded-selector bg-base-200 text-sm font-medium font-stretch-88% aria-busy:animate-pulse aria-busy:bg-base-300 aria-[current]:bg-primary aria-[current]:text-primary-content"
                     >
-                      {versionTime(version)}
+                      {label}
                     </button>
                   </li>
                 ))}
               </ul>
-            </section>
+            </li>
           ))}
-        </div>
+        </ol>
       ) : query.isPending ? (
         <Loader>
-          <Blocks count={4} className="h-28" />
+          <Blocks count={6} className="h-18" />
         </Loader>
       ) : (
         <LoadError

@@ -6,11 +6,10 @@ import { PlanForm, type PlanDraft } from '../components/PlanForm';
 import { PLANNING_SKELETON } from '../components/states';
 import { useForecast } from '../data';
 import { capitalize, formatDay } from '../format';
-import { useNow } from '../hooks';
+import { useNow, useReplayed } from '../hooks';
 import { whenLabel } from '../moment';
 import { isPlanOver, openSlots, planDates } from '../plans';
 import { usePlans } from '../plansStore';
-import { REPLAYED } from '../replay';
 
 /**
  * Sorties prévues sur les sept prochains jours. Chacune dit comment les
@@ -22,6 +21,7 @@ export const PlanningPage = () => {
   const forecast = query.data;
   const plans = usePlans();
   const now = useNow();
+  const replayed = useReplayed();
   const [draft, setDraft] = useState<PlanDraft>();
   const [open, setOpen] = useState(false);
 
@@ -37,12 +37,12 @@ export const PlanningPage = () => {
   }
 
   // Une sortie choisie ici serait enregistrée avec les conditions d'alors.
-  if (REPLAYED) {
+  if (replayed) {
     return (
       <Page title="Planning" forecast={forecast} wide>
         <p className="text-sm">
-          Le planning ne s’utilise qu’au présent : revenez à maintenant pour
-          retrouver vos sorties, telles que vous les avez laissées.
+          Le planning ne s’utilise qu’au présent : revenez-y pour retrouver vos
+          sorties, telles que vous les avez laissées.
         </p>
       </Page>
     );

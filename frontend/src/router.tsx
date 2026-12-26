@@ -122,6 +122,13 @@ const stationsRoute = createRoute({
 const archivesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/archives',
+  // Page d'où l'on vient, où ramène le choix d'une version. Une adresse du
+  // site seulement.
+  validateSearch: readSearch<{ de?: string }>(['de'], (search) =>
+    typeof search.de === 'string' && /^\/(?![/\\])/.test(search.de)
+      ? { de: search.de }
+      : {},
+  ),
   component: ArchivesPage,
 });
 
