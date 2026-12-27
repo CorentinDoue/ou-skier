@@ -145,6 +145,8 @@ prévient pas. L'alerte part aussi si la collecte ne se lance plus du tout.
 Tant que la panne dure, il n'y a pas de nouvel e-mail, même si une autre source
 tombe à son tour.
 
+![Alerte en cas d'échec de la collecte](diagrams/alerte.png)
+
 - **Trouver la cause** : `pnpm collect:prod` relance la collecte et affiche les
   sources en échec, avec leur message, sous `failed`.
 - **Choisir ou changer l'adresse** :

@@ -1,6 +1,14 @@
 {
   "gridSize": 40,
   "nodes": {
+    "alarme": {
+      "cx": 15,
+      "cy": 14,
+      "w": 6,
+      "h": 3,
+      "borderColor": "purple",
+      "icon": "aws/management/cloudwatch-alarm"
+    },
     "cdn": { "cx": 35, "cy": 14, "w": 6, "h": 2, "borderColor": "blue" },
     "collect": {
       "cx": 15,
@@ -10,6 +18,7 @@
       "borderColor": "purple",
       "icon": "aws/compute/lambda"
     },
+    "mail": { "cx": 15, "cy": 23, "w": 6, "h": 2, "borderColor": "red" },
     "meteofrance": {
       "cx": 4,
       "cy": 19,
@@ -20,7 +29,7 @@
     "openmeteo": { "cx": 4, "cy": 4, "w": 7, "h": 4, "borderColor": "orange" },
     "origins": {
       "cx": 15,
-      "cy": 26,
+      "cy": 28,
       "w": 7,
       "h": 3,
       "borderColor": "gray",
@@ -29,7 +38,7 @@
     "priv": { "cx": 25, "cy": 5, "w": 7, "h": 3, "borderColor": "teal" },
     "pub": { "cx": 25, "cy": 11, "w": 7, "h": 4, "borderColor": "teal" },
     "pwa": { "cx": 46, "cy": 14, "w": 7, "h": 4, "borderColor": "green" },
-    "routes": { "cx": 4, "cy": 26, "w": 7, "h": 3, "borderColor": "orange" },
+    "routes": { "cx": 4, "cy": 28, "w": 7, "h": 3, "borderColor": "orange" },
     "scheduler": {
       "cx": 15,
       "cy": 3,
@@ -41,12 +50,22 @@
     "site": { "cx": 25, "cy": 18, "w": 7, "h": 3, "borderColor": "teal" },
     "skipass": { "cx": 4, "cy": 10, "w": 7, "h": 3, "borderColor": "orange" },
     "skiradar": { "cx": 4, "cy": 14, "w": 7, "h": 3, "borderColor": "orange" },
+    "sujet": {
+      "cx": 15,
+      "cy": 18,
+      "w": 6,
+      "h": 2,
+      "borderColor": "purple",
+      "icon": "aws/integration/simple-notification-service-sns-topic"
+    },
     "tuiles": { "cx": 46, "cy": 21, "w": 6, "h": 2, "borderColor": "orange" },
     "user": { "cx": 54, "cy": 14, "w": 2, "h": 3 }
   },
   "edges": {
+    "alarme->sujet": { "sourceSide": "S", "targetSide": "N" },
     "cdn->pub": { "sourceSide": "W", "targetSide": "E", "color": "blue" },
     "cdn->site": { "sourceSide": "W", "targetSide": "E", "color": "blue" },
+    "collect->alarme": { "sourceSide": "S", "targetSide": "N" },
     "collect->meteofrance": {
       "sourceSide": "W",
       "targetSide": "E",
@@ -93,6 +112,7 @@
       "lineStyle": "dashed"
     },
     "scheduler->collect": { "sourceSide": "S", "targetSide": "N" },
+    "sujet->mail": { "sourceSide": "S", "targetSide": "N", "color": "red" },
     "user->pwa": { "sourceSide": "W", "targetSide": "E" }
   },
   "areas": {

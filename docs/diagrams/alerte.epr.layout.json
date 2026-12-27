@@ -1,0 +1,58 @@
+{
+  "gridSize": 40,
+  "nodes": {
+    "alarme": {
+      "cx": 24,
+      "cy": 9,
+      "w": 6,
+      "h": 3,
+      "borderColor": "purple",
+      "icon": "aws/management/cloudwatch-alarm"
+    },
+    "collect": {
+      "cx": 14,
+      "cy": 3,
+      "w": 6,
+      "h": 3,
+      "borderColor": "purple",
+      "icon": "aws/compute/lambda"
+    },
+    "metriques": {
+      "cx": 24,
+      "cy": 3,
+      "w": 6,
+      "h": 3,
+      "borderColor": "teal",
+      "icon": "aws/management/cloudwatch"
+    },
+    "panne": { "cx": 8, "cy": 16, "w": 6, "h": 3, "borderColor": "red" },
+    "reprise": { "cx": 18, "cy": 16, "w": 6, "h": 3, "borderColor": "green" },
+    "scheduler": {
+      "cx": 4,
+      "cy": 3,
+      "w": 6,
+      "h": 3,
+      "borderColor": "purple",
+      "icon": "aws/integration/eventbridge"
+    },
+    "sujet": {
+      "cx": 13,
+      "cy": 9,
+      "w": 8,
+      "h": 3,
+      "borderColor": "purple",
+      "icon": "aws/integration/simple-notification-service-sns-topic"
+    }
+  },
+  "edges": {
+    "alarme->sujet": { "sourceSide": "W", "targetSide": "E" },
+    "collect->metriques": { "sourceSide": "E", "targetSide": "W" },
+    "metriques->alarme": { "sourceSide": "S", "targetSide": "N" },
+    "scheduler->collect": { "sourceSide": "E", "targetSide": "W" },
+    "sujet->panne": { "sourceSide": "S", "targetSide": "N", "color": "red" },
+    "sujet->reprise": { "sourceSide": "S", "targetSide": "N", "color": "green" }
+  },
+  "areas": {
+    "AWS": { "borderColor": "purple", "fillColor": "purple" }
+  }
+}
