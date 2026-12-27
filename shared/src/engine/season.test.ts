@@ -183,3 +183,84 @@ describe('seasonEvents', () => {
     expect(seasonEvents(START, band([{ rain: 20 }]))).toEqual([]);
   });
 });
+
+describe('postes de repli', () => {
+  const day = (date: string, hour: Omit<ObservedHour, 'time'>) => ({
+    date,
+    hour: () => hour,
+  });
+  const far = (
+    id: string,
+    altM: number,
+    hours: WeatherPostSeries,
+  ): WeatherPostSeries => ({
+    ...hours,
+    id,
+    name: id,
+    altM,
+    lat: station.coords.lat + 0.1,
+    lon: station.coords.lon,
+  });
+  const withFallback: Station = {
+    ...station,
+    seasonPosts: [
+      { id: 'neige', dept: '38', reads: ['depth', 'precip'] },
+      { id: 'vent', dept: '38', reads: ['gust'] },
+      { id: 'sommet', dept: '38', reads: ['gust'] },
+    ],
+  };
+  const dates = ['2026-10-01', '2026-10-02'];
+  const posts = [
+    // Le poste voisin n'a pas de pluviomètre le second jour.
+    post([
+      day(dates[0]!, { tempC: 5, humidityPct: 95, precipMm: 1 }),
+      day(dates[1]!, { tempC: 5, humidityPct: 95 }),
+    ]),
+    far(
+      'neige',
+      1600,
+      post(
+        dates.map((date) =>
+          day(date, { tempC: -20, precipMm: 2, gustKmh: 99, snowDepthCm: 40 }),
+        ),
+      ),
+    ),
+    far('vent', 2300, post(dates.map((date) => day(date, { gustKmh: 50 })))),
+    far('sommet', 2900, post(dates.map((date) => day(date, { gustKmh: 90 })))),
+  ];
+  const season = extendSeason({
+    station: withFallback,
+    season: '2026-2027',
+    posts,
+    from: dates[0]!,
+    to: dates[1]!,
+  });
+  const band = season.bands.nordic!;
+
+  it('ne comblent que les jours et les mesures qui manquent', () => {
+    expect(band.rainMm).toEqual([24, 48]);
+    expect(band.tMinC).toEqual([5, 5]);
+    expect(season.depths).toEqual([
+      { id: 'neige', name: 'neige', altM: 1600, km: 11, cm: [40, 40] },
+    ]);
+  });
+
+  it('écartent les rafales d’une altitude trop différente', () => {
+    expect(band.gustKmh).toEqual([50, 50]);
+    expect(band.gustFrom).toMatchObject({ id: 'vent', altM: 2300, km: 11 });
+    const summitOnly = extendSeason({
+      station: withFallback,
+      season: '2026-2027',
+      posts: posts.filter(({ id }) => id !== 'vent'),
+      from: dates[0]!,
+      to: dates[1]!,
+    });
+    expect(summitOnly.bands.nordic!.gustKmh).toEqual([null, null]);
+    expect(summitOnly.bands.nordic!.gustFrom).toBeUndefined();
+  });
+
+  it('rendent périmée une saison publiée sans eux', () => {
+    expect(seasonIsCurrent(withFallback, season)).toBe(true);
+    expect(seasonIsCurrent(station, season)).toBe(false);
+  });
+});

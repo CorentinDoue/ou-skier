@@ -43,7 +43,7 @@ export const gridPoints = (grid: MapGrid): { lat: number; lon: number }[] =>
         Math.round((grid.lon0 + (index % grid.cols) * grid.dLon) * 1000) / 1000,
     }));
 
-const distanceKm = (
+export const distanceKm = (
   a: { lat: number; lon: number },
   b: { lat: number; lon: number },
 ): number => {

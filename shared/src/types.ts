@@ -457,6 +457,17 @@ export interface SeasonBand {
   /** Pluie tombée dans la journée (mm) */
   rainMm: (number | null)[];
   gustKmh: (number | null)[];
+  /** Poste de repli dont viennent les rafales, quand aucun poste voisin n'en a */
+  gustFrom?: FallbackPost;
+}
+
+/** Poste de repli : plus loin que les autres, la page le dit. */
+export interface FallbackPost {
+  id: string;
+  name: string;
+  altM: number;
+  /** Distance à la station (km) */
+  km: number;
 }
 
 /** Neige au sol en fin de journée à un poste, telle que mesurée (cm). */
@@ -464,6 +475,8 @@ export interface SeasonDepth {
   id: string;
   name: string;
   altM: number;
+  /** Distance à la station (km), pour un poste de repli */
+  km?: number;
   cm: (number | null)[];
 }
 

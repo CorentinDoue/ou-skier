@@ -40,9 +40,11 @@ export const completeSeasons = async (args: {
   stations: Station[];
   /** Relevés du matin, par station */
   posts: Record<string, WeatherPostSeries[]>;
+  /** Relevés du matin des postes de repli, par station */
+  seasonOnly?: Record<string, WeatherPostSeries[]>;
   fetchImpl?: typeof fetch;
 }): Promise<SeasonsResult> => {
-  const { storage, now, stations, posts, fetchImpl } = args;
+  const { storage, now, stations, posts, seasonOnly, fetchImpl } = args;
   const result: SeasonsResult = { extended: 0, rebuilt: 0 };
   const yesterday = addDays(parisDate(now), -1);
   // Le premier jour des relevés du matin peut être entamé : on le laisse.
@@ -85,7 +87,14 @@ export const completeSeasons = async (args: {
       // Postes muets ce matin : les jours manquants attendent la lecture suivante.
       if (!recent) continue;
       await save(
-        extendSeason({ station, season, posts: recent, from, to, stored }),
+        extendSeason({
+          station,
+          season,
+          posts: [...recent, ...(seasonOnly?.[station.id] ?? [])],
+          from,
+          to,
+          stored,
+        }),
       );
       result.extended += 1;
     }
@@ -100,9 +109,10 @@ export const completeSeasons = async (args: {
     now,
   );
   for (const { station, season, to } of toRebuild) {
-    const series = (station.weatherPosts ?? []).flatMap(
-      ({ id }) => all.get(id) ?? [],
-    );
+    const series = [
+      ...(station.weatherPosts ?? []),
+      ...(station.seasonPosts ?? []),
+    ].flatMap(({ id }) => all.get(id) ?? []);
     if (series.length === 0) continue;
     const from = seasonRange(season).start;
     await save(extendSeason({ station, season, posts: series, from, to }));

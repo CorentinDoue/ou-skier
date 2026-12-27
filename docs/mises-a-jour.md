@@ -109,6 +109,12 @@ relevés des postes (`shared/src/engine/season.ts`).
   température humide à l'altitude choisie.
 - **Neige au sol** : la mesure du poste le plus proche en altitude, sans
   correction. La page dit son altitude.
+- **Mesure absente** : si aucun des postes d'une station ne relève la neige au
+  sol, la pluie ou les rafales, un poste de repli plus lointain comble les jours
+  vides (`seasonPosts` dans `shared/src/stations.ts`). La page dit sa distance.
+  Les rafales d'un poste à plus de 800 m d'écart d'altitude sont ignorées. Sans
+  repli valable, un message remplace le graphique. Ces postes ne servent ni aux
+  prévisions, ni aux notes.
 - **Frise** : des périodes d'au moins quatre jours (`frontend/src/seasonPeriods.ts`),
   chaudes ou froides selon la température moyenne. Un épisode marquant de pluie
   (10 mm) ou de neige (20 cm) passe devant ; en dessous, il se fond dans le chaud

@@ -270,6 +270,7 @@ export const runCollect = async (args: {
         now,
         stations,
         posts: posts.data.byStation,
+        seasonOnly: posts.data.seasonOnly,
         fetchImpl,
       });
     } catch (error) {

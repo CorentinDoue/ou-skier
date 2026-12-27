@@ -40,6 +40,8 @@ const SNOW_POINT_MAX_AGE_DAYS = 2;
 export interface MeteoFranceObs {
   /** Relevés horaires des postes associés à chaque station */
   byStation: Record<string, WeatherPostSeries[]>;
+  /** Postes de repli de chaque station, pour le seul historique de saison */
+  seasonOnly?: Record<string, WeatherPostSeries[]>;
   /** Dernière hauteur de neige de chaque poste de montagne */
   snowPoints: SnowPoint[];
 }
@@ -218,6 +220,12 @@ const openLines = async (
   return gunzipLines(response.body);
 };
 
+/** Postes à lire pour une station, repli de l'historique compris. */
+const allPosts = (station: Station): { id: string; dept: string }[] => [
+  ...(station.weatherPosts ?? []),
+  ...(station.seasonPosts ?? []),
+];
+
 const stampOf = (date: string): string => `${date.replaceAll('-', '')}00`;
 
 /**
@@ -231,7 +239,7 @@ export const fetchMeteoFranceObs = async (
   fetchImpl: typeof fetch = fetch,
   now: Date = new Date(),
 ): Promise<MeteoFranceObs> => {
-  const wanted = stations.flatMap((station) => station.weatherPosts ?? []);
+  const wanted = stations.flatMap(allPosts);
   const today = parisDate(now);
   const fromStamp = stampOf(addDays(today, -HISTORY_DAYS));
   const snowFromStamp = stampOf(addDays(today, -SNOW_POINT_MAX_AGE_DAYS));
@@ -266,15 +274,22 @@ export const fetchMeteoFranceObs = async (
     );
   }
 
-  const byStation: Record<string, WeatherPostSeries[]> = {};
-  for (const station of stations) {
-    const series = (station.weatherPosts ?? []).flatMap((post) => {
-      const found = posts.get(post.id);
-      return found ? [found] : [];
-    });
-    if (series.length > 0) byStation[station.id] = series;
-  }
-  return { byStation, snowPoints: [...snowPoints.values()] };
+  const pick = (
+    of: (station: Station) => { id: string }[] | undefined,
+  ): Record<string, WeatherPostSeries[]> =>
+    Object.fromEntries(
+      stations.flatMap((station) => {
+        const series = (of(station) ?? []).flatMap(
+          ({ id }) => posts.get(id) ?? [],
+        );
+        return series.length > 0 ? [[station.id, series]] : [];
+      }),
+    );
+  return {
+    byStation: pick((station) => station.weatherPosts),
+    seasonOnly: pick((station) => station.seasonPosts),
+    snowPoints: [...snowPoints.values()],
+  };
 };
 
 /**
@@ -289,7 +304,7 @@ export const fetchPostsSince = async (
   fetchImpl: typeof fetch = fetch,
   now: Date = new Date(),
 ): Promise<Map<string, WeatherPostSeries>> => {
-  const wanted = stations.flatMap((station) => station.weatherPosts ?? []);
+  const wanted = stations.flatMap(allPosts);
   const latestFrom = `${Number(parisDate(now).slice(0, 4)) - 1}-01-01`;
   const found = new Map<string, WeatherPostSeries>();
   for (const dept of new Set(wanted.map((post) => post.dept))) {

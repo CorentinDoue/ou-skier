@@ -2,12 +2,14 @@ import { stationBands, type Station } from '../stations';
 import { addDays, daysBetween } from '../time';
 import type {
   BandId,
+  FallbackPost,
   SeasonBand,
   SeasonDepth,
   StationSeason,
   WeatherPostSeries,
 } from '../types';
 import { nearestReader, LAPSE_RATE, wetBulbFrom } from './observed';
+import { distanceKm } from './snowMap';
 import { snowFraction, snowRatio } from './snowpack';
 import { measuredSnowfall } from './verification';
 
@@ -33,6 +35,11 @@ export const SEASON = {
   minHours: 18,
   /** Humidité supposée quand il précipite et qu'aucun poste ne la mesure (%). */
   wetHumidityPct: 95,
+  /**
+   * Écart d'altitude maximal d'un poste de repli pour les rafales (m) : le vent
+   * d'un sommet ne dit rien de celui d'une vallée.
+   */
+  maxGustGapM: 800,
 };
 
 /** Saison d'une date : « 2026-2027 » d'octobre 2026 à septembre 2027. */
@@ -181,6 +188,7 @@ const basisOf = (station: Station): string =>
     SEASON.version,
     stationBands(station),
     (station.weatherPosts ?? []).map((post) => post.id),
+    (station.seasonPosts ?? []).map((post) => [post.id, post.reads]),
   ]);
 
 /** La saison publiée vaut-elle encore pour cette station ? */
@@ -199,6 +207,22 @@ const patch = (
   ...fresh.map((value, index) => value ?? before[offset + index] ?? null),
   ...before.slice(offset + fresh.length),
 ];
+
+/** Poste de repli des rafales : le plus proche en altitude, sans trop d'écart. */
+const gustFallback = (
+  posts: WeatherPostSeries[],
+  altM: number,
+): WeatherPostSeries | undefined => {
+  const gap = (post: WeatherPostSeries): number => Math.abs(post.altM - altM);
+  return posts
+    .filter((post) => gap(post) <= SEASON.maxGustGapM)
+    .sort((a, b) => gap(a) - gap(b))[0];
+};
+
+const kmFrom = (station: Station, post: WeatherPostSeries): number =>
+  post.lat === undefined || post.lon === undefined
+    ? 0
+    : Math.round(distanceKm(station.coords, { lat: post.lat, lon: post.lon }));
 
 /**
  * Complète une saison avec les relevés des jours `from` à `to`. Les jours
@@ -223,13 +247,41 @@ export const extendSeason = (args: {
     throw new Error(`Saison ${season} de ${station.id} : jours manquants`);
   const dates = datesBetween(from, to);
   const gap = Array.from({ length: offset }, () => null);
+  // Postes de repli : chacun ne sert qu'aux mesures déclarées, et seulement
+  // les jours où les postes voisins ne les ont pas.
+  const extras = station.seasonPosts ?? [];
+  const own = posts.filter(({ id }) => !extras.some((post) => post.id === id));
+  const extraFor = (read: (typeof extras)[number]['reads'][number]) =>
+    posts.filter(({ id }) =>
+      extras.some((post) => post.id === id && post.reads.includes(read)),
+    );
 
   const bands: StationSeason['bands'] = {};
   for (const [id, altM] of Object.entries(stationBands(station)) as [
     BandId,
     number,
   ][]) {
-    const days = measureDays(posts, altM, dates);
+    const precipPosts = extraFor('precip');
+    const fallback =
+      precipPosts.length > 0
+        ? measureDays([...own, ...precipPosts], altM, dates)
+        : [];
+    const gustPost = gustFallback(extraFor('gust'), altM);
+    const gusts = gustPost ? measureDays([gustPost], altM, dates) : [];
+    const days = measureDays(own, altM, dates).map((day, index) => ({
+      ...day,
+      snowCm: day.snowCm ?? fallback[index]?.snowCm ?? null,
+      rainMm: day.rainMm ?? fallback[index]?.rainMm ?? null,
+      gustKmh: day.gustKmh ?? gusts[index]?.gustKmh ?? null,
+    }));
+    const gustFrom: FallbackPost | undefined = gustPost
+      ? {
+          id: gustPost.id,
+          name: gustPost.name,
+          altM: gustPost.altM,
+          km: kmFrom(station, gustPost),
+        }
+      : stored?.bands[id]?.gustFrom;
     const column = (key: keyof SeasonDay): (number | null)[] =>
       patch(
         stored?.bands[id]?.[key] ?? gap,
@@ -243,13 +295,18 @@ export const extendSeason = (args: {
       snowCm: column('snowCm'),
       rainMm: column('rainMm'),
       gustKmh: column('gustKmh'),
+      ...(gustFrom ? { gustFrom } : {}),
     };
     bands[id] = band;
   }
 
   // Neige au sol : telle que mesurée à chaque poste, en fin de journée.
   const depths: SeasonDepth[] = [];
-  for (const { id } of station.weatherPosts ?? []) {
+  const depthPosts = [
+    ...(station.weatherPosts ?? []),
+    ...extras.filter(({ reads }) => reads.includes('depth')),
+  ];
+  for (const { id } of depthPosts) {
     const post = posts.find((item) => item.id === id);
     const before = stored?.depths.find((item) => item.id === id);
     const last = new Map<string, number>();
@@ -263,8 +320,19 @@ export const extendSeason = (args: {
       dates.map((date) => last.get(date) ?? null),
     );
     const named = post ?? before;
-    if (named && cm.some((value) => value !== null))
-      depths.push({ id, name: named.name, altM: named.altM, cm });
+    if (!named || cm.every((value) => value === null)) continue;
+    const km = !extras.some((extra) => extra.id === id)
+      ? undefined
+      : post
+        ? kmFrom(station, post)
+        : before?.km;
+    depths.push({
+      id,
+      name: named.name,
+      altM: named.altM,
+      ...(km === undefined ? {} : { km }),
+      cm,
+    });
   }
 
   return {

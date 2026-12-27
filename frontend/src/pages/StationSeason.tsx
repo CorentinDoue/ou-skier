@@ -6,6 +6,7 @@ import {
   seasonRange,
   seasonsAt,
   type BandId,
+  type FallbackPost,
   type SeasonBand,
   type SeasonDepth,
   type SeasonEvent,
@@ -59,8 +60,9 @@ const FAR_POST_M = 300;
 
 const total = (values: (number | null)[]): number =>
   Math.round(values.reduce<number>((sum, value) => sum + (value ?? 0), 0));
-const hasData = (values: (number | null)[]): boolean =>
-  values.some((value) => value !== null);
+/** Assez de jours mesurés pour tracer une courbe qui dise quelque chose. */
+const mostlyMeasured = (values: (number | null)[]): boolean =>
+  values.filter((value) => value !== null).length >= values.length / 3;
 
 const DOT: Record<SeasonEventKind, string> = {
   first: PERIOD_COLOR.snow,
@@ -227,7 +229,7 @@ const SeasonCharts = ({
           : formatDay(addDays(start, hover))}
       </p>
       <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
-        {depth && (
+        {depth ? (
           <TimeChart
             {...shared}
             title="Neige au sol mesurée"
@@ -248,6 +250,10 @@ const SeasonCharts = ({
               {depthSource(depth, band.altM)}
             </p>
           </TimeChart>
+        ) : (
+          <NotMeasured title="Neige au sol mesurée">
+            Aucun poste proche ne mesure la neige au sol.
+          </NotMeasured>
         )}
         <TimeChart
           {...shared}
@@ -296,7 +302,7 @@ const SeasonCharts = ({
             },
           ]}
         />
-        {hasData(band.gustKmh) && (
+        {mostlyMeasured(band.gustKmh) ? (
           <TimeChart
             {...shared}
             title="Rafales"
@@ -312,17 +318,58 @@ const SeasonCharts = ({
                 steps: GUST_STEPS,
               },
             ]}
-          />
+          >
+            {band.gustFrom && (
+              <p className="mt-1 text-xs text-base-content/70">
+                {gustSource(band.gustFrom, band.altM)}
+              </p>
+            )}
+          </TimeChart>
+        ) : (
+          <NotMeasured title="Rafales">
+            Aucun poste proche ne les relève à une altitude comparable.
+          </NotMeasured>
         )}
       </div>
     </section>
   );
 };
 
+/** À la place d'un graphique : la mesure n'existe pas, et la page le dit. */
+const NotMeasured = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) => (
+  <div>
+    <h3 className="text-xs font-medium">{title}</h3>
+    <p className="mt-2 rounded-box bg-base-200 p-3 text-xs text-base-content/70">
+      {children}
+    </p>
+  </div>
+);
+
+/** « Poste LA MASSE, 2800 m, à 16 km » */
+const postText = ({
+  name,
+  altM,
+  km,
+}: Pick<SeasonDepth, 'name' | 'altM' | 'km'>): string =>
+  `Poste ${name}, ${altM} m${km ? `, à ${km}\u00a0km` : ''}`;
+
+/** Poste de repli des rafales, et ce qu'il vaut pour l'altitude choisie. */
+const gustSource = (post: FallbackPost, altM: number): string => {
+  const gap = altM - post.altM;
+  if (Math.abs(gap) <= FAR_POST_M) return `${postText(post)}.`;
+  return `${postText(post)}, soit ${Math.abs(gap)} m plus ${gap > 0 ? 'bas : il y a en général plus' : 'haut : il y a en général moins'} de vent à ${altM} m.`;
+};
+
 /** D'où vient la hauteur, et ce qu'elle vaut pour l'altitude choisie. */
 const depthSource = (depth: SeasonDepth, altM: number): string => {
   const gap = altM - depth.altM;
-  const where = `Poste ${depth.name}, ${depth.altM} m`;
+  const where = postText(depth);
   if (Math.abs(gap) <= FAR_POST_M) return `${where}.`;
   return `${where}, soit ${Math.abs(gap)} m plus ${gap > 0 ? 'bas : il y a en général plus' : 'haut : il y a en général moins'} de neige à ${altM} m.`;
 };
@@ -337,7 +384,7 @@ const cutBefore = (data: StationSeason, today: string): StationSeason => {
       Object.entries(data.bands).map(([id, band]) => [
         id,
         {
-          altM: band.altM,
+          ...band,
           tMinC: cut(band.tMinC),
           tMaxC: cut(band.tMaxC),
           snowCm: cut(band.snowCm),
