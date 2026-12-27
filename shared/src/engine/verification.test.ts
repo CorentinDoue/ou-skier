@@ -73,6 +73,28 @@ describe('vérification d’une journée', () => {
     expect(records.snowCm).toBeUndefined();
   });
 
+  it('ne juge pas le soleil d’un poste à l’ombre du relief en hiver', () => {
+    const measured = post(1430, () => ({ tempC: -3, sunshineS: 0 }));
+    const records = verify([band(1430, {})], { ...measured, id: '74136005' });
+    expect(records.sunPct).toBeUndefined();
+    expect(records.tempC?.count).toBe(1);
+    expect(verify([band(1430, {})], measured).sunPct?.count).toBe(1);
+
+    const spring = '2026-03-20';
+    const inSpring = <T extends { time: string }>(hours: T[]): T[] =>
+      hours.map((hour) => ({ ...hour, time: hour.time.replace(DATE, spring) }));
+    const plan = band(1430, {});
+    const metrics = verifyDay({
+      date: spring,
+      leadDays: 1,
+      forecast: [{ ...plan, hours: inSpring(plan.hours) }],
+      posts: {
+        x: [{ ...measured, id: '74136005', hours: inSpring(measured.hours) }],
+      },
+    }).map((record) => record.metric);
+    expect(metrics).toContain('sunPct');
+  });
+
   it('ramène la température à l’altitude de la tranche', () => {
     const records = verify(
       [band(1900, {})],
@@ -156,7 +178,36 @@ describe('résumé', () => {
         '2026-12-01',
       ),
     ).toEqual([
-      { leadDays: 1, metric: 'tempC', count: 4, meanError: 1, bias: 0.5 },
+      {
+        calc: 'avant',
+        leadDays: 1,
+        metric: 'tempC',
+        count: 4,
+        meanError: 1,
+        bias: 0.5,
+      },
+    ]);
+  });
+
+  it('sépare les prévisions lues avant le calcul actuel', () => {
+    const record = (leadDays: number, error: number): VerificationRecord => ({
+      date: '2026-12-28',
+      leadDays,
+      metric: 'sunPct',
+      count: 1,
+      error,
+      absError: error,
+    });
+    // Pour le 28 : lues le 28, le 27 (calcul actuel) et le 26 (avant).
+    expect(
+      summarizeVerification(
+        [record(0, 5), record(1, 7), record(2, 40)],
+        '2026-12-01',
+      ).map(({ calc, leadDays, bias }) => [calc, leadDays, bias]),
+    ).toEqual([
+      ['actuel', 0, 5],
+      ['actuel', 1, 7],
+      ['avant', 2, 40],
     ]);
   });
 });

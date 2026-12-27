@@ -82,8 +82,22 @@ describe('vérification des prévisions archivées', () => {
       ['2026-12-20', 1, -2],
     ]);
     expect(await recentVerification(storage, NOW)).toEqual([
-      { leadDays: 0, metric: 'tempC', count: 2, meanError: 1.5, bias: -0.5 },
-      { leadDays: 1, metric: 'tempC', count: 1, meanError: 2, bias: -2 },
+      {
+        calc: 'avant',
+        leadDays: 0,
+        metric: 'tempC',
+        count: 2,
+        meanError: 1.5,
+        bias: -0.5,
+      },
+      {
+        calc: 'avant',
+        leadDays: 1,
+        metric: 'tempC',
+        count: 1,
+        meanError: 2,
+        bias: -2,
+      },
     ]);
   });
 
