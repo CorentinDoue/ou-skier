@@ -33,9 +33,9 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  ChartLegend,
   SERIES,
   STICKY_LEFT,
+  HoverText,
   TimeChart,
   onHourlyAxis,
   type ChartSeries,
@@ -303,7 +303,7 @@ const SeriesCharts = ({
         style={view ? ({ '--view': `${view}px` } as CSSProperties) : undefined}
       >
         <div
-          className="grid grid-cols-1 gap-y-5"
+          className="grid grid-cols-1 gap-y-3"
           style={wide ? undefined : { width: SCROLL_WIDTH_PX }}
         >
           <TimeChart
@@ -346,11 +346,13 @@ const SeriesCharts = ({
                 />
               </div>
             )}
-            <p className="mb-2 min-h-8 text-xs text-base-content/70">
-              {hover === null
-                ? 'Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs.'
-                : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
-            </p>
+            <HoverText
+              className="mb-1"
+              idle="Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs."
+            >
+              {hover !== null &&
+                `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
+            </HoverText>
           </div>
           <WeatherStrip
             {...shared}
@@ -380,6 +382,7 @@ const SeriesCharts = ({
             title="Chutes de neige"
             unit="cm par heure"
             emptyLabel="Pas de chute de neige sur la période"
+            legend={SNOW_LEGEND}
             series={[
               {
                 label: 'Neige',
@@ -389,9 +392,7 @@ const SeriesCharts = ({
                 barColor: SNOW_INTENSITY,
               },
             ]}
-          >
-            <ChartLegend items={SNOW_LEGEND} />
-          </TimeChart>
+          />
           <TimeChart
             {...shared}
             {...size}
@@ -447,6 +448,7 @@ const SeriesCharts = ({
             title="Pluie"
             unit="mm par heure"
             emptyLabel="Pas de pluie sur la période"
+            legend={RAIN_LEGEND}
             series={[
               {
                 label: 'Pluie',
@@ -456,9 +458,7 @@ const SeriesCharts = ({
                 barColor: RAIN_INTENSITY,
               },
             ]}
-          >
-            <ChartLegend items={RAIN_LEGEND} />
-          </TimeChart>
+          />
         </div>
       </div>
     </Card>

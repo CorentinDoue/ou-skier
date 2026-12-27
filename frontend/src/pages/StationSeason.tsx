@@ -25,8 +25,8 @@ import {
   WIND_ZONES,
 } from '../chartScales';
 import {
-  ChartLegend,
   SERIES,
+  HoverText,
   TimeChart,
   gradientColor,
 } from '../components/charts';
@@ -232,12 +232,13 @@ const SeasonCharts = ({
   return (
     <section className="card bg-base-100 p-4 shadow-card text-sm">
       <h2 className="card-heading mb-1">Jour par jour</h2>
-      <p className="mb-3 text-xs text-base-content/70">
-        {hover === null
-          ? 'Touchez un graphique pour lire une journée.'
-          : formatDay(addDays(start, hover))}
-      </p>
-      <div className="grid grid-cols-1 gap-y-5">
+      <HoverText
+        className="mb-2"
+        idle="Touchez un graphique pour lire une journée."
+      >
+        {hover !== null && formatDay(addDays(start, hover))}
+      </HoverText>
+      <div className="grid grid-cols-1 gap-y-3">
         {depth ? (
           <TimeChart
             {...shared}
@@ -269,6 +270,7 @@ const SeasonCharts = ({
           title="Neige tombée"
           unit="cm par jour"
           emptyLabel="Pas de neige sur la période"
+          legend={DAY_SNOW_LEGEND}
           series={[
             {
               label: 'Neige',
@@ -278,9 +280,7 @@ const SeasonCharts = ({
               barColor: DAY_SNOW,
             },
           ]}
-        >
-          <ChartLegend items={DAY_SNOW_LEGEND} />
-        </TimeChart>
+        />
         <TimeChart
           {...shared}
           title="Pluie"
@@ -354,9 +354,7 @@ const NotMeasured = ({
 }) => (
   <div>
     <h3 className="text-xs font-medium">{title}</h3>
-    <p className="mt-2 rounded-box bg-base-200 p-3 text-xs text-base-content/70">
-      {children}
-    </p>
+    <p className="mt-1 text-xs text-base-content/70">{children}</p>
   </div>
 );
 
@@ -476,11 +474,12 @@ const SeasonContent = ({
             />
           )}
         </div>
-        <p className="mb-2 min-h-8 text-xs text-base-content/70">
-          {!hovered
-            ? 'Touchez une période pour en lire le détail.'
-            : periodText(data.start, band, hovered)}
-        </p>
+        <HoverText
+          className="mb-2 min-h-8 lg:min-h-4"
+          idle="Touchez une période pour en lire le détail."
+        >
+          {hovered && periodText(data.start, band, hovered)}
+        </HoverText>
         <SeasonStrip
           band={band}
           periods={periods}

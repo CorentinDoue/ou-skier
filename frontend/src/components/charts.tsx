@@ -1,3 +1,4 @@
+import { useWideScreen } from '../hooks';
 import {
   useId,
   useLayoutEffect,
@@ -129,14 +130,22 @@ export const gradientColor =
 export const STICKY_LEFT =
   'sticky left-0 w-[var(--view,100%)] lg:static lg:w-auto';
 
+export interface LegendItem {
+  color: string;
+  label: string;
+}
+
 /** Légende d'un graphique : pastilles de couleur et leur sens. */
 export const ChartLegend = ({
   items,
+  inline = false,
 }: {
-  items: { color: string; label: string }[];
+  items: LegendItem[];
+  /** Sur la ligne du titre, plutôt que sous le graphique */
+  inline?: boolean;
 }) => (
   <div
-    className={`mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-base-content/70 ${STICKY_LEFT}`}
+    className={`${inline ? 'mr-auto' : 'mt-1'} flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-base-content/70 ${STICKY_LEFT}`}
   >
     {items.map((item) => (
       <span key={item.label} className="flex items-center gap-1">
@@ -201,10 +210,39 @@ export const axisNumber = (value: number): string =>
   // Un cumul de pas décimaux peut finir juste sous zéro : jamais de « −0 ».
   AXIS.format(Math.round(value * 10) / 10 || 0).replace('-', '−');
 
+/** Place de la plus longue valeur d'une courbe, en caractères. */
+const valueWidth = (values: (number | null)[]): number =>
+  Math.max(
+    0,
+    ...values.map((value) => (value === null ? 0 : axisNumber(value).length)),
+  );
+
+/**
+ * Consigne, remplacée au survol par ce qu'il montre. Les deux partagent la même
+ * place : ce qui suit ne bouge pas quand l'une prend celle de l'autre.
+ */
+export const HoverText = ({
+  idle,
+  children,
+  className = '',
+}: {
+  idle: string;
+  /** Texte du survol ; absent, la consigne s'affiche */
+  children?: ReactNode;
+  className?: string;
+}) => (
+  <p className={`grid text-xs text-base-content/70 ${className}`}>
+    <span className={`[grid-area:1/1] ${children ? 'invisible' : ''}`}>
+      {idle}
+    </span>
+    {children && <span className="[grid-area:1/1]">{children}</span>}
+  </p>
+);
+
 /** Largeur supposée le temps de mesurer la vraie (px). */
 const WIDTH = 360;
 /** Hauteur fixe (px) : elle ne dépend pas de la largeur mesurée. */
-const HEIGHT = 150;
+const HEIGHT = 116;
 const FONT_SIZE = 11;
 
 /**
@@ -260,6 +298,7 @@ export const TimeChart = ({
   onHover,
   includeZero = false,
   zones,
+  legend,
   emptyLabel,
   pixelWidth,
   axisWidth,
@@ -291,6 +330,8 @@ export const TimeChart = ({
   emptyLabel?: string;
   /** Zones de fond (plages de valeurs), légendées sous le graphique */
   zones?: ChartZone[];
+  /** Légende des couleurs, quand il n'y a pas de zones */
+  legend?: LegendItem[];
   children?: ReactNode;
 }) => {
   const gradientId = useId();
@@ -300,11 +341,21 @@ export const TimeChart = ({
   const H = HEIGHT;
   // Le bandeau météo va jusqu'au bord droit : un graphique aligné dessus aussi.
   const aligned = pixelWidth !== undefined || axisWidth !== undefined;
+  // Large, la légende tient à côté du titre : une ligne de moins par graphique.
+  const wide = useWideScreen();
+  const inlineLegend = wide && axisWidth !== undefined;
+  const legendItems =
+    zones?.map((zone) => ({
+      color: zone.swatch ?? zone.color,
+      label: zone.label,
+    })) ??
+    legend ??
+    [];
   const pad = {
     left: axisWidth ?? (aligned ? 72 : 40),
     right: aligned ? 0 : 6,
-    top: 10,
-    bottom: 20,
+    top: 6,
+    bottom: 18,
   };
   const all = series.flatMap((item) =>
     item.values.filter((value): value is number => value !== null),
@@ -397,11 +448,14 @@ export const TimeChart = ({
         {title}{' '}
         <span className="font-normal text-base-content/70">({unit})</span>
       </span>
+      {legendItems.length > 0 && inlineLegend && !empty && (
+        <ChartLegend items={legendItems} inline />
+      )}
       <span className="flex min-h-4 gap-3 text-base-content/70">
-        {/* Une seule courbe : le titre la nomme, sa pastille n'apprend rien
+        {/* La place des valeurs est toujours prise : rien ne bouge au survol.
+            Une seule courbe : le titre la nomme, sa pastille n'apprend rien
             tant qu'aucune valeur ne la suit. */}
-        {(series.length > 1 || hover !== null) &&
-          !empty &&
+        {!empty &&
           series.map((item) => {
             const value = hover === null ? null : item.values[hover];
             const last = [...item.values].reverse().find((v) => v !== null);
@@ -409,7 +463,10 @@ export const TimeChart = ({
               ? stepColor(item.steps, value ?? last ?? 0)
               : item.color;
             return (
-              <span key={item.label} className="flex items-center gap-1">
+              <span
+                key={item.label}
+                className={`flex items-center gap-1 ${series.length === 1 && hover === null ? 'invisible' : ''}`}
+              >
                 {item.dashed ? (
                   // Mêmes tirets que la courbe : si court, un contour pointillé
                   // serait dessiné plein.
@@ -426,11 +483,12 @@ export const TimeChart = ({
                   />
                 )}
                 {series.length > 1 && item.label}
-                {value !== null && value !== undefined && (
-                  <span className="font-semibold tabular-nums text-base-content">
-                    {axisNumber(value)}
-                  </span>
-                )}
+                <span
+                  className="text-right font-semibold tabular-nums text-base-content"
+                  style={{ minWidth: `${valueWidth(item.values)}ch` }}
+                >
+                  {value !== null && value !== undefined && axisNumber(value)}
+                </span>
               </span>
             );
           })}
@@ -649,13 +707,8 @@ export const TimeChart = ({
             ) : null;
           })}
       </svg>
-      {zones && zones.length > 0 && (
-        <ChartLegend
-          items={zones.map((zone) => ({
-            color: zone.swatch ?? zone.color,
-            label: zone.label,
-          }))}
-        />
+      {legendItems.length > 0 && !inlineLegend && (
+        <ChartLegend items={legendItems} />
       )}
       {children}
     </figure>

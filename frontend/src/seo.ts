@@ -93,6 +93,7 @@ export const stationIntro = (station: Station): string => {
     `Où skier note chaque jour les conditions ${station.at} (${station.massif}) en ${practicesOf(station)}.`,
     ...heights,
     station.note,
+    'La fiche retrace aussi la saison, depuis le 1er octobre : première neige, chutes, pluie et redoux, d’après les relevés de Météo-France.',
   ].join(' ');
 };
 

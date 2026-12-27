@@ -28,7 +28,7 @@ export const SOURCES: DataSource[] = [
   },
   {
     id: 'meteo-france-obs',
-    what: 'Relevés des postes',
+    what: 'Relevés des postes et historique de saison',
     name: 'Météo-France',
     url: 'https://meteo.data.gouv.fr/',
     licence: LICENCE_OUVERTE,
