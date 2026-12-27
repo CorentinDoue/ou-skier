@@ -8,6 +8,9 @@ origins: "<b>pnpm origins</b><br><small>à la main, sur le poste de dev :<br>tab
 tuiles: "<b>OpenStreetMap</b><br><small>tuiles du fond de carte</small>"
 scheduler: "<b>EventBridge</b><br><small>réveil horaire</small>"
 collect: "<b>Lambda collect</b><br><small>lit les sources échues<br>calcule les notes</small>"
+alarme: "<b>Alarme CloudWatch</b><br><small>aucune collecte réussie<br>en 2 h 30</small>"
+sujet: "<b>Sujet SNS</b><br><small>panne, puis reprise</small>"
+mail: "<b>E-mail d'alerte</b><br><small>détail : alerte.png</small>"
 priv: "<b>S3 privé</b><br><small>raw/ · latest/ · state/</small>" { shape: cylinder }
 pub: "<b>S3 public</b><br><small>data/forecast.json<br>data/map.json<br>data/stations/*.json</small>" { shape: cylinder }
 site: "<b>S3 site</b><br><small>page statique<br>origins.json (temps de route)</small>" { shape: cylinder }
@@ -25,6 +28,9 @@ pwa -> tuiles
 collect -> meteofrance: "lit"
 collect -> priv: "lectures, état"
 collect -> pub: "publie"
+collect -> alarme: "réussites"
+alarme -> sujet
+sujet -> mail: "prévient"
 cdn -> pub
 cdn -> site
 pwa -> cdn: "fichiers statiques"
@@ -40,6 +46,8 @@ Sources: "Sources externes" {
 AWS: "AWS (eu-north-1) — aucune API, aucun calcul déclenché par la page" {
   scheduler
   collect
+  alarme
+  sujet
   priv
   pub
   site

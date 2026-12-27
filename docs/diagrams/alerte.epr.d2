@@ -1,0 +1,23 @@
+# Alerte par e-mail quand la collecte échoue (infra/alert.ts, prod seulement)
+scheduler: "<b>EventBridge</b><br><small>réveil horaire</small>"
+collect: "<b>Lambda collect</b><br><small>en échec dès qu'une<br>seule source l'est</small>"
+metriques: "<b>Métriques Lambda</b><br><small>réussites =<br>Invocations − Errors</small>"
+alarme: "<b>Alarme CloudWatch</b><br><small>moins d'une réussite<br>en 2 h 30</small>"
+sujet: "<b>Sujet SNS</b><br><small>abonnement e-mail confirmé<br>adresse : secret SST AlertEmail</small>"
+panne: "<b>E-mail d'alerte</b><br><small>un seul, même si<br>la panne dure</small>"
+reprise: "<b>E-mail de reprise</b><br><small>la collecte<br>réussit à nouveau</small>"
+
+scheduler -> collect: "lance"
+collect -> metriques: "compte"
+metriques -> alarme: "évalue"
+alarme -> sujet: "change d'état"
+sujet -> panne: "en panne"
+sujet -> reprise: "rétablie"
+
+AWS: "AWS (eu-north-1)" {
+  scheduler
+  collect
+  metriques
+  alarme
+  sujet
+}

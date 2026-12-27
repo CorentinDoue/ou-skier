@@ -60,6 +60,9 @@ En bref :
   échéance, calcule les notes et publie sur S3 `data/forecast.json` (notes),
   `data/stations/<id>.json` (fiche détaillée : séries horaires, jours écoulés,
   relevés) et `data/map.json` (couches de la carte).
+- Si la collecte échoue deux fois de suite, ou ne se lance plus, un e-mail
+  prévient (`infra/alert.ts`). Voir
+  [docs/mises-a-jour.md](docs/mises-a-jour.md#alerte-en-cas-déchec).
 - La page ne charge que des fichiers statiques via CloudFront. Il n'y a ni
   API ni URL de fonction : rien de coûteux ne peut être déclenché depuis le
   navigateur.

@@ -45,6 +45,19 @@ Lire le [README](README.md) pour le principe et les commandes.
   Copier les images retenues dans `docs/captures/`, les lier par
   `raw.githubusercontent.com/…/<commit>/…`, puis les retirer dans un commit
   suivant : elles restent visibles par leur commit.
+- **Schéma Épure dans les PR.** Une PR qui change l'architecture (ressource
+  AWS, source, échange entre composants) ou introduit un flux complexe à
+  expliquer contient un schéma [Épure](https://github.com/theodo-group/epure).
+  Mettre à jour ceux de `docs/diagrams/` que le changement rend faux, et en
+  créer un dédié si le flux ne se lit pas sur eux. Valider avec
+  `npx -y @theodo-group/epure validate <fichier>.epr.d2`, puis `fmt`, puis
+  `pnpm fix:format` (Prettier a le dernier mot sur le JSON). Régénérer le
+  `.png` (commande dans le README) et le regarder : rien de coupé ni de
+  superposé, et lisible à la largeur d'une PR. Committer les trois fichiers
+  (`.epr.d2`, `.epr.layout.json`, `.png`), les lier depuis la doc concernée et afficher l'image dans la
+  description de la PR par `raw.githubusercontent.com/…/<commit>/…`. Le dépôt
+  est public : ni adresse e-mail, ni secret, ni identifiant de compte. Pas de
+  schéma pour un changement que le texte suffit à expliquer.
 
 <!-- BEGIN AWS Agent Toolkit rules -->
 
