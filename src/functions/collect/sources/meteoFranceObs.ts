@@ -1,7 +1,9 @@
 import {
   addDays,
+  dropDepthSpikes,
   parisDate,
   parisParts,
+  type MeasuredDepth,
   type ObservedHour,
   type SnowPoint,
   type Station,
@@ -55,7 +57,8 @@ export const toParisTime = (stamp: string): string => {
 /**
  * Lit un fichier horaire ligne à ligne (il fait plusieurs centaines de Mo une
  * fois décompressé). Garde les séries des postes demandés sur la période, et
- * la dernière hauteur de neige de chaque poste de montagne.
+ * la dernière hauteur de neige de chaque poste de montagne. Les hauteurs
+ * aberrantes sont écartées ici, avant que quoi que ce soit ne s'en serve.
  */
 export const readPosts = async (
   lines: AsyncIterable<string>,
@@ -67,7 +70,14 @@ export const readPosts = async (
   snowPoints: Map<string, SnowPoint>;
 }> => {
   const posts = new Map<string, WeatherPostSeries>();
-  const snowPoints = new Map<string, SnowPoint>();
+  /** Postes de montagne, et leurs hauteurs de neige récentes */
+  const mountain = new Map<
+    string,
+    {
+      post: Pick<SnowPoint, 'name' | 'lat' | 'lon' | 'altM'>;
+      depths: MeasuredDepth[];
+    }
+  >();
   let columns: Record<string, number> | undefined;
   let stampColumn = 5;
   const earliest = fromStamp < snowFromStamp ? fromStamp : snowFromStamp;
@@ -108,18 +118,12 @@ export const readPosts = async (
       lat !== undefined &&
       lon !== undefined
     ) {
-      const known = snowPoints.get(id);
-      if (!known || time > known.time) {
-        snowPoints.set(id, {
-          name,
-          lat,
-          lon,
-          altM,
-          depthCm: snowDepthCm,
-          time,
-          kind: 'post',
-        });
-      }
+      const known = mountain.get(id) ?? {
+        post: { name, lat, lon, altM },
+        depths: [],
+      };
+      known.depths.push({ time, cm: snowDepthCm });
+      mountain.set(id, known);
     }
     if (!wanted) continue;
 
@@ -152,6 +156,31 @@ export const readPosts = async (
   }
   for (const post of posts.values()) {
     post.hours.sort((a, b) => a.time.localeCompare(b.time));
+    const sure = new Set(
+      dropDepthSpikes(
+        post.hours.flatMap((hour) =>
+          hour.snowDepthCm === undefined
+            ? []
+            : [{ time: hour.time, cm: hour.snowDepthCm }],
+        ),
+      ).map((item) => item.time),
+    );
+    for (const hour of post.hours) {
+      if (!sure.has(hour.time)) delete hour.snowDepthCm;
+    }
+  }
+  const snowPoints = new Map<string, SnowPoint>();
+  for (const [id, { post, depths }] of mountain) {
+    depths.sort((a, b) => a.time.localeCompare(b.time));
+    const last = dropDepthSpikes(depths).at(-1);
+    if (last) {
+      snowPoints.set(id, {
+        ...post,
+        depthCm: last.cm,
+        time: last.time,
+        kind: 'post',
+      });
+    }
   }
   return { posts, snowPoints };
 };

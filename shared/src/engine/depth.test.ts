@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HourlyInput } from '../types';
-import { trackDepth, type MeasuredDepth } from './depth';
+import { dropDepthSpikes, trackDepth, type MeasuredDepth } from './depth';
 import { simulateSnowpack } from './snowpack';
 
 const pad = (value: number): string => String(value).padStart(2, '0');
@@ -53,5 +53,61 @@ describe('suivi de la hauteur de neige', () => {
     expect(trackDepth(hours, snow, observed, measured)).toEqual(
       trackDepth(hours, snow, observed),
     );
+  });
+});
+
+describe('tri des hauteurs aberrantes', () => {
+  const series = (...cms: number[]): MeasuredDepth[] =>
+    cms.map((cm, index) => ({ time: hours[index]!.time, cm }));
+  const values = (measured: MeasuredDepth[]): number[] =>
+    dropDepthSpikes(measured).map((item) => item.cm);
+
+  it('garde stable la hauteur malgré le pic vu à Chamrousse', () => {
+    // 83, 136 puis 86 cm affichés le 20 décembre vers 14 h.
+    const measured = series(
+      ...Array.from({ length: 78 }, (_, index) =>
+        index < 60 ? 83 : index === 60 ? 136 : 86,
+      ),
+    );
+    const reference = { cm: 86, date: '2026-12-19' };
+    const spiky = trackDepth(hours, snow, reference, measured);
+    const clean = trackDepth(hours, snow, reference, dropDepthSpikes(measured));
+    expect(spiky[60]).toBe(136);
+    expect(clean[60]).toBe(83);
+    expect(Math.max(...(clean.slice(0, 78) as number[]))).toBe(86);
+  });
+
+  it('ne reporte pas une dernière mesure fausse sur la prévision', () => {
+    const steady = Array.from({ length: 77 }, () => 80);
+    const spiky = series(...steady, 133);
+    expect(dropDepthSpikes(spiky)).toEqual(series(...steady));
+    // Une mesure qui tombe à zéro aussi.
+    expect(dropDepthSpikes(series(...steady, 0))).toEqual(series(...steady));
+  });
+
+  it('écarte une première mesure fausse et un pic de plusieurs heures', () => {
+    expect(values(series(140, 80, 80, 81, 81, 81))).toEqual([
+      80, 80, 81, 81, 81,
+    ]);
+    expect(values(series(80, 80, 80, 130, 131, 129, 82, 82))).toEqual([
+      80, 80, 80, 82, 82,
+    ]);
+  });
+
+  it('garde une vraie grosse chute de neige', () => {
+    // Relevé des Aiguilles Rouges, 11 février 2026 de 13 h à 23 h UTC.
+    const storm = series(88, 94, 88, 113, 130, 129, 125, 121, 124, 141, 148);
+    expect(dropDepthSpikes(storm)).toEqual(storm);
+    // Même en toute fin de série, une chute continue de 10 cm par heure.
+    const falling = series(50, 50, 50, 60, 70, 80, 90, 100);
+    expect(dropDepthSpikes(falling)).toEqual(falling);
+  });
+
+  it('accepte un écart plus grand après une longue absence de mesure', () => {
+    const daily = [0, 24, 48].map((index, day) => ({
+      time: hours[index]!.time,
+      cm: 60 + day * 50,
+    }));
+    expect(dropDepthSpikes(daily)).toEqual(daily);
   });
 });
