@@ -74,14 +74,6 @@ export const SeasonStrip = ({
       className: 'text-violet-700',
       value: (from, to) => total(band.rainMm, from, to),
     },
-    {
-      label: 'Jours sans gel',
-      short: 'Sans gel',
-      className: 'text-base-content',
-      value: (from, to) =>
-        band.tMinC.slice(from, to).filter((min) => min !== null && min > 0)
-          .length,
-    },
   ];
   const cells = months.map((month, at) => ({
     ...month,
