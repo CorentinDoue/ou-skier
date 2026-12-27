@@ -63,6 +63,13 @@ export const frontend = new sst.aws.StaticSite('Frontend', {
         files: ['assets/**', 'workbox-*.js'],
         cacheControl: 'max-age=31536000,public,immutable',
       },
+      {
+        // SST ne connaît pas `.md` et l'enverrait en fichier binaire, qu'un
+        // navigateur télécharge au lieu de l'afficher.
+        files: 'skill.md',
+        cacheControl: 'max-age=0,no-cache,must-revalidate',
+        contentType: 'text/markdown;charset=UTF-8',
+      },
     ],
   },
 });
