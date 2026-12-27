@@ -18,6 +18,7 @@ const band: BandDay = {
   altM: 2000,
   surface: 'powder',
   powderCm: 40,
+  coldCm: 0,
   drift: 0,
   wetness: 0,
   snow24hCm: 20,

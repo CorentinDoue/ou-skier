@@ -31,6 +31,7 @@ const BAND: BandDay = {
   avalancheRisk: 2,
   surface: 'packed',
   powderCm: 10,
+  coldCm: 0,
   drift: 0,
   wetness: 0,
   snow24hCm: 0,
