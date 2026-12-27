@@ -186,13 +186,13 @@ const StationItem = ({
             {station.name}
           </Link>
         </h3>
-        <p className="truncate text-xs text-base-content/70">
+        <p className="text-xs text-base-content/70">
           {driveMin !== undefined && (
-            <span className="font-medium text-base-content">
+            <span className="font-medium whitespace-nowrap text-base-content">
               {formatDrive(driveMin)}
             </span>
           )}
-          {driveMin !== undefined && ' · '}
+          {driveMin !== undefined && '\u00a0· '}
           {station.massif}
         </p>
       </div>

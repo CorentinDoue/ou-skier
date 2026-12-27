@@ -285,29 +285,33 @@ export const SlotStrip = ({
 }) => {
   if (!day.slots || day.slots.length === 0) return null;
   return (
-    <div className="mt-2 grid grid-cols-3 gap-1.5">
-      {day.slots.map((slot, index) => (
-        <div
-          key={slot.window[0]}
-          className="tile flex items-center justify-between gap-1 px-2 py-1"
-        >
-          <span className="text-xs">{formatWindow(slot.window)}</span>
-          <ScoreBadge
-            score={slot.practices[practice]?.score}
-            size="sm"
-            why={whyOf(
-              station,
-              practice,
-              {
-                ...day,
-                practices: slot.practices,
-                bands: withDayRisk(slot.bands, day),
-              },
-              { slot: index, window: slot.window },
-            )}
-          />
-        </div>
-      ))}
+    // Sous 320 px de large (téléphone de 360 px), la note passe sous l'heure :
+    // côte à côte, elle sortirait de sa case.
+    <div className="@container mt-2">
+      <div className="grid grid-cols-3 gap-1.5">
+        {day.slots.map((slot, index) => (
+          <div
+            key={slot.window[0]}
+            className="tile flex items-center justify-between gap-1 px-2 py-1 @max-xs:flex-col"
+          >
+            <span className="text-xs">{formatWindow(slot.window)}</span>
+            <ScoreBadge
+              score={slot.practices[practice]?.score}
+              size="sm"
+              why={whyOf(
+                station,
+                practice,
+                {
+                  ...day,
+                  practices: slot.practices,
+                  bands: withDayRisk(slot.bands, day),
+                },
+                { slot: index, window: slot.window },
+              )}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 };

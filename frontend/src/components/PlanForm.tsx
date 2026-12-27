@@ -151,13 +151,13 @@ const Fields = ({
             ))}
         </select>
       </div>
-      <fieldset>
+      <fieldset className="@container">
         <legend className="sr-only">Créneaux</legend>
         <div className="grid grid-cols-3 gap-1.5">
           {SLOT_SHORT.map((label, slot) => (
             <label
               key={label}
-              className="tile flex min-h-14 cursor-pointer items-center gap-2 px-2.5 py-1.5 has-checked:bg-primary/12 has-disabled:cursor-not-allowed has-disabled:opacity-50"
+              className="tile flex min-h-14 cursor-pointer items-center gap-2 px-2.5 py-1.5 @max-xs:flex-col @max-xs:gap-1 has-checked:bg-primary/12 has-disabled:cursor-not-allowed has-disabled:opacity-50"
             >
               <input
                 type="checkbox"
