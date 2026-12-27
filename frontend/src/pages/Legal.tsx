@@ -55,9 +55,10 @@ export const LegalPage = () => (
         <p>
           Le site n’a ni compte, ni cookie, ni mesure d’audience. Vos réglages
           restent dans votre navigateur et ne sont jamais envoyés au site :
-          points de départ, discipline préférée, stations favorites et sorties
-          du planning. Effacer les données du site dans le navigateur les
-          supprime.
+          points de départ, discipline préférée, stations favorites, sorties du
+          planning, et le jour de votre première visite, pour ne proposer qu’une
+          fois d’installer l’application. Effacer les données du site dans le
+          navigateur les supprime.
         </p>
         <p>
           Pour afficher une page, l’hébergeur reçoit votre adresse IP, comme

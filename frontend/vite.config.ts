@@ -14,7 +14,7 @@ export default defineConfig({
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Où skier',
-        short_name: 'Ski',
+        short_name: 'Où skier',
         description: 'Où skier, quel jour, et pour quelle pratique',
         lang: 'fr',
         display: 'standalone',

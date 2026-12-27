@@ -283,6 +283,34 @@ export const ExternalIcon = ({ size = 16 }: { size?: number }) => (
   </UiGlyph>
 );
 
+/** Partager, tel que l'iPhone le dessine : une flèche sort d'un carré. */
+export const ShareIcon = () => (
+  <UiGlyph>
+    <path d="M12 15V3.5M8 7l4-4 4 4M8 10.5H5.5v10h13v-10H16" />
+  </UiGlyph>
+);
+
+/** Menu d'un navigateur : trois points. */
+export const MenuDotsIcon = () => (
+  <UiGlyph>
+    <path strokeWidth="3.5" d="M12 5h.01M12 12h.01M12 19h.01" />
+  </UiGlyph>
+);
+
+/** Ajouter à l'écran d'accueil : un plus dans un carré. */
+export const AddToHomeIcon = () => (
+  <UiGlyph>
+    <rect x="4" y="4" width="16" height="16" rx="3.5" />
+    <path d="M12 8.5v7M8.5 12h7" />
+  </UiGlyph>
+);
+
+export const CheckIcon = () => (
+  <UiGlyph>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </UiGlyph>
+);
+
 export const SearchIcon = () => (
   <UiGlyph size={18}>
     <circle cx="11" cy="11" r="6.5" />

@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { formatAgo } from '../format';
 import { readAt, staleWarning } from '../freshness';
 import { useNow, useOnline, useReplayed, useVersionTimeline } from '../hooks';
+import { useInstallBrowser } from '../installStore';
 import { navSearch, parentOf, sectionOf, type Section } from '../navigation';
 import { versionTimeline } from '../replay';
 import { usePrefs } from '../prefs';
@@ -184,7 +185,8 @@ const Navbar = ({
 const Footer = () => {
   const timeline = useVersionTimeline();
   const { href } = useLocation();
-  const { openHelp } = useDialogs();
+  const { openHelp, openInstall } = useDialogs();
+  const installable = useInstallBrowser() !== undefined;
   return (
     <footer className="footer gap-x-6 gap-y-2 px-4 pb-4 text-xs text-base-content/70 sm:flex sm:flex-row">
       <button
@@ -211,6 +213,16 @@ const Footer = () => {
       >
         Revoir les prévisions passées
       </Link>
+      {installable && (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={(event) => openInstall(event.currentTarget)}
+          className="link min-h-6"
+        >
+          Installer l’application
+        </button>
+      )}
       <Link to="/mentions-legales" className="link min-h-6">
         Mentions légales
       </Link>
