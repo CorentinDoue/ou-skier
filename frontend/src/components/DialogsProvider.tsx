@@ -28,7 +28,7 @@ import { WhyTip } from './WhyTip';
 
 type DialogId = 'why' | 'help' | 'departure' | 'plan' | 'install';
 
-/** Durée d'affichage de la confirmation (départ changé, sortie ajoutée). */
+/** Durée d'affichage d'une confirmation (départ changé, sortie ajoutée…). */
 const TOAST_MS = 3000;
 
 /**
@@ -75,6 +75,12 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
     setTip(undefined);
   }, []);
 
+  // Une fois la feuille fermée : tant qu'elle est ouverte, le reste de la
+  // page est inerte et l'annonce ne serait pas lue.
+  const announce = useCallback((text: string): void => {
+    setTimeout(() => setToast({ text }), 100);
+  }, []);
+
   const dialogs = useMemo<Dialogs>(() => {
     const show = (id: DialogId, from: HTMLElement): void => {
       setTrigger(from);
@@ -107,8 +113,9 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
         }, TIP_DELAY_MS);
       },
       hideTip,
+      announce,
     };
-  }, [hideTip, browser]);
+  }, [hideTip, browser, announce]);
 
   const offerInstall = useCallback(() => {
     if (!browser) return;
@@ -140,11 +147,6 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Une fois la feuille fermée : tant qu'elle est ouverte, le reste de la
-  // page est inerte et l'annonce ne serait pas lue.
-  const announce = (text: string): void => {
-    setTimeout(() => setToast({ text }), 100);
-  };
   const choose = (departure: Departure): void => {
     setOrigin(departure);
     close();

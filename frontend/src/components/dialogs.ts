@@ -24,6 +24,8 @@ export interface Dialogs {
    */
   showTip: (details: WhyDetails, anchor: HTMLElement, hint?: string) => void;
   hideTip: () => void;
+  /** Confirmation brève, en haut de l'écran */
+  announce: (text: string) => void;
 }
 
 const nothing = (): void => undefined;
@@ -36,6 +38,7 @@ export const DialogsContext = createContext<Dialogs>({
   openInstall: nothing,
   showTip: nothing,
   hideTip: nothing,
+  announce: nothing,
 });
 
 export const useDialogs = () => useContext(DialogsContext);

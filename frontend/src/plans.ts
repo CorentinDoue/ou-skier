@@ -599,14 +599,29 @@ export const alternativesTo = (
   ];
 };
 
-/** Tout ce que le planning dit d'une sortie à venir. */
-export interface PlanReview {
+/** Conditions annoncées maintenant pour une sortie. */
+export interface PlanConditions {
   /**
-   * Conditions annoncées maintenant : celles des créneaux choisis, ou de la
-   * journée entière tant que le jour n'est pas détaillé.
+   * Celles des créneaux choisis, ou de la journée entière tant que le jour
+   * n'est pas détaillé.
    */
   day: DayForecast | undefined;
   detailed: boolean;
+}
+
+export const planConditions = (
+  plan: PlanChoice,
+  forecast: Forecast,
+): PlanConditions => {
+  const detail = dayOf(forecastAtSlots(forecast, plan.date, plan.slots), plan);
+  return {
+    day: detail ?? dayOf(forecast, plan),
+    detailed: detail?.practices[plan.practice] !== undefined,
+  };
+};
+
+/** Tout ce que le planning dit d'une sortie à venir. */
+export interface PlanReview extends PlanConditions {
   /** Absente sans repère, ou tant que les prévisions sont les mêmes */
   evolution?: Evolution;
   /**
@@ -623,8 +638,7 @@ export const reviewPlan = (
   origin: Departure,
   now: Date,
 ): PlanReview => {
-  const { date, slots, practice, baseline } = plan;
-  const detail = dayOf(forecastAtSlots(forecast, date, slots), plan);
+  const { baseline } = plan;
   const latest = baselineOf(forecast, plan);
   // Comparer ce qui est comparable : des créneaux à des créneaux, sinon la
   // journée à la journée.
@@ -635,8 +649,7 @@ export const reviewPlan = (
         ? ([baseline.slots, latest.slots] as const)
         : ([baseline.day, latest.day] as const);
   return {
-    day: detail ?? dayOf(forecast, plan),
-    detailed: detail?.practices[practice] !== undefined,
+    ...planConditions(plan, forecast),
     ...(pair ? { evolution: compareOutlooks(...pair) } : {}),
     comparesWholeDay: Boolean(latest?.slots && !baseline?.slots),
     alternatives: alternativesTo(plan, forecast, origin, now),

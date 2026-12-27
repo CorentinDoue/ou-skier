@@ -1,6 +1,15 @@
-import { STATIONS_BY_ID, parisDate } from '@ou-skier/shared';
+import { STATIONS_BY_ID, parisDate, type Forecast } from '@ou-skier/shared';
 import { useSyncExternalStore } from 'react';
-import { PLANS_KEY, makeRoom, parsePlans, tidyPlans, type Plan } from './plans';
+import { addShared, replaceWithShared } from './sharedPlans';
+import {
+  PLANS_KEY,
+  makeRoom,
+  baselineOf,
+  parsePlans,
+  tidyPlans,
+  type Plan,
+  type PlanChoice,
+} from './plans';
 
 /** Dernière lecture : la même valeur doit rendre le même tableau à React. */
 let last: { stored: string | null; plans: Plan[] } | undefined;
@@ -47,6 +56,32 @@ export const removePlan = (id: string): void =>
 /** Identifiant d'une nouvelle sortie. */
 export const newPlanId = (): string =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/**
+ * Reprend les sorties d'un planning partagé : en plus des siennes, ou à la place
+ * de celles à venir. Leur repère est ce que le site annonce maintenant.
+ */
+export const importPlans = (
+  shared: PlanChoice[],
+  forecast: Forecast,
+  { replacing }: { replacing: boolean },
+): void => {
+  const now = new Date();
+  const create = (choice: PlanChoice): Plan => {
+    const baseline = baselineOf(forecast, choice);
+    return {
+      ...choice,
+      id: newPlanId(),
+      savedAt: now.toISOString(),
+      ...(baseline ? { baseline } : {}),
+    };
+  };
+  update((plans) =>
+    replacing
+      ? replaceWithShared(plans, shared, create, now)
+      : addShared(plans, shared, create),
+  );
+};
 
 const subscribe = (notify: () => void): (() => void) => {
   // Changées dans un autre onglet, ou dans l'application installée.
