@@ -135,7 +135,8 @@ En bref :
 - Le calcul est fait de fonctions pures dans `shared/src/engine` :
   1. `snowpack.ts` fait évoluer la surface de neige heure par heure par un
      bilan d'énergie simplifié (température humide, soleil absorbé,
-     rayonnement vers le ciel clair, inertie du manteau froid) ;
+     rayonnement vers le ciel clair, inertie du manteau froid), et suit à part la
+     neige restée froide : tassée, elle garde de la valeur hors des pistes ;
   2. `weather.ts` note la météo heure par heure et retient le meilleur créneau ;
   3. `daily.ts` résume chaque journée par tranche d'altitude, avec une hauteur
      de neige calée sur le bulletin de la station ;

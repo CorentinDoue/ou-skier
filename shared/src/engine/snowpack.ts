@@ -64,6 +64,13 @@ export const SNOW_PARAMS = {
   settlePerHourMild: 0.94,
   settleColdBelowC: -2,
   settleMildAboveC: 4,
+  /**
+   * Neige froide : une chute restée sèche se tasse vite, mais pas jusqu'à
+   * disparaître. Tassée de moitié, elle reste meuble hors des pistes tant
+   * qu'elle n'a pas été humidifiée, et s'use lentement (~5 % par jour).
+   */
+  coldSettledRatio: 0.5,
+  coldLossPerHour: 0.998,
   /** Rafales à partir desquelles le vent travaille la neige fraîche, puis effet maximal. */
   driftGustStartKmh: 50,
   driftGustFullKmh: 100,
@@ -86,6 +93,8 @@ export interface HourlySnow {
   rainMm: number;
   /** Neige fraîche restée sèche et froide depuis sa chute (cm) */
   powderCm: number;
+  /** Neige tassée mais jamais humidifiée depuis sa chute, encore meuble (cm) */
+  coldCm: number;
   /** Neige récente, sèche ou humide, pas encore fondue (cm) */
   freshCm: number;
   /** Humidité de la surface, 0 = sèche */
@@ -148,6 +157,7 @@ export const surfaceForcingC = (hour: HourlyInput, albedo: number): number => {
 export const simulateSnowpack = (hours: HourlyInput[]): HourlySnow[] => {
   const p = SNOW_PARAMS;
   let powderCm = 0;
+  let coldCm = 0;
   let freshCm = 0;
   let wetness = 0;
   let peakWetness = 0;
@@ -181,6 +191,7 @@ export const simulateSnowpack = (hours: HourlyInput[]): HourlySnow[] => {
     powderCm *=
       p.settlePerHourCold +
       (p.settlePerHourMild - p.settlePerHourCold) * mildness;
+    coldCm *= p.coldLossPerHour;
     freshCm *= p.settlePerHourCold;
     albedo = Math.max(p.albedoOld, albedo - p.albedoDecayPerHour);
 
@@ -214,7 +225,10 @@ export const simulateSnowpack = (hours: HourlyInput[]): HourlySnow[] => {
     wetness = Math.min(wetness, p.maxWetness);
     peakWetness = Math.max(peakWetness, wetness);
 
-    if (wetness >= p.moistThreshold) powderCm = 0;
+    if (wetness >= p.moistThreshold) {
+      powderCm = 0;
+      coldCm = 0;
+    }
     // Une surface de nouveau mouillée n'est plus ni fraîche ni une croûte.
     if (wetness >= p.wetThreshold) {
       crust = false;
@@ -233,11 +247,13 @@ export const simulateSnowpack = (hours: HourlyInput[]): HourlySnow[] => {
           hour.rainSnowMarginM >= DRY_SNOW_MARGIN_M);
       if (dryAir && wetness < p.moistThreshold) {
         powderCm += snowCm;
+        coldCm += p.coldSettledRatio * snowCm;
         drift *= Math.exp(-snowCm / p.calmCoverCm);
       }
     }
 
-    if (powderCm > 2 && hour.gustKmh > p.driftGustStartKmh) {
+    const looseCm = Math.max(powderCm, coldCm);
+    if (looseCm > 2 && hour.gustKmh > p.driftGustStartKmh) {
       const strength = Math.min(
         1,
         (hour.gustKmh - p.driftGustStartKmh) /
@@ -245,12 +261,13 @@ export const simulateSnowpack = (hours: HourlyInput[]): HourlySnow[] => {
       );
       drift = Math.min(1, drift + p.driftPerHour * strength);
     }
-    if (powderCm <= 2) drift = 0;
+    if (looseCm <= 2) drift = 0;
 
     return {
       snowCm,
       rainMm,
       powderCm,
+      coldCm,
       freshCm,
       wetness,
       surfaceTempC,

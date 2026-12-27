@@ -47,6 +47,12 @@ export const SCORING = {
     [18, 80],
     [25, 100],
   ] as Curve,
+  /**
+   * Poudreuse : une neige froide tassée se skie encore bien, sans valoir une
+   * chute récente. Ses centimètres en plus de la fraîche comptent pour cette
+   * part. Sans objet en piste et en nordique, où la neige est damée.
+   */
+  coldSnowWeight: 0.6,
   /** Part de la neige fraîche perdue pour la poudreuse quand le vent l'a travaillée. */
   powderDriftLoss: 0.6,
   /** Nordique : la neige qui tombe en journée recouvre le damage (cm → facteur). */
@@ -108,7 +114,9 @@ export const MODELS_DISAGREE = 'Modèles météo en désaccord sur cette journé
 const snowScore = (practice: Practice, band: BandDay): number => {
   if (practice === 'powder') {
     if (band.surface === 'rain' || band.surface === 'wet') return 0;
-    const skiable = band.powderCm * (1 - SCORING.powderDriftLoss * band.drift);
+    const cold = Math.max(0, band.coldCm - band.powderCm);
+    const loose = band.powderCm + SCORING.coldSnowWeight * cold;
+    const skiable = loose * (1 - SCORING.powderDriftLoss * band.drift);
     return curve(skiable, SCORING.powderDepth);
   }
   const surface = SCORING.surface[practice][band.surface];
@@ -137,12 +145,21 @@ const skyReason = (band: BandDay, kind: 'alpine' | 'nordic'): string => {
   return band.snowDayCm >= 1 ? 'Jour blanc' : 'Couvert';
 };
 
-const buildReasons = (band: BandDay, kind: 'alpine' | 'nordic'): string[] => {
+const buildReasons = (band: BandDay, practice: Practice): string[] => {
+  const kind = practice === 'nordic' ? 'nordic' : 'alpine';
   const reasons: string[] = [SURFACE_LABEL[band.surface]];
   if (band.powderCm >= 3) {
     reasons.push(`${Math.round(band.powderCm)} cm de fraîche à ${band.altM} m`);
   }
-  if (band.drift >= 0.3) reasons.push('Neige travaillée par le vent');
+  if (practice === 'powder' && band.coldCm - band.powderCm >= 3) {
+    reasons.push(
+      `${Math.round(band.coldCm)} cm de neige froide à ${band.altM} m`,
+    );
+  }
+  // Une fois la fraîche tassée, le vent ne se voit plus que hors des pistes.
+  const windMatters = practice === 'powder' || band.powderCm > 2;
+  if (windMatters && band.drift >= 0.3)
+    reasons.push('Neige travaillée par le vent');
   if (band.snow24hCm >= 2) {
     reasons.push(`+${Math.round(band.snow24hCm)} cm en 24 h`);
   }
@@ -309,7 +326,7 @@ export const scorePractice = (args: {
     weatherScore: Math.round(weather),
     baseFactor: Math.round(baseFactor * 100) / 100,
     surface: reference.surface,
-    reasons: buildReasons(reference, kind),
+    reasons: buildReasons(reference, practice),
     warnings,
   };
 };

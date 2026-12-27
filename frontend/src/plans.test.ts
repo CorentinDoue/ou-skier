@@ -51,6 +51,7 @@ const band = (change: Partial<BandDay> = {}): BandDay => ({
   altM: 1800,
   surface: 'packed',
   powderCm: 0,
+  coldCm: 0,
   drift: 0,
   wetness: 0,
   snow24hCm: 0,

@@ -219,6 +219,8 @@ export const buildBandDays = (
         hours: to - from,
       }),
       powderCm: round1(powderCm),
+      // Perdue si elle s'humidifie en cours de journée.
+      coldCm: round1(Math.min(stateStart.coldCm, stateEnd.coldCm)),
       drift: round2(Math.max(stateStart.drift, stateEnd.drift)),
       wetness: round2(stateEnd.wetness),
       snow24hCm: round1(sum(slice(snow, -16, 8).map((hour) => hour.snowCm))),

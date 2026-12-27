@@ -199,7 +199,9 @@ export interface BandDay {
   surface: Surface;
   /** Neige fraîche restée sèche et froide, skiable en poudreuse (cm) */
   powderCm: number;
-  /** Neige fraîche travaillée par le vent, de 0 (intacte) à 1 */
+  /** Neige froide : tassée mais jamais humidifiée, encore meuble hors-piste (cm) */
+  coldCm: number;
+  /** Neige fraîche ou froide travaillée par le vent, de 0 (intacte) à 1 */
   drift: number;
   /** Humidité de la surface en début d'après-midi, de 0 (sèche) à 1 */
   wetness: number;

@@ -120,6 +120,24 @@ describe('simulateSnowpack', () => {
     expect(states[71]!.crust).toBe(false);
   });
 
+  it('une neige restée froide se tasse sans disparaître', () => {
+    const states = simulateSnowpack(
+      makeHours([SNOWING, ...Array.from({ length: 7 }, () => SUNNY_COLD)]),
+    );
+    const last = states[states.length - 1]!;
+    expect(last.powderCm).toBeLessThan(states[23]!.powderCm / 3);
+    expect(last.coldCm).toBeGreaterThan(last.powderCm);
+    expect(last.coldCm).toBeLessThan(states[23]!.powderCm / 2);
+  });
+
+  it('une neige humidifiée puis regelée n’est plus de la neige froide', () => {
+    const states = simulateSnowpack(
+      makeHours([SNOWING, RAINING, SUNNY_COLD, SUNNY_COLD]),
+    );
+    expect(states[23]!.coldCm).toBeGreaterThan(5);
+    expect(states[95]!.coldCm).toBe(0);
+  });
+
   it('une neige froide résiste à un premier jour de redoux sec', () => {
     const states = simulateSnowpack(
       makeHours([SNOWING, SUNNY_COLD, MILD_SUNNY]),
@@ -360,6 +378,7 @@ describe('scorePractice', () => {
     altM: 2000,
     surface: 'packed',
     powderCm: 0,
+    coldCm: 0,
     drift: 0,
     wetness: 0,
     snow24hCm: 0,
@@ -409,6 +428,35 @@ describe('scorePractice', () => {
     expect(score('nordic', {}, { date: '2026-12-01' }).score).toBeGreaterThan(
       85,
     );
+  });
+
+  it('hors-piste, une neige froide tassée vaut mieux qu’une croûte, moins qu’une chute', () => {
+    const cold = score('powder', {
+      surface: 'freshPacked',
+      powderCm: 6,
+      coldCm: 13,
+    });
+    expect(cold.score).toBeGreaterThan(40);
+    expect(cold.score).toBeLessThan(70);
+    expect(cold.reasons).toContain('13 cm de neige froide à 2000 m');
+    expect(score('powder', { surface: 'hard' }).score).toBe(0);
+    expect(
+      score('powder', { surface: 'powder', powderCm: 13, coldCm: 8 }).score,
+    ).toBeGreaterThan(cold.score);
+  });
+
+  it('le vent retire aussi de la valeur à la neige froide', () => {
+    const calm = { powderCm: 2, coldCm: 14 };
+    expect(score('powder', { ...calm, drift: 1 }).score).toBeLessThan(
+      score('powder', calm).score / 2,
+    );
+  });
+
+  it('la neige froide ne change ni la piste ni le nordique', () => {
+    for (const practice of ['piste', 'nordic'] as const) {
+      const old = { coldCm: 14, drift: 0.8 };
+      expect(score(practice, old)).toEqual(score(practice, {}));
+    }
   });
 
   it('un risque d’avalanche fort fait chuter la poudreuse', () => {
