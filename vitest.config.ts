@@ -6,6 +6,8 @@ export default defineConfig({
     clearMocks: true,
     exclude: ['**/node_modules/**', '**/dist/**', '.sst/**'],
   },
+  // Comme le site : pas d'import de React dans chaque fichier.
+  esbuild: { jsx: 'automatic' },
   resolve: {
     alias: {
       '@functions': path.resolve(__dirname, './src/functions'),

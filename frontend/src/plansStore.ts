@@ -61,6 +61,9 @@ const subscribe = (notify: () => void): (() => void) => {
   };
 };
 
+/** Au build, où les pages sont écrites sans navigateur. */
+const NO_PLANS: Plan[] = [];
+
 /** Sorties enregistrées, tenues à jour. */
 export const usePlans = (): Plan[] =>
-  useSyncExternalStore(subscribe, readPlans);
+  useSyncExternalStore(subscribe, readPlans, () => NO_PLANS);
