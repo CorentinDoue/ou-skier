@@ -29,12 +29,14 @@ import {
   TimeChart,
   gradientColor,
 } from '../components/charts';
+import { DAY_COLOR, SeasonStrip } from '../components/SeasonStrip';
 import { RadioTabs } from '../components/RadioTabs';
 import { Blocks, LoadError, Loader } from '../components/states';
 import { useStationSeason } from '../data';
 import { formatDay, formatMonth, formatRange, formatTemp } from '../format';
 import { usePrefs } from '../prefs';
-import { FREEZE, RAIN, SNOWFALL, THAW, WIND } from '../weatherColors';
+import { SEASON_DAY_LABEL, seasonDay } from '../seasonDay';
+import { FREEZE, RAIN, THAW, WIND } from '../weatherColors';
 
 /** Neige tombée dans la journée (cm), de la petite à la grosse chute. */
 const DAY_SNOW = gradientColor([
@@ -57,10 +59,10 @@ const hasData = (values: (number | null)[]): boolean =>
   values.some((value) => value !== null);
 
 const DOT: Record<SeasonEventKind, string> = {
-  first: SNOWFALL,
-  snow: SERIES.blue,
-  rain: RAIN,
-  thaw: THAW.line,
+  first: DAY_COLOR.snow,
+  snow: DAY_COLOR.snow,
+  rain: DAY_COLOR.rain,
+  thaw: DAY_COLOR.thaw,
   dry: SERIES.gray,
 };
 
@@ -86,6 +88,39 @@ const eventText = (event: SeasonEvent): { title: string; detail: string } => {
         detail: `${event.value} jours de suite`,
       };
   }
+};
+
+/** Une journée en clair, et les moments marquants dont elle fait partie. */
+const dayText = (
+  start: string,
+  band: SeasonBand,
+  events: SeasonEvent[],
+  index: number,
+): string => {
+  const date = addDays(start, index);
+  const [snow, rain, min, max] = [
+    band.snowCm[index] ?? 0,
+    band.rainMm[index] ?? 0,
+    band.tMinC[index],
+    band.tMaxC[index],
+  ];
+  return [
+    formatDay(date),
+    ...(snow < 1 && rain < 1
+      ? [SEASON_DAY_LABEL[seasonDay(band, index)].toLowerCase()]
+      : []),
+    ...(snow >= 1 ? [`${Math.round(snow)}\u00a0cm de neige`] : []),
+    ...(rain >= 1 ? [`${Math.round(rain)}\u00a0mm de pluie`] : []),
+    ...(typeof min === 'number' && typeof max === 'number'
+      ? [`${formatTemp(min)} à ${formatTemp(max)}`]
+      : []),
+    ...events
+      .filter((event) => event.from <= date && date <= event.to)
+      .map(
+        (event) =>
+          `${eventText(event).title.toLowerCase()} (${formatRange(event.from, event.to)})`,
+      ),
+  ].join(' · ');
 };
 
 /** Moments marquants, dans l'ordre et rangés par mois. */
@@ -167,13 +202,16 @@ const SeasonCharts = ({
   count,
   band,
   depth,
+  hover,
+  onHover,
 }: {
   start: string;
   count: number;
   band: SeasonBand;
   depth: SeasonDepth | undefined;
+  hover: number | null;
+  onHover: (index: number | null) => void;
 }) => {
-  const [hover, setHover] = useState<number | null>(null);
   const shared = {
     hours: count,
     dayStarts: monthStarts(start, count),
@@ -182,7 +220,7 @@ const SeasonCharts = ({
     nowIndex: -1,
     observedHours: 0,
     hover,
-    onHover: setHover,
+    onHover,
   };
   return (
     <section className="card bg-base-100 p-4 shadow-card text-sm">
@@ -324,6 +362,8 @@ const SeasonContent = ({
   band: SeasonBand;
 }) => {
   const count = band.snowCm.length;
+  // Le même jour est montré sur la frise et sur les graphiques.
+  const [hover, setHover] = useState<number | null>(null);
   const events = useMemo(
     () => seasonEvents(data.start, band),
     [data.start, band],
@@ -379,10 +419,26 @@ const SeasonContent = ({
             />
           )}
         </div>
-        {events.length > 0 ? (
-          <Events events={events} />
-        ) : (
-          <p>Pas encore de neige à cette altitude.</p>
+        <p className="mb-2 min-h-8 text-xs text-base-content/70">
+          {hover === null
+            ? 'Une couleur par jour. Touchez la frise pour lire une journée.'
+            : dayText(data.start, band, events, hover)}
+        </p>
+        <SeasonStrip
+          band={band}
+          months={monthStarts(data.start, count)}
+          hover={hover}
+          onHover={setHover}
+        />
+        {events.length > 0 && (
+          <details className="collapse collapse-arrow mt-2">
+            <summary className="collapse-title min-h-0 px-0 py-3 text-sm font-medium after:top-5!">
+              Moments marquants, avec leurs dates
+            </summary>
+            <div className="collapse-content px-0">
+              <Events events={events} />
+            </div>
+          </details>
         )}
       </section>
       <SeasonCharts
@@ -390,6 +446,8 @@ const SeasonContent = ({
         count={count}
         band={band}
         depth={depth}
+        hover={hover}
+        onHover={setHover}
       />
       <p className="text-xs text-base-content/70">
         D’après les relevés réels des postes Météo-France voisins, complétés

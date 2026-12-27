@@ -109,6 +109,8 @@ relevés des postes (`shared/src/engine/season.ts`).
   température humide à l'altitude choisie.
 - **Neige au sol** : la mesure du poste le plus proche en altitude, sans
   correction. La page dit son altitude.
+- **Frise** : une couleur par jour (`frontend/src/seasonDay.ts`), selon ce qui est
+  tombé, sinon selon le gel.
 - **Moments marquants** : choisis dans le navigateur (`SEASON_EVENTS`), les mêmes
   pour les trois pratiques. En changer les seuils ne demande aucune collecte.
 - Un échec ne bloque pas la publication : le lendemain rattrape.
