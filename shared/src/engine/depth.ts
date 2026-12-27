@@ -13,6 +13,84 @@ export interface MeasuredDepth {
   cm: number;
 }
 
+/** Réglages du tri des hauteurs mesurées, calés sur deux hivers de relevés. */
+export const DEPTH_FILTER = {
+  /** Variation admise sans vérification d'une heure à la suivante (cm) */
+  maxStepCm: 20,
+  /** Variation admise en plus par heure sans mesure (cm) */
+  extraPerHourCm: 5,
+  /** Délai dans lequel un retour au niveau d'avant trahit une erreur (h) */
+  confirmHours: 6,
+};
+
+const hoursBetween = (from: string, to: string): number =>
+  (Date.parse(`${to}Z`) - Date.parse(`${from}Z`)) / 3_600_000;
+
+/**
+ * Écarte les hauteurs de neige aberrantes d'un poste (le capteur saute).
+ *
+ * Un saut n'est pas faux en soi : une grosse chute ou un dépôt de vent peut
+ * dépasser 20 cm en une heure. Ce qui les distingue est la suite : la vraie
+ * neige reste, l'erreur revient au niveau d'avant. Une hausse n'est donc
+ * écartée qu'une fois la redescente mesurée, dans les six heures. En fin de
+ * série elle est gardée : mieux vaut montrer un pic faux jusqu'à la lecture
+ * suivante que cacher une forte arrivée de neige. Une chute brutale du capteur
+ * en fin de série, elle, attend d'être confirmée. La règle vaut pour les trois
+ * pratiques, qui partagent cette hauteur.
+ *
+ * Les mesures doivent être dans l'ordre chronologique.
+ */
+export const dropDepthSpikes = (measured: MeasuredDepth[]): MeasuredDepth[] => {
+  const { maxStepCm, extraPerHourCm, confirmHours } = DEPTH_FILTER;
+  const [first] = measured;
+  if (!first) return [];
+  // Niveau de départ : la médiane, au cas où la première mesure serait fausse.
+  const start = measured
+    .slice(0, 5)
+    .map((item) => item.cm)
+    .sort((a, b) => a - b);
+  let sure: MeasuredDepth = {
+    time: first.time,
+    cm: start[Math.floor(start.length / 2)] ?? first.cm,
+  };
+
+  const kept: MeasuredDepth[] = [];
+  let index = 0;
+  while (index < measured.length) {
+    const item = measured[index] as MeasuredDepth;
+    const jump = Math.abs(item.cm - sure.cm);
+    const gap = Math.max(1, hoursBetween(sure.time, item.time));
+    if (jump > maxStepCm + extraPerHourCm * (gap - 1)) {
+      // Première mesure revenue plus près de l'ancien niveau que du nouveau.
+      const back = measured.findIndex(
+        (next, position) =>
+          position > index && Math.abs(next.cm - sure.cm) < jump / 2,
+      );
+      const returned = measured[back];
+      if (returned && hoursBetween(item.time, returned.time) <= confirmHours) {
+        index = back;
+        // Le retour fait foi : il peut différer un peu du niveau d'avant.
+        sure = returned;
+        continue;
+      }
+      // Fin de série : une baisse brutale n'a pas encore tenu assez longtemps.
+      const last = measured[measured.length - 1] as MeasuredDepth;
+      const falling = item.cm < sure.cm;
+      if (
+        falling &&
+        !returned &&
+        hoursBetween(item.time, last.time) < confirmHours
+      ) {
+        break;
+      }
+    }
+    kept.push(item);
+    sure = item;
+    index += 1;
+  }
+  return kept;
+};
+
 /**
  * Hauteur de neige heure par heure à une tranche d'altitude.
  *

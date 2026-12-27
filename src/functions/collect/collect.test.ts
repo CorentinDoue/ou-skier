@@ -223,6 +223,29 @@ describe('relevés Météo-France', () => {
     // La Nivôse ne mesure pas les précipitations : le champ reste absent.
     expect(posts.get('38005402')!.hours[0]!.precipMm).toBeUndefined();
   });
+
+  it('écarte une hauteur aberrante en gardant le reste du relevé', async () => {
+    const depths = [41, 41, 40, 40, 40, 75, 40];
+    async function* lines() {
+      yield 'NUM_POSTE;NOM_USUEL;LAT;LON;ALTI;AAAAMMJJHH;T;NEIGETOT';
+      yield* depths.map(
+        (cm, index) =>
+          `38567002;CHAMROUSSE;45.1;5.9;1730;202612200${index};-1;${cm}`,
+      );
+    }
+    const { posts, snowPoints } = await readPosts(
+      lines(),
+      new Set(['38567002']),
+      '2026121000',
+      '2026121900',
+    );
+    const spike = posts.get('38567002')!.hours[5]!;
+    expect(spike).toEqual({ time: '2026-12-20T06:00', tempC: -1 });
+    expect(snowPoints.get('38567002')).toMatchObject({
+      depthCm: 40,
+      time: '2026-12-20T07:00',
+    });
+  });
 });
 
 describe('runCollect', () => {
