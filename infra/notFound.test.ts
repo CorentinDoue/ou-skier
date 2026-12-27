@@ -30,6 +30,9 @@ describe('réponse 404', () => {
     '/assets/index-CqhTO5gb.js',
     '/robots.txt',
     '/sitemap.xml',
+    '/llms.txt',
+    '/skill.md',
+    '/.well-known/ard.json',
   ])('laisse passer %s', (uri) => expect(statusOf(uri)).toBe(undefined));
 
   it.each([

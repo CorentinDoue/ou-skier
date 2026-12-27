@@ -81,6 +81,10 @@ En bref :
   aussi dans ces deux fichiers. Les previews répondent 200 partout et servent
   toujours la page d'accueil du build : pour voir ces pages, `vite preview` et
   une adresse finie par `/` (`/station/chamrousse/`), sans JavaScript.
+- Le build écrit aussi des fichiers pour les agents IA
+  (`frontend/seo/agents.ts`) : `llms.txt`, un résumé du site, `skill.md`, le mode
+  d'emploi de ses adresses, et `.well-known/ard.json`, qui l'annonce. Changer les
+  paramètres d'une adresse demande de relire `skill.md`.
 - Chaque source a ses propres créneaux de lecture
   (`src/functions/collect/sources/registry.ts`) : Open-Meteo quatre fois par
   jour, les bulletins Skipass et SkiRadar deux fois le matin, les relevés
