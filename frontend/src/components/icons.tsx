@@ -326,6 +326,21 @@ export const ClockIcon = () => (
   </UiGlyph>
 );
 
+/** Prévisions passées : une horloge que l'on remonte. */
+export const HistoryIcon = () => (
+  <UiGlyph>
+    <path d="M4 4.5v4.5h4.5M4.4 9a8.3 8.3 0 1 1-.6 4.5M12 7.5V12l3 2" />
+  </UiGlyph>
+);
+
+/** Mode d'emploi : un point d'interrogation cerclé. */
+export const HelpIcon = () => (
+  <UiGlyph>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.8-1.1 1.6M12 16.4v.05" />
+  </UiGlyph>
+);
+
 /** Point de départ : une épingle. */
 export const PinIcon = () => (
   <UiGlyph size={16}>

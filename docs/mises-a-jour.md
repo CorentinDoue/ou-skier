@@ -64,7 +64,7 @@ chaque publication est copiée à l'identique dans
 arborescence que `data/` : `forecast.json`, `stations/<id>.json`, `map.json`.
 `data/archive/index.json` liste les versions disponibles.
 
-- **Sur grand écran** : « Revoir les prévisions passées », en pied de page, ouvre
+- **Sur grand écran** : « Prévisions passées », en pied de page, ouvre
   une frise en bas de l'écran : un curseur, un cran par version. Elle suit d'une
   page à l'autre, et la page en cours change pendant que le curseur bouge. Une
   version pèse environ 135 Ko compressée, plus 30 Ko avec la carte ; un seul

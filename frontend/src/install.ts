@@ -95,7 +95,7 @@ export const INSTALL_STEPS: Record<InstallBrowser, InstallStep[]> = {
     },
     {
       icon: 'add',
-      text: 'En bas de page, touchez de nouveau « Installer l’application ».',
+      text: 'En bas de page, touchez de nouveau « Installer l’appli ».',
     },
   ],
   'android-chromium': [
@@ -129,7 +129,7 @@ export const INSTALL_STEPS: Record<InstallBrowser, InstallStep[]> = {
     },
     {
       icon: 'add',
-      text: 'En bas de page, touchez de nouveau « Installer l’application ».',
+      text: 'En bas de page, touchez de nouveau « Installer l’appli ».',
     },
   ],
 };
