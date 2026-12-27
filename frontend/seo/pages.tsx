@@ -11,6 +11,7 @@ import { renderToString } from 'react-dom/server';
 import { App } from '../src/App';
 import { DEPARTURES_KEY } from '../src/prefs';
 import { createAppRouter } from '../src/router';
+import { agentFiles } from './agents';
 import {
   SITE_URL,
   listedPaths,
@@ -173,6 +174,7 @@ export const staticFiles = async (
 ): Promise<Record<string, string>> => ({
   'index.html': await withContent(shell, '/'),
   'sitemap.xml': sitemap(),
+  ...agentFiles(),
   ...Object.fromEntries(
     await Promise.all(
       listedPaths()
