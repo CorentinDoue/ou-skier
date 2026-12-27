@@ -62,3 +62,41 @@ export const formatTemp = (tempC: number): string => {
   const rounded = Math.round(tempC);
   return `${rounded > 0 ? '+' : ''}${rounded}°`.replace('-', '−');
 };
+
+const MONTH_FORMAT = {
+  long: new Intl.DateTimeFormat('fr-FR', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }),
+  short: new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' }),
+};
+
+/** « Décembre 2026 », ou « déc. », pour un mois `YYYY-MM`. */
+export const formatMonth = (
+  month: string,
+  style: 'long' | 'short' = 'long',
+): string => {
+  const text = MONTH_FORMAT[style].format(new Date(`${month}-01T00:00:00Z`));
+  return style === 'long' ? capitalize(text) : text;
+};
+
+const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+/** « 5 nov. », « 1er au 26 nov. » ou « 28 oct. au 2 nov. », d'un seul tenant. */
+export const formatRange = (from: string, to: string): string => {
+  const say = (date: string): string =>
+    DATE_FORMAT.format(new Date(`${date}T00:00:00Z`))
+      .replace(/^1 /, '1er ')
+      .replaceAll(' ', '\u00a0');
+  if (from === to) return say(to);
+  const begin =
+    from.slice(0, 7) === to.slice(0, 7)
+      ? say(from).split('\u00a0')[0]
+      : say(from);
+  return `${begin} au ${say(to)}`;
+};

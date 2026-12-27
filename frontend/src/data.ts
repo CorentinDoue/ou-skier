@@ -4,6 +4,7 @@ import type {
   OriginsTable,
   SnowMap,
   StationDetail,
+  StationSeason,
 } from '@ou-skier/shared';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -60,6 +61,20 @@ export const useForecast = () =>
 /** Fiche détaillée d'une station : séries horaires, jours écoulés, relevés. */
 export const useStationDetail = (id: string) =>
   useQuery({ ...stationQuery(id, useReplayed()), retry: false });
+
+/**
+ * Historique d'une saison. Pas de copie en archive : en revoyant une version
+ * passée, la page coupe elle-même les jours qui n'étaient pas encore connus.
+ */
+export const useStationSeason = (id: string, season: string) =>
+  useQuery({
+    ...dataQuery<StationSeason>(
+      ['season', season, id],
+      `seasons/${season}/${id}.json`,
+      undefined,
+    ),
+    retry: false,
+  });
 
 /** Couches de la carte. */
 export const useSnowMap = () =>

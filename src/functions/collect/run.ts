@@ -21,6 +21,7 @@ import { isDue } from './schedule';
 import { SOURCES, type Source } from './sources/registry';
 import { KEYS, type Storage } from './storage';
 import { readOpenMeteoData, type OpenMeteoData } from './sources/openMeteo';
+import { completeSeasons, type SeasonsResult } from './seasons';
 import { recentVerification, verifyForecasts } from './verify';
 
 interface SourceState {
@@ -44,6 +45,8 @@ export interface CollectResult {
   skipped: string[];
   failed: Record<string, string>;
   published: boolean;
+  /** Historiques de saison complétés avec les relevés du matin */
+  seasons?: SeasonsResult;
   /** Erreurs des prévisions sur les trente derniers jours */
   verification?: VerificationSummary[];
 }
@@ -255,6 +258,22 @@ export const runCollect = async (args: {
       await archivePublication({ storage, now, files: published });
     } catch (error) {
       console.warn('Archivage de la publication impossible :', error);
+    }
+  }
+
+  // L'historique de saison est un plus : son échec ne doit rien bloquer. Le
+  // réveil suivant n'y revient pas, la lecture du lendemain le complète.
+  if (posts && result.refreshed.includes(SOURCES.meteoFranceObs.id)) {
+    try {
+      result.seasons = await completeSeasons({
+        storage,
+        now,
+        stations,
+        posts: posts.data.byStation,
+        fetchImpl,
+      });
+    } catch (error) {
+      console.warn('Historique de saison impossible :', error);
     }
   }
 

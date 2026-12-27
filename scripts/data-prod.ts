@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import * as http from 'node:http';
 import * as path from 'node:path';
-import { enabledStations } from '@ou-skier/shared';
+import { enabledStations, parisDate, seasonsAt } from '@ou-skier/shared';
 
 // Sessions cloud : le `fetch` de Node ignore HTTPS_PROXY sans cet appel. Sans
 // effet ailleurs.
@@ -40,4 +40,15 @@ const missing = results.flatMap((result) =>
 );
 for (const reason of missing) console.warn(reason);
 if (missing.length === stations.length) process.exit(1);
+
+// Historiques de saison : absents tant que la prod ne les a pas publiés.
+const seasons = await Promise.allSettled(
+  seasonsAt(parisDate(new Date())).flatMap((season) =>
+    stations.map((station) =>
+      copy(`data/seasons/${season}/${station.id}.json`),
+    ),
+  ),
+);
+const copied = seasons.filter((result) => result.status === 'fulfilled').length;
+console.log(`${copied} historiques de saison copiés sur ${seasons.length}`);
 console.log(`${stations.length - missing.length} fiches copiées de ${SITE}`);

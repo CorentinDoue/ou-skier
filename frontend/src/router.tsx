@@ -1,10 +1,16 @@
-import { PRACTICES, STATIONS_BY_ID, type Practice } from '@ou-skier/shared';
+import {
+  PRACTICES,
+  STATIONS_BY_ID,
+  type BandId,
+  type Practice,
+} from '@ou-skier/shared';
 import {
   Outlet,
   createRootRoute,
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
+import { BAND_ORDER } from './chartScales';
 import { DialogsProvider } from './components/DialogsProvider';
 import { parseMoment, parseSlot, type MomentSearch } from './moment';
 import { readSearch } from './navigation';
@@ -77,23 +83,34 @@ const dayRoute = createRoute({
 });
 
 /** Onglets de la fiche d'une station. */
-export const STATION_VIEWS = ['maintenant', 'avenir', 'evolution'] as const;
+export const STATION_VIEWS = [
+  'maintenant',
+  'avenir',
+  'evolution',
+  'saison',
+] as const;
 export type StationView = (typeof STATION_VIEWS)[number];
 
 const stationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/station/$id',
   // Moment montré (jour, créneau), celui de la page d'où l'on vient ; onglet
-  // affiché, « maintenant » par défaut.
-  validateSearch: readSearch<MomentSearch & { v?: StationView }>(
-    ['d', 'c', 'v'],
-    (search) => ({
-      ...parseMoment(search),
-      ...(STATION_VIEWS.includes(search.v as StationView)
-        ? { v: search.v as StationView }
-        : {}),
-    }),
-  ),
+  // affiché, « maintenant » par défaut. Onglet « Saison » : saison et altitude
+  // montrées, celle en cours et la plus haute par défaut.
+  validateSearch: readSearch<
+    MomentSearch & { v?: StationView; saison?: string; alt?: BandId }
+  >(['d', 'c', 'v', 'saison', 'alt'], (search) => ({
+    ...(typeof search.saison === 'string' && /^\d{4}-\d{4}$/.test(search.saison)
+      ? { saison: search.saison }
+      : {}),
+    ...(BAND_ORDER.includes(search.alt as BandId)
+      ? { alt: search.alt as BandId }
+      : {}),
+    ...parseMoment(search),
+    ...(STATION_VIEWS.includes(search.v as StationView)
+      ? { v: search.v as StationView }
+      : {}),
+  })),
   component: StationPage,
 });
 

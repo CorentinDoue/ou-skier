@@ -15,13 +15,18 @@ import {
  * data.gouv.fr sous Licence Ouverte : un fichier CSV compressé par département,
  * couvrant l'année en cours et la précédente, régénéré chaque matin.
  */
+const BASE_URL =
+  'https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR';
 const fileUrl = (dept: string, now: Date): string => {
   const year = Number(parisDate(now).slice(0, 4));
-  return `https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR/H_${dept}_latest-${year - 1}-${year}.csv.gz`;
+  return `${BASE_URL}/H_${dept}_latest-${year - 1}-${year}.csv.gz`;
 };
+/** Fichier des années d'avant, de 2020 à celle qui précède `fileUrl`. */
+const olderFileUrl = (dept: string, now: Date): string =>
+  `${BASE_URL}/H_${dept}_previous-2020-${Number(parisDate(now).slice(0, 4)) - 2}.csv.gz`;
 
 /** Jours de relevés conservés : l'historique utile à l'état de la neige. */
-const HISTORY_DAYS = 11;
+export const HISTORY_DAYS = 11;
 
 /**
  * Départements lus pour la carte de la neige au sol, et critères des postes
@@ -201,6 +206,18 @@ async function* gunzipLines(
   if (rest) yield rest;
 }
 
+/** Ouvre un fichier compressé, ligne à ligne. */
+const openLines = async (
+  url: string,
+  fetchImpl: typeof fetch,
+): Promise<AsyncIterable<string>> => {
+  const response = await fetchImpl(url);
+  if (!response.ok || !response.body) {
+    throw new Error(`réponse ${response.status}`);
+  }
+  return gunzipLines(response.body);
+};
+
 const stampOf = (date: string): string => `${date.replaceAll('-', '')}00`;
 
 /**
@@ -227,15 +244,11 @@ export const fetchMeteoFranceObs = async (
 
   for (const dept of depts) {
     try {
-      const response = await fetchImpl(fileUrl(dept, now));
-      if (!response.ok || !response.body) {
-        throw new Error(`réponse ${response.status}`);
-      }
       const ids = new Set(
         wanted.filter((post) => post.dept === dept).map((post) => post.id),
       );
       const found = await readPosts(
-        gunzipLines(response.body),
+        await openLines(fileUrl(dept, now), fetchImpl),
         ids,
         fromStamp,
         snowFromStamp,
@@ -262,4 +275,45 @@ export const fetchMeteoFranceObs = async (
     if (series.length > 0) byStation[station.id] = series;
   }
   return { byStation, snowPoints: [...snowPoints.values()] };
+};
+
+/**
+ * Relit tous les relevés des postes de quelques stations depuis une date, pour
+ * reconstituer une saison. À réserver à ce qui manque : la lecture du matin
+ * suffit d'un jour à l'autre. Un département illisible fait tout échouer, pour
+ * ne jamais publier une saison à trous.
+ */
+export const fetchPostsSince = async (
+  stations: Station[],
+  from: string,
+  fetchImpl: typeof fetch = fetch,
+  now: Date = new Date(),
+): Promise<Map<string, WeatherPostSeries>> => {
+  const wanted = stations.flatMap((station) => station.weatherPosts ?? []);
+  const latestFrom = `${Number(parisDate(now).slice(0, 4)) - 1}-01-01`;
+  const found = new Map<string, WeatherPostSeries>();
+  for (const dept of new Set(wanted.map((post) => post.dept))) {
+    const ids = new Set(
+      wanted.filter((post) => post.dept === dept).map((post) => post.id),
+    );
+    const urls = [
+      ...(from < latestFrom ? [olderFileUrl(dept, now)] : []),
+      fileUrl(dept, now),
+    ];
+    for (const url of urls) {
+      const { posts } = await readPosts(
+        await openLines(url, fetchImpl),
+        ids,
+        stampOf(addDays(from, -1)),
+      );
+      for (const [id, post] of posts) {
+        const before = found.get(id);
+        found.set(
+          id,
+          before ? { ...post, hours: [...before.hours, ...post.hours] } : post,
+        );
+      }
+    }
+  }
+  return found;
 };

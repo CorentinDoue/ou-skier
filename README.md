@@ -20,6 +20,8 @@ offre le meilleur compromis entre la qualité attendue et le temps de route.
 - **Une fiche par station** : conditions du moment, relevés réels des postes
   météo voisins, pistes ouvertes, bulletin d'avalanche du massif, évolution
   des jours passés et à venir.
+- **L'historique de la saison**, par station et par altitude : première neige,
+  chutes, pluie, redoux, depuis le 1er octobre et pour la saison précédente.
 
 C'est un projet personnel, sans compte ni publicité, utilisable sur mobile et
 installable comme une application. Les notes sont des estimations calculées à
@@ -88,6 +90,10 @@ En bref :
   de Météo-France dit si l'on skie dans la couche, au-dessus ou en dessous.
 - Les jours déjà écoulés sont rejoués avec les relevés réels des postes
   météo proches (`weatherPosts` dans le catalogue), pas avec le modèle.
+- L'historique de saison (`season.ts`, `data/seasons/<saison>/<id>.json`) ne
+  vient que des relevés des postes. Chaque matin y ajoute les jours qui
+  manquent, sans refaire les autres. Voir
+  [docs/mises-a-jour.md](docs/mises-a-jour.md#historique-de-saison).
 - Le bulletin d'avalanche de Météo-France, rédigé chaque après-midi par un
   prévisionniste pour chaque massif, prime sur les modèles là où il se
   prononce (`bulletin.ts`) : limite pluie-neige (semaine écoulée et

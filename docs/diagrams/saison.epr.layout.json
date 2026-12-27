@@ -1,0 +1,35 @@
+{
+  "gridSize": 40,
+  "nodes": {
+    "ajout": { "cx": 15, "cy": 3, "w": 8, "h": 3, "borderColor": "green" },
+    "complet": { "cx": 4, "cy": 13, "w": 7, "h": 3, "borderColor": "orange" },
+    "etat": { "cx": 15, "cy": 8, "w": 7, "h": 2, "borderColor": "purple" },
+    "fichier": { "cx": 33, "cy": 3, "w": 8, "h": 4, "borderColor": "teal" },
+    "matin": { "cx": 4, "cy": 3, "w": 7, "h": 3, "borderColor": "orange" },
+    "page": { "cx": 33, "cy": 11, "w": 8, "h": 3, "borderColor": "blue" },
+    "refaire": { "cx": 15, "cy": 13, "w": 8, "h": 3, "borderColor": "purple" },
+    "rien": { "cx": 24, "cy": 8, "w": 5, "h": 2, "borderColor": "gray" }
+  },
+  "edges": {
+    "ajout->fichier": {
+      "sourceSide": "E",
+      "targetSide": "W",
+      "color": "green"
+    },
+    "complet->refaire": {
+      "sourceSide": "E",
+      "targetSide": "W",
+      "color": "gray",
+      "lineStyle": "dashed"
+    },
+    "etat->ajout": { "sourceSide": "N", "targetSide": "S", "color": "green" },
+    "etat->refaire": { "sourceSide": "S", "targetSide": "N" },
+    "etat->rien": { "sourceSide": "E", "targetSide": "W", "color": "gray" },
+    "fichier->page": { "sourceSide": "S", "targetSide": "N", "color": "blue" },
+    "matin->ajout": { "sourceSide": "E", "targetSide": "W" },
+    "refaire->fichier": { "sourceSide": "E", "targetSide": "W" }
+  },
+  "areas": {
+    "Collecte": { "borderColor": "purple", "fillColor": "purple" }
+  }
+}

@@ -1,7 +1,6 @@
 import {
   CLOUD_LAYER_LABEL,
   PRACTICES,
-  SCORING,
   PRACTICE_LABEL,
   PRACTICE_SHORT,
   STATIONS_BY_ID,
@@ -18,7 +17,12 @@ import {
   type Station,
   type StationDetail,
 } from '@ou-skier/shared';
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearch,
+} from '@tanstack/react-router';
 import {
   useEffect,
   useLayoutEffect,
@@ -35,8 +39,6 @@ import {
   onHourlyAxis,
   type ChartSeries,
   gradientColor,
-  type ChartZone,
-  type ColorSteps,
 } from '../components/charts';
 import { SkyIcon } from '../components/icons';
 import { WeatherStrip, type StripDay } from '../components/WeatherStrip';
@@ -58,6 +60,16 @@ import {
   SlotStrip,
   WarningLine,
 } from '../components/ui';
+import {
+  BAND_LABEL,
+  BAND_ORDER,
+  DEPTH_STEPS,
+  DEPTH_ZONES,
+  GUST_STEPS,
+  TEMP_STEPS,
+  TEMP_ZONES,
+  WIND_ZONES,
+} from '../chartScales';
 import { useForecast, useStationDetail } from '../data';
 import { isWeekend, stationMoment } from '../moment';
 import { usePrefs, type PracticeFilter } from '../prefs';
@@ -65,16 +77,10 @@ import { formatDay, formatShortDay, formatTemp, lineSafe } from '../format';
 import { currentTime } from '../replay';
 import { useNow, useWideScreen } from '../hooks';
 import type { StationView } from '../router';
-import { FREEZE, RAIN, THAW, WIND } from '../weatherColors';
+import { RAIN, WIND } from '../weatherColors';
 import { bandFor, whyOf } from '../why';
 import { NowView } from './StationNow';
-
-const BAND_LABEL: Record<BandId, string> = {
-  high: 'Haut',
-  low: 'Bas',
-  nordic: 'Fond',
-};
-const BAND_ORDER: BandId[] = ['high', 'low', 'nordic'];
+import { SeasonView } from './StationSeason';
 
 const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
   <div className="tile px-3 py-2 text-xs">
@@ -127,16 +133,6 @@ const nowIndexOf = (series: DetailSeries): number => {
   return Math.round((toMs(now) - toMs(series.start)) / HOUR_MS);
 };
 
-/** Température : orange au-dessus de zéro (la neige se dégrade), bleu en dessous. */
-const TEMP_STEPS: ColorSteps = [
-  { from: -Infinity, color: FREEZE.line },
-  { from: 0, color: THAW.line },
-];
-const TEMP_ZONES: ChartZone[] = [
-  { to: 0, color: FREEZE.zone, swatch: FREEZE.line, label: 'gel' },
-  { from: 0, color: THAW.zone, swatch: THAW.line, label: 'dégel' },
-];
-
 /** Intensité des chutes de neige (cm par heure), du flocon à la grosse chute. */
 const SNOW_INTENSITY = gradientColor([
   [0.1, '#bfdbfe'],
@@ -159,70 +155,6 @@ const RAIN_LEGEND = [
   { color: RAIN_INTENSITY(0.5), label: 'faible (< 2 mm/h)' },
   { color: RAIN_INTENSITY(3), label: 'modérée (2–7 mm/h)' },
   { color: RAIN_INTENSITY(7), label: 'forte (> 7 mm/h)' },
-];
-
-/** Neige au sol : juste, correcte, abondante. */
-const DEPTH_STEPS: ColorSteps = [
-  { from: -Infinity, color: '#d97706' },
-  { from: 30, color: '#0284c7' },
-  { from: 100, color: '#1e3a8a' },
-];
-const DEPTH_ZONES: ChartZone[] = [
-  { to: 30, color: '#fffbeb', swatch: '#d97706', label: '< 30 cm : juste' },
-  {
-    from: 30,
-    to: 100,
-    color: '#f0f9ff',
-    swatch: '#0284c7',
-    label: '30–100 cm',
-  },
-  {
-    from: 100,
-    color: '#e0f2fe',
-    swatch: '#1e3a8a',
-    label: '> 100 cm : abondant',
-  },
-];
-
-/** Rafales : gêne à 40 km/h, puis seuils de fermeture des remontées du barème. */
-const GUST = {
-  windy: 40,
-  warn: SCORING.liftWarnGustKmh,
-  closed: SCORING.liftClosedGustKmh,
-};
-const GUST_STEPS: ColorSteps = [
-  { from: -Infinity, color: WIND.calm.line },
-  { from: GUST.windy, color: WIND.fresh.line },
-  { from: GUST.warn, color: WIND.strong.line },
-  { from: GUST.closed, color: WIND.storm.line },
-];
-const WIND_ZONES: ChartZone[] = [
-  {
-    to: GUST.windy,
-    color: WIND.calm.zone,
-    swatch: WIND.calm.line,
-    label: 'calme',
-  },
-  {
-    from: GUST.windy,
-    to: GUST.warn,
-    color: WIND.fresh.zone,
-    swatch: WIND.fresh.line,
-    label: 'venté',
-  },
-  {
-    from: GUST.warn,
-    to: GUST.closed,
-    color: WIND.strong.zone,
-    swatch: WIND.strong.line,
-    label: `remontées menacées (> ${GUST.warn} km/h)`,
-  },
-  {
-    from: GUST.closed,
-    color: WIND.storm.zone,
-    swatch: WIND.storm.line,
-    label: `fermetures probables (> ${GUST.closed} km/h)`,
-  },
 ];
 
 /** Largeur des graphiques qui défilent, sous grand écran (px). */
@@ -711,6 +643,7 @@ const VIEWS: { id: StationView; label: string }[] = [
   { id: 'maintenant', label: 'Aujourd’hui' },
   { id: 'avenir', label: 'Prochains jours' },
   { id: 'evolution', label: 'Heure par heure' },
+  { id: 'saison', label: 'Saison' },
 ];
 
 const Empty = ({ children }: { children: ReactNode }) => (
@@ -767,9 +700,15 @@ const BestDays = ({
 
 export const StationPage = () => {
   const { id } = useParams({ from: '/station/$id' });
-  const { v: view = 'maintenant', ...at } = useSearch({
+  const {
+    v: view = 'maintenant',
+    saison,
+    alt,
+    ...at
+  } = useSearch({
     from: '/station/$id',
   });
+  const navigate = useNavigate({ from: '/station/$id' });
   const query = useForecast();
   const forecast = query.data;
   const detailQuery = useStationDetail(id);
@@ -873,7 +812,7 @@ export const StationPage = () => {
       <nav
         ref={tabs}
         aria-label="Vues de la station"
-        className="tabs tabs-border"
+        className="tabs tabs-border flex-nowrap"
       >
         {VIEWS.map((item) => (
           <Link
@@ -889,7 +828,7 @@ export const StationPage = () => {
             resetScroll={false}
             activeOptions={{ exact: true }}
             aria-current={item.id === view ? 'page' : undefined}
-            className="tab flex-1 px-1 font-medium whitespace-nowrap text-base-content/70 sm:flex-none sm:px-4"
+            className="tab flex-1 px-1 font-medium whitespace-nowrap text-base-content/70 max-[24rem]:flex-auto max-[24rem]:px-0 max-[24rem]:text-xs sm:flex-none sm:px-4"
           >
             {item.label}
           </Link>
@@ -922,6 +861,22 @@ export const StationPage = () => {
         ) : (
           withoutDetail
         ))}
+
+      {view === 'saison' && !notIntegrated && station && (
+        <SeasonView
+          station={station}
+          today={today}
+          season={saison}
+          band={alt}
+          onPick={(picked) =>
+            void navigate({
+              search: (search) => ({ ...search, ...picked }),
+              replace: true,
+              resetScroll: false,
+            })
+          }
+        />
+      )}
 
       {view === 'avenir' && !notIntegrated && station && (
         <>

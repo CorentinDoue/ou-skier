@@ -1,0 +1,25 @@
+# Historique de saison : seuls les jours manquants sont calculés
+matin: "<b>Relevés du matin</b><br><small>déjà lus à 8 h :<br>onze derniers jours</small>"
+complet: "<b>Fichiers complets</b><br><small>Météo-France, par département,<br>toute la saison</small>"
+etat: "<b>Que manque-t-il ?</b><br><small>par station et par saison</small>"
+ajout: "<b>Ajouter les jours manquants</b><br><small>et reprendre les trois derniers<br>(relevés en retard)</small>"
+refaire: "<b>Reconstituer la saison</b><br><small>absente, périmée ou en retard<br>de plus de onze jours</small>"
+rien: "<b>Ne rien faire</b><br><small>saison terminée</small>"
+fichier: "<b>S3 public</b><br><small>data/seasons/saison/station.json<br>une valeur par jour et altitude</small>" { shape: cylinder }
+page: "<b>Onglet « Saison »</b><br><small>choisit les moments marquants,<br>trace les graphiques</small>"
+
+etat -> ajout: "quelques jours"
+etat -> refaire: "tout, ou presque"
+etat -> rien: "rien"
+matin -> ajout
+complet -> refaire: "alors relus"
+ajout -> fichier: "complète"
+refaire -> fichier: "écrit"
+fichier -> page: "fichier statique"
+
+Collecte: "Lambda collect, après la lecture des postes" {
+  etat
+  ajout
+  refaire
+  rien
+}

@@ -20,6 +20,9 @@ export const KEYS = {
   forecast: 'data/forecast.json',
   map: 'data/map.json',
   station: (stationId: string): string => `data/stations/${stationId}.json`,
+  /** Relevés d'une saison, jour par jour ; une saison finie ne change plus */
+  season: (season: string, stationId: string): string =>
+    `data/seasons/${season}/${stationId}.json`,
   /** Versions publiées ces deux dernières semaines, la plus récente en tête */
   archiveIndex: 'data/archive/index.json',
   /** Copie d'un fichier `data/…` dans la version archivée */
