@@ -19,6 +19,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import { useOrigins, useSnowMap } from '../data';
+import { departureCoords } from '../directions';
 import { shownPractices, usePrefs, type PracticeFilter } from '../prefs';
 import { formatDay } from '../format';
 import { FOCUS_SIZE, PIN_SIZE, numberedPins } from '../mapPins';
@@ -201,13 +202,7 @@ const departureIcon = (name: string): L.DivIcon => {
 const useDepartureCoords = ():
   { name: string; lat: number; lon: number } | undefined => {
   const { origin } = usePrefs();
-  const station = origin.id.startsWith('station:')
-    ? STATIONS_BY_ID[origin.id.slice('station:'.length)]
-    : undefined;
-  const known =
-    origin.lat !== undefined && origin.lon !== undefined
-      ? { lat: origin.lat, lon: origin.lon }
-      : station?.coords;
+  const known = departureCoords(origin);
   // Départ enregistré avant l'ajout des positions : on le retrouve dans la table.
   const { data: table } = useOrigins(known === undefined);
   const found = table?.origins.find((item) => item.id === origin.id);

@@ -76,6 +76,11 @@ export const LegalPage = () => (
           ).
         </p>
         <p>
+          Le lien « Itinéraire » ouvre Google Maps, qui reçoit alors le départ
+          choisi et la station. Rien ne lui est envoyé tant que vous ne l’ouvrez
+          pas.
+        </p>
+        <p>
           Vous pouvez aussi vous adresser à la{' '}
           <External href="https://www.cnil.fr/">CNIL</External>.
         </p>

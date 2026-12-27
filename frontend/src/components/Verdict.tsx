@@ -23,6 +23,7 @@ import type { StationView } from '../router';
 import { scoreBand } from '../scoreColor';
 import { warningsOf } from '../warnings';
 import { whyOf } from '../why';
+import { DirectionsLink } from './DirectionsLink';
 import { ChevronIcon, ExternalIcon } from './icons';
 import { PlanButton } from './PlanButton';
 import { AvalancheLabel, ConfidenceTag, ScoreBadge, Warnings } from './ui';
@@ -273,14 +274,17 @@ export const Verdict = ({
                   />
                 </Link>
               ))}
-            {result && (
-              <PlanButton
-                station={station}
-                practice={main}
-                when={when}
-                className="btn-primary"
-              />
-            )}
+            <div className="flex flex-wrap gap-2 empty:hidden">
+              {result && (
+                <PlanButton
+                  station={station}
+                  practice={main}
+                  when={when}
+                  className="btn-primary"
+                />
+              )}
+              <DirectionsLink station={station} className="btn btn-outline" />
+            </div>
           </div>
           <div className="space-y-3">
             {result && result.reasons.length > 0 && (

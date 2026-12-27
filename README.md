@@ -13,7 +13,8 @@ offre le meilleur compromis entre la qualité attendue et le temps de route.
   après-midi) pour les trois prochains jours, avec la raison de chaque note :
   état de la neige, météo, vent, risque d'avalanche.
 - **Un point de départ au choix** parmi plus de 200 villes et les stations
-  elles-mêmes ; les temps de route tiennent compte des cols fermés l'hiver.
+  elles-mêmes ; les temps de route tiennent compte des cols fermés l'hiver ;
+  un lien ouvre l'itinéraire dans Google Maps.
 - **Un planning** des sept prochains jours : on y note ses sorties, et le site
   dit ensuite comment les conditions ont évolué et s'il y a mieux. Il se
   partage par un lien, à consulter ou à reprendre dans son propre planning.

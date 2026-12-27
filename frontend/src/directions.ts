@@ -1,0 +1,46 @@
+import { STATIONS_BY_ID, type Departure, type Station } from '@ou-skier/shared';
+
+interface Coords {
+  lat: number;
+  lon: number;
+}
+
+/**
+ * Position du départ : la sienne, ou celle de la station qui sert de départ.
+ * Absente d'un départ enregistré avant l'ajout des positions.
+ */
+export const departureCoords = (origin: Departure): Coords | undefined => {
+  if (origin.lat !== undefined && origin.lon !== undefined) {
+    return { lat: origin.lat, lon: origin.lon };
+  }
+  return origin.id.startsWith('station:')
+    ? STATIONS_BY_ID[origin.id.slice('station:'.length)]?.coords
+    : undefined;
+};
+
+const point = ({ lat, lon }: Coords): string => `${lat},${lon}`;
+
+/**
+ * Lien vers l'itinéraire dans Google Maps, jusqu'à l'accès dont le site annonce
+ * le temps de route. Rien quand il n'y a pas de route à faire, ou pas connue.
+ *
+ * Un simple lien, sans clé ni appel depuis la page :
+ * https://developers.google.com/maps/documentation/urls/get-started
+ */
+export const directionsUrl = (
+  origin: Departure,
+  station: Station,
+): string | undefined => {
+  if (!origin.min[station.id]) return undefined;
+  const via = origin.via?.[station.id];
+  const access = station.access?.find(({ name }) => name === via);
+  const from = departureCoords(origin);
+  const params = new URLSearchParams({
+    api: '1',
+    // Sans position connue, le nom de la ville : Google la retrouve.
+    origin: from ? point(from) : origin.name,
+    destination: point(access ?? station.coords),
+    travelmode: 'driving',
+  });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+};
