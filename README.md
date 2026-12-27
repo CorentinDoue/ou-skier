@@ -4,7 +4,7 @@
 quelle pratique, dans les Alpes du Nord et du Sud.
 
 Le site répond à une question : « Où skier depuis chez moi ce matin, demain,
-ce week-end ? ». Pour chacune des 46 stations suivies et pour les seize
+ce week-end ? ». Pour chacune des 48 stations suivies et pour les seize
 prochains jours, il note les conditions de trois pratiques — ski nordique,
 ski alpin sur piste, ski alpin en poudreuse — puis recommande la sortie qui
 offre le meilleur compromis entre la qualité attendue et le temps de route.
@@ -68,6 +68,18 @@ En bref :
 - La page ne charge que des fichiers statiques via CloudFront. Il n'y a ni
   API ni URL de fonction : rien de coûteux ne peut être déclenché depuis le
   navigateur.
+- Le build écrit aussi une page HTML par station et par massif
+  (`frontend/seo/`), avec son titre, sa description et un texte de présentation
+  lisibles sans JavaScript, et le plan du site (`sitemap.xml`). Titres et
+  textes : `frontend/src/seo.ts`. En attendant JavaScript, ces pages et
+  `index.html` montrent le premier affichage de l'application, dessiné au build
+  par l'application elle-même : ne rien y recopier à la main. Le squelette de
+  l'accueil est fait des vrais composants, remplis d'un exemple
+  (`frontend/src/sample.ts`) et grisés par `Blank`. Une adresse inconnue reçoit une vraie
+  réponse 404 (`infra/notFound.ts`). Une page ajoutée au routeur doit l'être
+  aussi dans ces deux fichiers. Les previews répondent 200 partout et servent
+  toujours la page d'accueil du build : pour voir ces pages, `vite preview` et
+  une adresse finie par `/` (`/station/chamrousse/`), sans JavaScript.
 - Chaque source a ses propres créneaux de lecture
   (`src/functions/collect/sources/registry.ts`) : Open-Meteo quatre fois par
   jour, les bulletins Skipass et SkiRadar deux fois le matin, les relevés
@@ -190,6 +202,7 @@ Les stations sont intégrées une par une. Dans `shared/src/stations.ts`,
 ajouter la fiche avec `enabled: true`, lancer `pnpm collect:local`, puis
 comparer ce qui est calculé à la réalité avant de passer à la suivante. Les
 réglages à ajuster sont dans `SNOW_PARAMS` (neige) et `SCORING` (barèmes).
+L'ajouter à son massif dans `shared/src/massifs.ts`.
 Relancer ensuite `pnpm origins` pour ses temps de route, refaire le masque de
 la carte si elle est loin des autres, déployer, puis lancer
 `pnpm collect:prod` pour ne pas attendre le prochain réveil. La procédure

@@ -9,6 +9,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  type RouterHistory,
 } from '@tanstack/react-router';
 import { BAND_ORDER } from './chartScales';
 import { DialogsProvider } from './components/DialogsProvider';
@@ -19,17 +20,25 @@ import { parseStationSort, type StationSort } from './stationSort';
 import { ArchivesPage } from './pages/Archives';
 import { CartePage } from './pages/Carte';
 import { DayPage } from './pages/Day';
+import { LegalPage } from './pages/Legal';
+import { MassifPage } from './pages/Massif';
+import { NotFoundPage } from './pages/NotFound';
 import { HomePage } from './pages/Home';
 import { PlanningPage } from './pages/Planning';
 import { StationsPage } from './pages/Stations';
 import { StationPage } from './pages/Station';
+import { usePageMeta } from './usePageMeta';
 
 const rootRoute = createRootRoute({
-  component: () => (
-    <DialogsProvider>
-      <Outlet />
-    </DialogsProvider>
-  ),
+  component: function Root() {
+    usePageMeta();
+    return (
+      <DialogsProvider>
+        <Outlet />
+      </DialogsProvider>
+    );
+  },
+  notFoundComponent: NotFoundPage,
 });
 
 const homeRoute = createRoute({
@@ -149,27 +158,46 @@ const archivesRoute = createRoute({
   component: ArchivesPage,
 });
 
+const massifRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/massif/$id',
+  component: MassifPage,
+});
+
+const legalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/mentions-legales',
+  component: LegalPage,
+});
+
 const planningRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/planning',
   component: PlanningPage,
 });
 
-export const router = createRouter({
-  routeTree: rootRoute.addChildren([
-    homeRoute,
-    mapRoute,
-    dayRoute,
-    stationRoute,
-    stationsRoute,
-    archivesRoute,
-    planningRoute,
-  ]),
-  scrollRestoration: true,
-});
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  mapRoute,
+  dayRoute,
+  stationRoute,
+  stationsRoute,
+  archivesRoute,
+  planningRoute,
+  massifRoute,
+  legalRoute,
+]);
+
+/** Avec `history`, hors du navigateur : une page écrite au build (`seo/`). */
+export const createAppRouter = (history?: RouterHistory) =>
+  createRouter({
+    routeTree,
+    scrollRestoration: history === undefined,
+    ...(history ? { history } : {}),
+  });
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: typeof router;
+    router: ReturnType<typeof createAppRouter>;
   }
 }

@@ -12,7 +12,7 @@ import {
   type RankedStation,
 } from '@ou-skier/shared';
 import { Link, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ChevronIcon,
   MapIcon,
@@ -20,13 +20,13 @@ import {
   PracticeIcon,
   SkyIcon,
 } from '../components/icons';
-import { LazyMap } from '../components/LazyMap';
+import { LazyMap, MapLoader } from '../components/LazyMap';
 import { Announcer } from '../components/Announcer';
 import { MomentStrip } from '../components/MomentStrip';
-import { Outdated, Page, Waiting } from '../components/Page';
+import { Outdated, Page } from '../components/Page';
 import { PlanButton } from '../components/PlanButton';
 import { PracticeSwitch } from '../components/RadioTabs';
-import { HOME_SKELETON } from '../components/states';
+import { Blank, LoadError } from '../components/states';
 import {
   AvalancheLabel,
   COVER_LINK,
@@ -51,6 +51,7 @@ import {
   type Moment,
 } from '../moment';
 import { otherPractices, recommendedId, topElsewhere } from '../options';
+import { SAMPLE_FORECAST, sampleMoments } from '../sample';
 import { scoreBand } from '../scoreColor';
 import { usePrefs, type PracticeFilter } from '../prefs';
 import { useTripleTap, useVariant, worstFirst, worstPlan } from '../variant';
@@ -449,6 +450,134 @@ const DayCard = ({
   );
 };
 
+/** Sur téléphone, à la place de la carte. */
+const MapCard = ({ moment }: { moment?: Moment }) => (
+  <Link
+    to="/carte"
+    search={moment ? momentSearch(moment) : {}}
+    className="card min-h-17.5 flex-row items-center gap-3 bg-base-100 shadow-card px-4 py-3 font-medium transition-colors hover:bg-base-200 active:bg-base-200"
+  >
+    <MapIcon size={22} />
+    <span className="flex-1">
+      Voir la carte
+      <span className="block text-sm font-normal text-base-content/70">
+        Météo, neige au sol et neige fraîche
+      </span>
+    </span>
+    <ChevronIcon className="-rotate-90 text-base-content/70" />
+  </Link>
+);
+
+/**
+ * Disposition de l'accueil, la même en attendant les prévisions et avec elles :
+ * seul change ce qu'on y met.
+ */
+const HomeLayout = ({
+  when,
+  forecast,
+  controls,
+  strip,
+  card,
+  map,
+}: {
+  /** Le moment, dans le titre */
+  when: ReactNode;
+  /** Absente : elle arrive */
+  forecast?: Forecast;
+  controls: ReactNode;
+  strip: ReactNode;
+  card: ReactNode;
+  map: ReactNode;
+}) => {
+  const { origin } = usePrefs();
+  const variant = useVariant();
+  const taps = useTripleTap();
+  return (
+    <Page
+      title="Où skier"
+      heading={
+        <>
+          {/* Trois appuis sur ces mots basculent l'affichage (variant.tsx). */}
+          <span className="touch-manipulation select-none" {...taps}>
+            {variant.on ? 'Où se faire un croisé' : 'Où skier'}
+          </span>{' '}
+          depuis <span data-depart>{origin.name}</span> {when}
+          &nbsp;?
+          {variant.on && ' 🤕'}
+        </>
+      }
+      forecast={forecast}
+      loading={!forecast}
+      wide
+      controls={controls}
+      strip={strip}
+    >
+      {/* Sur grand écran : recommandation à gauche, carte fixe à droite. */}
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-4 lg:space-y-0">
+        {card}
+        {map}
+      </div>
+    </Page>
+  );
+};
+
+const nothing = (): void => undefined;
+
+/**
+ * L'accueil avant ses prévisions : les mêmes composants, remplis d'un exemple
+ * et vidés par `Blank`. Aussi ce que contient `index.html`, écrit au build.
+ */
+const HomeLoading = () => {
+  const { origin } = usePrefs();
+  const now = useNow();
+  const today = parisDate(now);
+  const { days, moment } = sampleMoments(today);
+  return (
+    <HomeLayout
+      when={<Blank inline>ce midi</Blank>}
+      controls={
+        <>
+          <p role="status" className="sr-only">
+            Chargement des prévisions…
+          </p>
+          <Blank>
+            <PracticeSwitch value="all" onChange={nothing} />
+          </Blank>
+        </>
+      }
+      strip={
+        <Blank>
+          <MomentStrip page="/" days={days} selected={undefined} now={now} />
+        </Blank>
+      }
+      card={
+        <Blank>
+          <DayCard
+            moment={moment}
+            next={undefined}
+            today={today}
+            forecast={SAMPLE_FORECAST}
+            origin={origin}
+            filter="all"
+            onPoint={nothing}
+          />
+        </Blank>
+      }
+      map={
+        // La largeur de l'écran n'est pas connue au build : le style choisit.
+        <>
+          <div className="max-lg:hidden">
+            <MapLoader full={false} />
+          </div>
+          <div className="lg:hidden">
+            <MapCard />
+          </div>
+        </>
+      }
+    />
+  );
+};
+
 export const HomePage = () => {
   const query = useForecast();
   const forecast = query.data;
@@ -461,17 +590,14 @@ export const HomePage = () => {
   // Station survolée dans la page, désignée sur la carte.
   const [pointed, setPointed] = useState<string>();
   const variant = useVariant();
-  const taps = useTripleTap();
 
   if (!forecast) {
-    return (
-      <Waiting
-        query={query}
-        skeleton={HOME_SKELETON}
-        title="Où skier"
-        heading={'Où skier\u00a0?'}
-        wide
-      />
+    return query.isPending ? (
+      <HomeLoading />
+    ) : (
+      <Page title="Où skier" heading={'Où skier\u00a0?'} wide>
+        <LoadError onRetry={() => void query.refetch()} />
+      </Page>
     );
   }
 
@@ -496,21 +622,9 @@ export const HomePage = () => {
   const shown = forecastAt(forecast, moment.date, moment.slot);
 
   return (
-    <Page
-      title="Où skier"
-      heading={
-        <>
-          {/* Trois appuis sur ces mots basculent l'affichage (variant.tsx). */}
-          <span className="touch-manipulation select-none" {...taps}>
-            {variant.on ? 'Où se faire un croisé' : 'Où skier'}
-          </span>{' '}
-          depuis {origin.name} {whenLabel(moment.date, moment.slot, today)}
-          &nbsp;?
-          {variant.on && ' 🤕'}
-        </>
-      }
+    <HomeLayout
+      when={whenLabel(moment.date, moment.slot, today)}
       forecast={forecast}
-      wide
       controls={
         <>
           <Announcer text={momentSummary(moment, today)} />
@@ -518,9 +632,7 @@ export const HomePage = () => {
         </>
       }
       strip={<MomentStrip page="/" days={days} selected={moment} now={now} />}
-    >
-      {/* Sur grand écran : recommandation à gauche, carte fixe à droite. */}
-      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-4 lg:space-y-0">
+      card={
         <DayCard
           moment={moment}
           next={nextGoodMoment(days, moment, now)}
@@ -530,7 +642,9 @@ export const HomePage = () => {
           filter={filter}
           onPoint={setPointed}
         />
-        {wide ? (
+      }
+      map={
+        wide ? (
           // Sous la barre du haut, et le bandeau d'une version passée.
           <div className={`sticky ${replayed ? 'top-26' : 'top-18'}`}>
             <LazyMap
@@ -544,22 +658,9 @@ export const HomePage = () => {
             />
           </div>
         ) : (
-          <Link
-            to="/carte"
-            search={momentSearch(moment)}
-            className="card min-h-17.5 flex-row items-center gap-3 bg-base-100 shadow-card px-4 py-3 font-medium transition-colors hover:bg-base-200 active:bg-base-200"
-          >
-            <MapIcon size={22} />
-            <span className="flex-1">
-              Voir la carte
-              <span className="block text-sm font-normal text-base-content/70">
-                Météo, neige au sol et neige fraîche
-              </span>
-            </span>
-            <ChevronIcon className="-rotate-90 text-base-content/70" />
-          </Link>
-        )}
-      </div>
-    </Page>
+          <MapCard moment={moment} />
+        )
+      }
+    />
   );
 };

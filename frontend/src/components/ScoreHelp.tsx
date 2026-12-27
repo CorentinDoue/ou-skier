@@ -2,13 +2,13 @@ import {
   CONFIDENCE_LABEL,
   WORTH_THE_DRIVE,
   type Confidence,
-  type Forecast,
 } from '@ou-skier/shared';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useForecast } from '../data';
-import { formatAgo } from '../format';
 import { SCORE_BANDS, scoreBandRange } from '../scoreColor';
 import { SnowDepthIcon, SnowflakeIcon, ThermometerIcon } from './icons';
+import { SourceList } from './SourceList';
 import { ConfidenceTag } from './ui';
 
 /** Règle du moteur (`confidenceFor`), dite en clair. */
@@ -18,14 +18,6 @@ const CONFIDENCE_WHEN: Record<Confidence, string> = {
   low: 'à 6 à 9 jours',
   trend: 'à 10 jours et plus, à confirmer',
 };
-
-const SOURCES: { id: string; label: string }[] = [
-  { id: 'open-meteo', label: 'Météo : Open-Meteo, moyenne de trois modèles' },
-  { id: 'meteo-france-obs', label: 'Relevés des postes : Météo-France' },
-  { id: 'bera', label: 'Bulletins d’avalanche : Météo-France' },
-  { id: 'skiradar', label: 'Pistes et remontées : skiradar.fr' },
-  { id: 'skipass', label: 'Bulletins d’enneigement : Skipass' },
-];
 
 const Section = ({
   title,
@@ -38,24 +30,6 @@ const Section = ({
     <h3 className="font-semibold">{title}</h3>
     {children}
   </section>
-);
-
-const Sources = ({ forecast }: { forecast: Forecast | undefined }) => (
-  <ul className="space-y-1">
-    {SOURCES.map(({ id, label }) => {
-      const read = forecast?.sources[id];
-      return (
-        <li key={id}>
-          {label}
-          {read && (
-            <span className="text-base-content/70">
-              , lu {formatAgo(read.fetchedAt)}
-            </span>
-          )}
-        </li>
-      );
-    })}
-  </ul>
 );
 
 /** Contenu de la fenêtre « Comment lire les notes ». */
@@ -126,7 +100,12 @@ export const ScoreHelp = () => {
         stations.
       </p>
       <Section title="Les sources">
-        <Sources forecast={forecast} />
+        <SourceList forecast={forecast} />
+        <p>
+          <Link to="/mentions-legales" className="link">
+            Mentions légales et confidentialité
+          </Link>
+        </p>
       </Section>
     </div>
   );

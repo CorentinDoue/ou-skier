@@ -1,5 +1,6 @@
 export * from './types';
 export * from './stations';
+export * from './massifs';
 export * from './time';
 export * from './planning';
 export * from './slots';
