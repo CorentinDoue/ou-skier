@@ -134,6 +134,9 @@ L'historique (400 jours) est dans `verification/history.json`, non public. Le
 résumé des trente derniers jours est à la fin de ce qu'affiche
 `pnpm collect:prod` (ou `pnpm collect:local`), sous `verification` :
 
+- `calc` : `actuel` pour les prévisions lues avec le calcul en place, `avant`
+  pour les plus anciennes ; la date de bascule est `currentSince`, dans
+  `verification.ts`, à avancer quand un changement modifie les prévisions ;
 - `leadDays` : 0 pour le jour même, 1 pour le lendemain, 2 pour le surlendemain ;
 - `meanError` : l'erreur moyenne ; `bias` : la même avec son signe, positive
   quand on en annonce trop ;
@@ -141,7 +144,9 @@ résumé des trente derniers jours est à la fin de ce qu'affiche
 
 À savoir pour lire ces chiffres : un poste n'est pas au même endroit que la
 station, surtout pour les rafales ; le soleil n'est mesuré que par quelques
-postes ; la neige n'est jugée que les jours froids où il en était annoncé ou
+postes, et Le Grand-Bornand n'y compte pas de novembre à janvier, car le relief
+lui cache le soleil (les jours d'avant le 27 décembre 2026 le comptent
+encore) ; la neige n'est jugée que les jours froids où il en était annoncé ou
 mesuré au moins 3 cm. Mieux vaut suivre leur évolution que leur niveau.
 
 ## Dans le navigateur

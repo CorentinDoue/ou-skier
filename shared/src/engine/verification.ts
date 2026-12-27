@@ -1,3 +1,4 @@
+import { addDays } from '../time';
 import type { WeatherPostSeries } from '../types';
 import type { StationBandWeather } from './forecast';
 import { LAPSE_RATE } from './observed';
@@ -17,6 +18,22 @@ export const VERIFICATION = {
   dayHours: [8, 17],
   /** Heures où le relief fait le moins d'ombre aux postes, pour le soleil. */
   sunHours: [10, 15],
+  /**
+   * Postes à l'ombre du relief, et mois concernés : leur soleil n'est pas
+   * comparé. Au Grand-Bornand, les jours où les cinq autres postes sont presque
+   * tous en plein soleil de 10 h à 15 h, on mesure 3 à 14 % de soleil en
+   * décembre et janvier, 40 à 53 % en novembre, 78 % ou plus les autres mois
+   * (2025 et 2026).
+   */
+  shadedPosts: { '74136005': [11, 12, 1] } as Partial<
+    Record<string, readonly number[]>
+  >,
+  /**
+   * Première lecture faite avec le calcul actuel des prévisions (PR 18 à 21).
+   * Le résumé sépare les prévisions lues avant : à avancer à chaque
+   * changement qui modifie les grandeurs vérifiées.
+   */
+  currentSince: '2026-12-27',
   /** Neige : jours où il en était annoncé ou mesuré au moins autant (cm). */
   minSnowCm: 3,
   /** Au-dessus de cette température (°C), la hauteur baisse aussi par fonte. */
@@ -156,10 +173,15 @@ export const verifyDay = (args: {
       addGap('gustKmh', Math.max(...announced) - Math.max(...gusts));
     }
 
-    const sun = complete(
-      real.map((hour) => hour?.sunshineS),
-      sunHours,
+    const shaded = VERIFICATION.shadedPosts[post.id]?.includes(
+      Number(date.slice(5, 7)),
     );
+    const sun = shaded
+      ? undefined
+      : complete(
+          real.map((hour) => hour?.sunshineS),
+          sunHours,
+        );
     if (sun) {
       const announced = planned
         .slice(...sunHours)
@@ -200,6 +222,8 @@ export const verifyDay = (args: {
 
 /** Erreur moyenne d'une grandeur à une échéance. */
 export interface VerificationSummary {
+  /** Prévisions lues avec le calcul actuel, ou avant (`currentSince`) */
+  calc: 'actuel' | 'avant';
   leadDays: number;
   metric: VerifiedMetric;
   /** Nombre de comparaisons (jours × postes) */
@@ -209,17 +233,26 @@ export interface VerificationSummary {
   bias: number;
 }
 
-/** Résume l'historique à partir d'une date, par grandeur et par échéance. */
+/**
+ * Résume l'historique à partir d'une date, par grandeur et par échéance. Les
+ * prévisions du calcul actuel d'abord, celles d'avant à part.
+ */
 export const summarizeVerification = (
   records: VerificationRecord[],
   fromDate: string,
 ): VerificationSummary[] => {
-  const groups = new Map<string, VerificationRecord>();
+  const groups = new Map<
+    string,
+    VerificationRecord & { calc: 'actuel' | 'avant' }
+  >();
   for (const record of records) {
     if (record.date < fromDate) continue;
-    const key = `${record.metric}/${record.leadDays}`;
+    // Ce qui compte est le jour de la lecture, pas le jour annoncé.
+    const readOn = addDays(record.date, -record.leadDays);
+    const calc = readOn >= VERIFICATION.currentSince ? 'actuel' : 'avant';
+    const key = `${calc}/${record.metric}/${record.leadDays}`;
     const group = groups.get(key);
-    if (!group) groups.set(key, { ...record });
+    if (!group) groups.set(key, { ...record, calc });
     else {
       group.count += record.count;
       group.error += record.error;
@@ -228,7 +261,8 @@ export const summarizeVerification = (
   }
   return [...groups.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, { leadDays, metric, count, error, absError }]) => ({
+    .map(([, { calc, leadDays, metric, count, error, absError }]) => ({
+      calc,
       leadDays,
       metric,
       count,
