@@ -41,7 +41,8 @@ le bulletin d'avalanche ni les informations des stations.
 - [OpenStreetMap](https://www.openstreetmap.org) : fond de carte, et
   itinéraires calculés avec [Valhalla](https://valhalla1.openstreetmap.de).
 - [BD TOPO de l'IGN](https://www.data.gouv.fr/datasets/bd-topo-r) : parkings des
-  stations, où mène le lien « Itinéraire » (quatre viennent d'OpenStreetMap).
+  stations, où mène le lien « Itinéraire », contrôlés un par un sur la photo
+  aérienne et avec les informations des stations.
 - [geo.api.gouv.fr](https://geo.api.gouv.fr) : liste des communes.
 
 ## Principe
