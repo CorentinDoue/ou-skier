@@ -30,11 +30,16 @@ import {
   TimeChart,
   gradientColor,
 } from '../components/charts';
-import { PERIOD_COLOR, SeasonStrip } from '../components/SeasonStrip';
+import {
+  PERIOD_COLOR,
+  SEASON_LABELS_PX,
+  SeasonStrip,
+} from '../components/SeasonStrip';
 import { RadioTabs } from '../components/RadioTabs';
 import { Blocks, LoadError, Loader } from '../components/states';
 import { useStationSeason } from '../data';
 import { formatDay, formatMonth, formatRange, formatTemp } from '../format';
+import { useWideScreen } from '../hooks';
 import { usePrefs } from '../prefs';
 import {
   PERIOD_LABEL,
@@ -210,7 +215,11 @@ const SeasonCharts = ({
   hover: number | null;
   onHover: (index: number | null) => void;
 }) => {
+  const wide = useWideScreen();
   const shared = {
+    // Un graphique par ligne, calé sur la frise : un même jour se lit à la
+    // verticale.
+    axisWidth: wide ? SEASON_LABELS_PX.wide : SEASON_LABELS_PX.narrow,
     hours: count,
     dayStarts: monthStarts(start, count),
     // Le nom du mois au milieu de sa plage.
@@ -228,7 +237,7 @@ const SeasonCharts = ({
           ? 'Touchez un graphique pour lire une journée.'
           : formatDay(addDays(start, hover))}
       </p>
-      <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-y-5">
         {depth ? (
           <TimeChart
             {...shared}

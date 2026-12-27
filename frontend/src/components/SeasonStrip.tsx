@@ -16,6 +16,12 @@ export const PERIOD_COLOR: Record<PeriodKind, string> = {
 };
 const KINDS = Object.keys(PERIOD_COLOR) as PeriodKind[];
 
+/**
+ * Place des libellés à gauche (`w-14 lg:w-28` et l'écart) : les graphiques d'en
+ * dessous prennent la même marge.
+ */
+export const SEASON_LABELS_PX = { narrow: 64, wide: 120 };
+
 export interface StripMonth {
   /** Indice du premier jour du mois dans la saison */
   index: number;

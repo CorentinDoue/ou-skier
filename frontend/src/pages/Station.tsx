@@ -41,7 +41,11 @@ import {
   gradientColor,
 } from '../components/charts';
 import { SkyIcon } from '../components/icons';
-import { WeatherStrip, type StripDay } from '../components/WeatherStrip';
+import {
+  STRIP_LABELS_PX,
+  WeatherStrip,
+  type StripDay,
+} from '../components/WeatherStrip';
 import { hourSky } from '../hourSky';
 import { FavoriteButton } from '../components/FavoriteButton';
 import { Page, Waiting } from '../components/Page';
@@ -181,12 +185,13 @@ const SeriesCharts = ({
   // sur maintenant à l'ouverture et à chaque changement d'altitude.
   const scroller = useRef<HTMLDivElement>(null);
   const wide = useWideScreen();
-  // Sous grand écran, graphiques sur une largeur fixe qui défile.
-  const size = wide ? {} : { pixelWidth: SCROLL_WIDTH_PX };
+  // Sous grand écran, graphiques sur une largeur fixe qui défile. Partout, un
+  // par ligne et calé sur les libellés du bandeau météo : une même heure se lit
+  // à la verticale.
+  const size = wide
+    ? { axisWidth: STRIP_LABELS_PX }
+    : { pixelWidth: SCROLL_WIDTH_PX };
   const [view, setView] = useState<number>();
-  // Pleine largeur même en grand écran : aligné sur les libellés du bandeau
-  // météo.
-  const altitudeSize = wide ? { axisWidth: 120 } : size;
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
@@ -296,38 +301,36 @@ const SeriesCharts = ({
         style={view ? ({ '--view': `${view}px` } as CSSProperties) : undefined}
       >
         <div
-          className="grid gap-x-8 gap-y-5 lg:grid-cols-2"
+          className="grid grid-cols-1 gap-y-5"
           style={wide ? undefined : { width: SCROLL_WIDTH_PX }}
         >
-          <div className="lg:col-span-2">
-            <TimeChart
-              {...shared}
-              {...altitudeSize}
-              title="Iso 0 °C et limite pluie-neige"
-              unit="m"
-              zones={
-                domain
-                  ? [
-                      {
-                        from: domain.low,
-                        to: domain.high,
-                        color: '#ecfdf5',
-                        swatch: '#34d399',
-                        label: `domaine skiable (${domain.low}–${domain.high} m)`,
-                      },
-                    ]
-                  : undefined
-              }
-              series={altitudeSeries}
-            >
-              <p className={`mt-1 text-xs text-base-content/70 ${STICKY_LEFT}`}>
-                Bulletin Météo-France du massif, toutes les six heures, puis
-                l’isotherme 0 °C du modèle (pointillés). La limite pluie-neige
-                n’est donnée que lorsqu’il précipite : sous elle, il neige.
-              </p>
-            </TimeChart>
-          </div>
-          <div className={`lg:col-span-2 ${STICKY_LEFT}`}>
+          <TimeChart
+            {...shared}
+            {...size}
+            title="Iso 0 °C et limite pluie-neige"
+            unit="m"
+            zones={
+              domain
+                ? [
+                    {
+                      from: domain.low,
+                      to: domain.high,
+                      color: '#ecfdf5',
+                      swatch: '#34d399',
+                      label: `domaine skiable (${domain.low}–${domain.high} m)`,
+                    },
+                  ]
+                : undefined
+            }
+            series={altitudeSeries}
+          >
+            <p className={`mt-1 text-xs text-base-content/70 ${STICKY_LEFT}`}>
+              Bulletin Météo-France du massif, toutes les six heures, puis
+              l’isotherme 0 °C du modèle (pointillés). La limite pluie-neige
+              n’est donnée que lorsqu’il précipite : sous elle, il neige.
+            </p>
+          </TimeChart>
+          <div className={STICKY_LEFT}>
             {available.length > 1 && (
               <div className="mb-2 max-w-md">
                 <RadioTabs<BandId>
@@ -347,13 +350,11 @@ const SeriesCharts = ({
                 : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
             </p>
           </div>
-          <div className="lg:col-span-2">
-            <WeatherStrip
-              {...shared}
-              hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
-              days={stripDays}
-            />
-          </div>
+          <WeatherStrip
+            {...shared}
+            hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
+            days={stripDays}
+          />
           <TimeChart
             {...shared}
             {...size}
