@@ -29,13 +29,17 @@ import {
   TimeChart,
   gradientColor,
 } from '../components/charts';
-import { DAY_COLOR, SeasonStrip } from '../components/SeasonStrip';
+import { PERIOD_COLOR, SeasonStrip } from '../components/SeasonStrip';
 import { RadioTabs } from '../components/RadioTabs';
 import { Blocks, LoadError, Loader } from '../components/states';
 import { useStationSeason } from '../data';
 import { formatDay, formatMonth, formatRange, formatTemp } from '../format';
 import { usePrefs } from '../prefs';
-import { SEASON_DAY_LABEL, seasonDay } from '../seasonDay';
+import {
+  PERIOD_LABEL,
+  seasonPeriods,
+  type SeasonPeriod,
+} from '../seasonPeriods';
 import { FREEZE, RAIN, THAW, WIND } from '../weatherColors';
 
 /** Neige tombée dans la journée (cm), de la petite à la grosse chute. */
@@ -59,10 +63,10 @@ const hasData = (values: (number | null)[]): boolean =>
   values.some((value) => value !== null);
 
 const DOT: Record<SeasonEventKind, string> = {
-  first: DAY_COLOR.snow,
-  snow: DAY_COLOR.snow,
-  rain: DAY_COLOR.rain,
-  thaw: DAY_COLOR.thaw,
+  first: PERIOD_COLOR.snow,
+  snow: PERIOD_COLOR.snow,
+  rain: PERIOD_COLOR.rain,
+  thaw: PERIOD_COLOR.warm,
   dry: SERIES.gray,
 };
 
@@ -90,36 +94,28 @@ const eventText = (event: SeasonEvent): { title: string; detail: string } => {
   }
 };
 
-/** Une journée en clair, et les moments marquants dont elle fait partie. */
-const dayText = (
+/** Une période de la frise en clair : ses dates, ses cumuls, ses extrêmes. */
+const periodText = (
   start: string,
   band: SeasonBand,
-  events: SeasonEvent[],
-  index: number,
+  { kind, from, to }: SeasonPeriod,
 ): string => {
-  const date = addDays(start, index);
-  const [snow, rain, min, max] = [
-    band.snowCm[index] ?? 0,
-    band.rainMm[index] ?? 0,
-    band.tMinC[index],
-    band.tMaxC[index],
-  ];
+  const cut = (values: (number | null)[]): (number | null)[] =>
+    values.slice(from, to + 1);
+  const snow = total(cut(band.snowCm));
+  const rain = total(cut(band.rainMm));
+  const known = [...cut(band.tMinC), ...cut(band.tMaxC)].filter(
+    (value) => value !== null,
+  );
   return [
-    formatDay(date),
-    ...(snow < 1 && rain < 1
-      ? [SEASON_DAY_LABEL[seasonDay(band, index)].toLowerCase()]
+    `${PERIOD_LABEL[kind]}, ${formatRange(addDays(start, from), addDays(start, to))}`,
+    ...(snow > 0 ? [`${snow}\u00a0cm de neige`] : []),
+    ...(rain > 0 ? [`${rain}\u00a0mm de pluie`] : []),
+    ...(known.length > 0
+      ? [
+          `${formatTemp(Math.min(...known))} à ${formatTemp(Math.max(...known))}`,
+        ]
       : []),
-    ...(snow >= 1 ? [`${Math.round(snow)}\u00a0cm de neige`] : []),
-    ...(rain >= 1 ? [`${Math.round(rain)}\u00a0mm de pluie`] : []),
-    ...(typeof min === 'number' && typeof max === 'number'
-      ? [`${formatTemp(min)} à ${formatTemp(max)}`]
-      : []),
-    ...events
-      .filter((event) => event.from <= date && date <= event.to)
-      .map(
-        (event) =>
-          `${eventText(event).title.toLowerCase()} (${formatRange(event.from, event.to)})`,
-      ),
   ].join(' · ');
 };
 
@@ -368,6 +364,11 @@ const SeasonContent = ({
     () => seasonEvents(data.start, band),
     [data.start, band],
   );
+  const periods = useMemo(() => seasonPeriods(band), [band]);
+  const hovered =
+    hover === null
+      ? undefined
+      : periods.find(({ from, to }) => from <= hover && hover <= to);
   if (count === 0) {
     return (
       <p className="card bg-base-100 p-4 shadow-card text-sm">
@@ -420,12 +421,13 @@ const SeasonContent = ({
           )}
         </div>
         <p className="mb-2 min-h-8 text-xs text-base-content/70">
-          {hover === null
-            ? 'Une couleur par jour. Touchez la frise pour lire une journée.'
-            : dayText(data.start, band, events, hover)}
+          {!hovered
+            ? 'Touchez une période pour en lire le détail.'
+            : periodText(data.start, band, hovered)}
         </p>
         <SeasonStrip
           band={band}
+          periods={periods}
           months={monthStarts(data.start, count)}
           hover={hover}
           onHover={setHover}

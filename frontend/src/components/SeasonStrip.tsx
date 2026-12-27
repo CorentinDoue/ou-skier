@@ -1,18 +1,20 @@
 import type { SeasonBand } from '@ou-skier/shared';
-import { SEASON_DAY_LABEL, seasonDay, type SeasonDayKind } from '../seasonDay';
+import {
+  PERIOD_LABEL,
+  type PeriodKind,
+  type SeasonPeriod,
+} from '../seasonPeriods';
 import { RAIN, SNOWFALL } from '../weatherColors';
 import { ChartLegend } from './charts';
 
-/** Neige et pluie comme dans « Heure par heure » ; du froid au doux ensuite. */
-export const DAY_COLOR: Record<SeasonDayKind, string> = {
+/** Neige et pluie comme dans « Heure par heure ». */
+export const PERIOD_COLOR: Record<PeriodKind, string> = {
   snow: SNOWFALL,
   rain: RAIN,
-  thaw: '#f97316',
-  mild: '#fed7aa',
-  frost: '#dbeafe',
-  unknown: '#94a3b8',
+  warm: '#f97316',
+  cold: '#dbeafe',
 };
-const KINDS = Object.keys(DAY_COLOR) as SeasonDayKind[];
+const KINDS = Object.keys(PERIOD_COLOR) as PeriodKind[];
 
 export interface StripMonth {
   /** Indice du premier jour du mois dans la saison */
@@ -37,21 +39,22 @@ const total = (values: (number | null)[], from: number, to: number): number =>
 
 /**
  * La saison en une frise, sur le modèle de `WeatherStrip` : une colonne par
- * mois avec ses cumuls, et une bande où chaque jour a sa couleur.
+ * mois avec ses cumuls, et une bande qui résume la saison en périodes.
  */
 export const SeasonStrip = ({
   band,
+  periods,
   months,
   hover,
   onHover,
 }: {
   band: SeasonBand;
+  periods: SeasonPeriod[];
   months: StripMonth[];
   hover: number | null;
   onHover: (index: number | null) => void;
 }) => {
   const count = band.snowCm.length;
-  const kinds = Array.from({ length: count }, (_, i) => seasonDay(band, i));
   const pct = (days: number): string => `${(100 * days) / count}%`;
   const locate = (clientX: number, target: HTMLElement): void => {
     const box = target.getBoundingClientRect();
@@ -80,8 +83,6 @@ export const SeasonStrip = ({
           .length,
     },
   ];
-  const days = (kind: SeasonDayKind): number =>
-    kinds.filter((item) => item === kind).length;
   const cells = months.map((month, at) => ({
     ...month,
     end: months[at + 1]?.index ?? count,
@@ -89,7 +90,7 @@ export const SeasonStrip = ({
   return (
     <figure className="block overflow-visible rounded-none">
       <figcaption className="sr-only">
-        {`Frise de la saison : ${days('snow')} jours de neige, ${days('rain')} jours de pluie, ${days('thaw')} jours sans gel ni précipitations.`}
+        {`Frise de la saison : ${periods.map(({ kind }) => PERIOD_LABEL[kind].toLowerCase()).join(', ')}.`}
       </figcaption>
       <div className="flex gap-2">
         <div className="w-14 shrink-0 whitespace-nowrap text-xs text-base-content/70 lg:w-28">
@@ -101,8 +102,8 @@ export const SeasonStrip = ({
             </div>
           ))}
           <div className="flex h-9 items-center">
-            <span className="lg:hidden">Par jour</span>
-            <span className="hidden lg:inline">Jour par jour</span>
+            <span className="lg:hidden">Résumé</span>
+            <span className="hidden lg:inline">En résumé</span>
           </div>
         </div>
         <div
@@ -139,11 +140,14 @@ export const SeasonStrip = ({
           </div>
           <div className="flex h-9 items-center">
             <div className="flex h-7 w-full overflow-hidden rounded">
-              {kinds.map((kind, index) => (
+              {periods.map(({ kind, from, to }) => (
                 <div
-                  key={index}
-                  className="h-full flex-1"
-                  style={{ background: DAY_COLOR[kind] }}
+                  key={from}
+                  className="h-full"
+                  style={{
+                    width: pct(to - from + 1),
+                    background: PERIOD_COLOR[kind],
+                  }}
                 />
               ))}
             </div>
@@ -157,9 +161,11 @@ export const SeasonStrip = ({
         </div>
       </div>
       <ChartLegend
-        items={KINDS.filter((kind) => kinds.includes(kind)).map((kind) => ({
-          color: DAY_COLOR[kind],
-          label: SEASON_DAY_LABEL[kind],
+        items={KINDS.filter((kind) =>
+          periods.some((period) => period.kind === kind),
+        ).map((kind) => ({
+          color: PERIOD_COLOR[kind],
+          label: PERIOD_LABEL[kind],
         }))}
       />
     </figure>
