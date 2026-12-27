@@ -21,7 +21,7 @@ import {
   BackIcon,
   ChevronIcon,
   ClockIcon,
-  ExternalIcon,
+  GitHubIcon,
   HelpIcon,
   HistoryIcon,
   ListIcon,
@@ -114,7 +114,7 @@ const Navbar = ({
   width: string;
 }) => {
   const { origin } = usePrefs();
-  const { openDeparture, openHelp } = useDialogs();
+  const { openDeparture } = useDialogs();
   const taps = useTripleTap();
   return (
     <header className="sticky top-0 z-header bg-masthead pt-[env(safe-area-inset-top)] text-masthead-content">
@@ -155,7 +155,7 @@ const Navbar = ({
             ))}
           </ul>
         </nav>
-        <div className="flex shrink-0 items-center justify-end gap-1 lg:flex-1">
+        <div className="mr-2 flex shrink-0 items-center justify-end lg:flex-1">
           <button
             type="button"
             aria-haspopup="dialog"
@@ -169,15 +169,6 @@ const Navbar = ({
             </span>
             <ChevronIcon size={16} />
             <span className="sr-only"> (changer)</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Comment lire les notes"
-            aria-haspopup="dialog"
-            onClick={(event) => openHelp(event.currentTarget)}
-            className={`${ON_MASTHEAD} btn-circle text-lg`}
-          >
-            ?
           </button>
         </div>
       </div>
@@ -195,7 +186,7 @@ const FOOTER_ACTION =
 
 /** Ce que l'on lit une fois : plus discret, à peine une ligne. */
 const FOOTER_LINK =
-  'link link-hover inline-flex min-h-8 items-center gap-1 text-base-content/70';
+  'link link-hover inline-flex min-h-8 items-center gap-1.5 text-base-content/70';
 
 /** Deux rangs : ce qui sert à lire les prévisions, puis ce qui parle du site. */
 const Footer = () => {
@@ -255,8 +246,8 @@ const Footer = () => {
           rel="noreferrer"
           className={FOOTER_LINK}
         >
+          <GitHubIcon />
           Code source
-          <ExternalIcon size={14} />
         </a>
       </div>
     </footer>
