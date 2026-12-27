@@ -19,7 +19,7 @@ export const DEPTH_FILTER = {
   maxStepCm: 20,
   /** Variation admise en plus par heure sans mesure (cm) */
   extraPerHourCm: 5,
-  /** Durée pendant laquelle un nouveau niveau doit tenir pour être cru (h) */
+  /** Délai dans lequel un retour au niveau d'avant trahit une erreur (h) */
   confirmHours: 6,
 };
 
@@ -31,11 +31,12 @@ const hoursBetween = (from: string, to: string): number =>
  *
  * Un saut n'est pas faux en soi : une grosse chute ou un dépôt de vent peut
  * dépasser 20 cm en une heure. Ce qui les distingue est la suite : la vraie
- * neige reste, l'erreur revient au niveau d'avant. Un saut est donc gardé si
- * le nouveau niveau tient six heures. En fin de série, on ne sait pas encore :
- * il est mis de côté, et le modèle prolonge la dernière mesure sûre jusqu'à la
- * lecture suivante. La règle vaut pour les trois pratiques, qui partagent
- * cette hauteur.
+ * neige reste, l'erreur revient au niveau d'avant. Une hausse n'est donc
+ * écartée qu'une fois la redescente mesurée, dans les six heures. En fin de
+ * série elle est gardée : mieux vaut montrer un pic faux jusqu'à la lecture
+ * suivante que cacher une forte arrivée de neige. Une chute brutale du capteur
+ * en fin de série, elle, attend d'être confirmée. La règle vaut pour les trois
+ * pratiques, qui partagent cette hauteur.
  *
  * Les mesures doivent être dans l'ordre chronologique.
  */
@@ -72,9 +73,16 @@ export const dropDepthSpikes = (measured: MeasuredDepth[]): MeasuredDepth[] => {
         sure = returned;
         continue;
       }
-      // Fin de série : le nouveau niveau n'a pas encore tenu assez longtemps.
+      // Fin de série : une baisse brutale n'a pas encore tenu assez longtemps.
       const last = measured[measured.length - 1] as MeasuredDepth;
-      if (!returned && hoursBetween(item.time, last.time) < confirmHours) break;
+      const falling = item.cm < sure.cm;
+      if (
+        falling &&
+        !returned &&
+        hoursBetween(item.time, last.time) < confirmHours
+      ) {
+        break;
+      }
     }
     kept.push(item);
     sure = item;

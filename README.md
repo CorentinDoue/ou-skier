@@ -78,8 +78,8 @@ En bref :
   publiée avec son détail (`data/stations/<id>.json`).
 - La hauteur de neige part du bulletin, puis suit les variations réellement
   mesurées par le poste le plus proche en altitude ; le modèle ne prend le
-  relais qu'après la dernière mesure. Un saut de plus de 20 cm en une heure
-  n'est cru que s'il tient six heures (`dropDepthSpikes` dans `depth.ts`).
+  relais qu'après la dernière mesure. Un pic de plus de 20 cm en une heure
+  n'est écarté qu'une fois redescendu (`dropDepthSpikes` dans `depth.ts`).
 - Pour les trois prochains jours, chaque journée est détaillée en trois
   créneaux (8 h–11 h, 11 h–14 h, 14 h–17 h), et le profil vertical des nuages
   de Météo-France dit si l'on skie dans la couche, au-dessus ou en dessous.

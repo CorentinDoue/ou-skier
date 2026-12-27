@@ -77,11 +77,16 @@ describe('tri des hauteurs aberrantes', () => {
     expect(Math.max(...(clean.slice(0, 78) as number[]))).toBe(86);
   });
 
-  it('ne reporte pas une dernière mesure fausse sur la prévision', () => {
+  it('montre une forte hausse tant qu’elle n’est pas redescendue', () => {
+    const steady = Array.from({ length: 70 }, () => 80);
+    const rising = series(...steady, 105, 130);
+    expect(dropDepthSpikes(rising)).toEqual(rising);
+    // La redescente mesurée ensuite trahit l'erreur.
+    expect(values(series(...steady, 105, 130, 81))).toEqual([...steady, 81]);
+  });
+
+  it('met de côté une dernière mesure qui tombe à zéro', () => {
     const steady = Array.from({ length: 77 }, () => 80);
-    const spiky = series(...steady, 133);
-    expect(dropDepthSpikes(spiky)).toEqual(series(...steady));
-    // Une mesure qui tombe à zéro aussi.
     expect(dropDepthSpikes(series(...steady, 0))).toEqual(series(...steady));
   });
 
