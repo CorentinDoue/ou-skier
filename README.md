@@ -171,7 +171,7 @@ Quand la session expire : `aws login --profile ou-skier`.
 - Le fournisseur OIDC et le rôle sont déclarés dans `infra/github.ts`, avec
   le stage prod. Le tout premier déploiement qui les crée se fait depuis un
   poste (`pnpm run deploy`) ; la CI prend le relais ensuite.
-- **Previews** (`infra/preview.ts`) : chaque branche a son site sur
+- **Previews** (`.github/workflows/preview.yml`) : chaque branche a son site sur
   `<branche>.preview.ou-skier.fr`, avec les données de la prod.
 
 ## Intégrer une station

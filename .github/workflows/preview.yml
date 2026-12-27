@@ -1,0 +1,108 @@
+# Preview de chaque branche qui touche au site, sur
+# https://<branche>.preview.ou-skier.fr. L'adresse est donnée en commentaire de
+# la PR.
+#
+# Lancé sur `push`, jamais sur une PR : un fork ne peut pas déclencher ce
+# workflow dans ce dépôt, ni obtenir le rôle AWS (voir infra/preview.ts).
+name: Preview
+
+on:
+  push:
+    # Les mêmes préfixes que les règles de l'environnement GitHub `preview`.
+    branches: ['claude/*', 'feat/*', 'fix/*', 'chore/*']
+    paths:
+      - 'frontend/**'
+      - 'shared/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/preview.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    # Une copie du dépôt n'a pas de preview à publier.
+    if: github.repository == 'CorentinDoue/ou-skier'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: preview
+      url: ${{ steps.address.outputs.url }}
+    outputs:
+      url: ${{ steps.address.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ou-skier/frontend build
+      # Nom de la branche, en nom de domaine : minuscules, chiffres et tirets,
+      # 63 caractères au plus.
+      - id: address
+        run: |
+          branch=$(echo "$GITHUB_REF_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g' | cut -c1-63 | sed -E 's/^-+|-+$//g')
+          echo "folder=s3://ou-skier-previews-500916450568/$branch" >> "$GITHUB_OUTPUT"
+          echo "url=https://$branch.preview.ou-skier.fr" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::500916450568:role/ou-skier-github-preview
+          aws-region: eu-north-1
+          role-session-name: ou-skier-preview-${{ github.run_id }}
+      # Mêmes règles de cache qu'en prod (infra/index.ts). Les fichiers dont le
+      # nom change d'abord : la page ne doit pas en demander un encore absent.
+      - working-directory: frontend/dist
+        env:
+          FOLDER: ${{ steps.address.outputs.folder }}
+        run: |
+          aws s3 cp . "$FOLDER" --recursive --only-show-errors \
+            --exclude '*' --include 'assets/*' --include 'workbox-*.js' \
+            --cache-control 'max-age=31536000,public,immutable'
+          aws s3 cp . "$FOLDER" --recursive --only-show-errors \
+            --exclude 'assets/*' --exclude 'workbox-*.js' \
+            --cache-control 'max-age=0,no-cache,must-revalidate'
+
+  # À part : le droit d'écrire sur les PR n'est pas donné au job qui exécute le
+  # code de la branche.
+  comment:
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          URL: ${{ needs.preview.outputs.url }}
+        run: |
+          pr=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$OWNER:$GITHUB_REF_NAME" --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            echo "Pas de PR ouverte pour cette branche."
+            exit 0
+          fi
+          marker='<!-- preview -->'
+          body="$marker
+          **Preview** : $URL
+
+          Commit ${GITHUB_SHA:0:7}, avec les données de la prod."
+          # Un seul commentaire par PR, mis à jour à chaque envoi.
+          id=$(gh api "repos/$REPO/issues/$pr/comments?per_page=100" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" --silent
+          else
+            gh api "repos/$REPO/issues/$pr/comments" -f body="$body" --silent
+          fi
