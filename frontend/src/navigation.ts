@@ -5,7 +5,7 @@ export type Section = '/' | '/carte' | '/stations' | '/planning';
 
 /** Entrée de la navigation à marquer comme active pour une adresse. */
 export const sectionOf = (pathname: string): Section => {
-  if (/^\/stations?(\/|$)/.test(pathname)) return '/stations';
+  if (/^\/(stations?|massif)(\/|$)/.test(pathname)) return '/stations';
   if (/^\/planning\/?$/.test(pathname)) return '/planning';
   return /^\/carte\/?$/.test(pathname) ? '/carte' : '/';
 };

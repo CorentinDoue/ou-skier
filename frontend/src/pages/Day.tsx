@@ -330,6 +330,12 @@ export const DayPage = () => {
               {sortSentence(sort, origin.name)}
             </p>
           </div>
+          {practice === 'powder' && (
+            <p className="text-sm">
+              Hors-piste : une bonne note ne dit pas qu’une pente est sûre.
+              Consultez le bulletin d’avalanche (BRA) avant de partir.
+            </p>
+          )}
           <Warnings warnings={common} scope={() => 'Toutes les stations'} />
           {shown.length > 0 ? (
             <ol className="card divide-y divide-base-300 bg-base-100 shadow-card">

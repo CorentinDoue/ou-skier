@@ -209,6 +209,9 @@ const Footer = () => {
       >
         Revoir les prévisions passées
       </Link>
+      <Link to="/mentions-legales" className="link min-h-6">
+        Mentions légales
+      </Link>
       <a
         href="https://github.com/CorentinDoue/ou-skier"
         target="_blank"

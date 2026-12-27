@@ -24,6 +24,7 @@ import { formatDay } from '../format';
 import { FOCUS_SIZE, PIN_SIZE, numberedPins } from '../mapPins';
 import { formatWindow, momentSearch } from '../moment';
 import { scoreBand, scoreFill, scoreName } from '../scoreColor';
+import { OSM_COPYRIGHT } from '../sources';
 import { RAIN } from '../weatherColors';
 import { whyOf } from '../why';
 import { useDialogs } from './dialogs';
@@ -297,7 +298,7 @@ const MapView = ({
     // Sans la mention facultative de Leaflet, qui cachait une station au sud.
     instance.attributionControl.setPrefix(false);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap',
+      attribution: `© <a href="${OSM_COPYRIGHT}" target="_blank" rel="noreferrer">les contributeurs d’OpenStreetMap</a>`,
     }).addTo(instance);
     overlay.current = L.layerGroup().addTo(instance);
     pins.current = L.layerGroup().addTo(instance);

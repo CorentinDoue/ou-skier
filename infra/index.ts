@@ -1,7 +1,9 @@
 import { setupCollect } from '@functions/collect/config';
 import { ARCHIVE_DAYS } from '@functions/collect/storage';
+import { MASSIFS, enabledStations } from '@ou-skier/shared';
 import { setupAlert } from './alert';
 import { setupGithubDeploy } from './github';
+import { notFoundInjection } from './notFound';
 import { setupPreview } from './preview';
 
 // Seul le préfixe `data/` de ce bucket est exposé, en lecture, via CloudFront.
@@ -25,10 +27,19 @@ export const router = new sst.aws.Router('Router', {
     $app.stage === 'prod'
       ? { name: 'ou-skier.fr', redirects: ['www.ou-skier.fr'] }
       : undefined,
+  edge: {
+    viewerRequest: {
+      injection: notFoundInjection([
+        ...MASSIFS.map(({ id }) => `/massif/${id}`),
+        ...enabledStations().map(({ id }) => `/station/${id}`),
+      ]),
+    },
+  },
 });
 router.routeBucket('/data', dataBucket);
 
-// Le site ne charge que des fichiers statiques : la page et `data/forecast.json`.
+// Le site ne charge que des fichiers statiques : les pages, écrites au build
+// (frontend/seo/), et `data/forecast.json`.
 // Il n'existe ni API ni URL de fonction : rien de coûteux ne peut être
 // déclenché depuis le navigateur.
 export const frontend = new sst.aws.StaticSite('Frontend', {
