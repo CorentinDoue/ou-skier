@@ -37,12 +37,13 @@ Règles communes (`src/functions/collect/schedule.ts` et `run.ts`) :
 
 Dès qu'au moins une source a été relue, tout est recalculé et republié :
 
-| Fichier                   | Contenu                                                   | Republié                                              |
-| ------------------------- | --------------------------------------------------------- | ----------------------------------------------------- |
-| `data/forecast.json`      | Notes, conditions et créneaux de toutes les stations      | À chaque lecture réussie d'une source                 |
-| `data/stations/<id>.json` | Fiche détaillée : séries horaires, jours écoulés, relevés | En même temps que `forecast.json`                     |
-| `data/map.json`           | Couches de la carte                                       | À chaque lecture réussie, avec la dernière grille lue |
-| `data/archive/`           | Copie de chaque publication, gardée 14 jours              | À chaque publication                                  |
+| Fichier                           | Contenu                                                   | Republié                                                     |
+| --------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| `data/forecast.json`              | Notes, conditions et créneaux de toutes les stations      | À chaque lecture réussie d'une source                        |
+| `data/stations/<id>.json`         | Fiche détaillée : séries horaires, jours écoulés, relevés | En même temps que `forecast.json`                            |
+| `data/map.json`                   | Couches de la carte                                       | À chaque lecture réussie, avec la dernière grille lue        |
+| `data/seasons/<saison>/<id>.json` | Relevés jour par jour depuis le 1er octobre, par altitude | Après la lecture des postes (8 h), jours manquants seulement |
+| `data/archive/`                   | Copie de chaque publication, gardée 14 jours              | À chaque publication                                         |
 
 Soit, sur une journée sans incident, des publications vers 5 h 10, 6 h 10,
 8 h 10, 9 h 10, 11 h 10, 17 h 10 et 21 h 10.
@@ -87,6 +88,40 @@ arborescence que `data/` : `forecast.json`, `stations/<id>.json`, `map.json`.
   actuelle. Les lectures brutes des sources (`raw/`, non public) permettent en
   plus de refaire un calcul.
 - Un échec de l'archivage ne bloque pas la publication.
+
+## Historique de saison
+
+L'onglet « Saison » d'une station lit `data/seasons/<saison>/<id>.json` : une
+valeur par jour et par altitude, du 1er octobre au 31 mai, d'après les seuls
+relevés des postes (`shared/src/engine/season.ts`).
+
+![Historique de saison](diagrams/saison.png)
+
+- **Chaque matin** (`src/functions/collect/seasons.ts`), les relevés déjà lus à
+  8 h suffisent : les jours manquants sont ajoutés, et les trois derniers repris
+  parce que des relevés arrivent en retard. Les autres ne sont pas recalculés.
+- **Les fichiers complets de Météo-France ne sont relus** que si une saison est
+  absente, en retard de plus de onze jours, ou périmée (altitudes ou postes de
+  la station, `SEASON.version`). Moins d'une minute pour toutes les stations.
+- **Une saison terminée** n'est plus réécrite. La première est 2025-2026.
+- **Neige tombée** : le pluviomètre, ou la hausse de la neige au sol les jours où
+  il a précipité si elle est plus grande. Neige et pluie sont séparées selon la
+  température humide à l'altitude choisie.
+- **Neige au sol** : la mesure du poste le plus proche en altitude, sans
+  correction. La page dit son altitude.
+- **Mesure absente** : si aucun des postes d'une station ne relève la neige au
+  sol, la pluie ou les rafales, un poste de repli plus lointain comble les jours
+  vides (`seasonPosts` dans `shared/src/stations.ts`). La page dit sa distance.
+  Les rafales d'un poste à plus de 800 m d'écart d'altitude sont ignorées. Sans
+  repli valable, un message remplace le graphique. Ces postes ne servent ni aux
+  prévisions, ni aux notes.
+- **Frise** : des périodes d'au moins quatre jours (`frontend/src/seasonPeriods.ts`),
+  chaudes ou froides selon la température moyenne. Un épisode marquant de pluie
+  (10 mm) ou de neige (20 cm) passe devant ; en dessous, il se fond dans le chaud
+  ou le froid.
+- **Moments marquants** : choisis dans le navigateur (`SEASON_EVENTS`), les mêmes
+  pour les trois pratiques. En changer les seuils ne demande aucune collecte.
+- Un échec ne bloque pas la publication : le lendemain rattrape.
 
 ## Vérification des prévisions
 
@@ -188,6 +223,7 @@ rien lancer.
 | Lecture d'une source modifiée (analyse d'une page, champs ajoutés) | `pnpm collect:prod --force <source>`                    | Seule cette source doit être relue                                                                |
 | Modèles météo, variables ou période demandés à Open-Meteo          | `pnpm collect:prod --force open-meteo`                  | Environ 550 appels                                                                                |
 | Grille ou masque de la carte                                       | `pnpm collect:prod --force open-meteo-map`              | Environ 2 950 appels : sinon la carte reste vide jusqu'à son créneau (6 h ou 17 h)                |
+| Calcul de l'historique de saison (augmenter `SEASON.version`)      | `pnpm collect:prod --force meteo-france-obs`            | Les saisons périmées sont refaites depuis les fichiers de Météo-France                            |
 | Interface seule (`frontend/`)                                      | rien                                                    | Le déploiement suffit                                                                             |
 
 ### Ajouter une station, de bout en bout

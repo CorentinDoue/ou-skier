@@ -59,6 +59,16 @@ export interface Station {
    * relevés horaires réels remplacent le modèle pour les jours passés.
    */
   weatherPosts?: { id: string; dept: string }[];
+  /**
+   * Postes de repli de l'historique de saison, un peu plus loin : lus seulement
+   * pour les mesures (`reads`) qu'aucun de `weatherPosts` ne fait. Ils ne
+   * servent ni aux prévisions, ni aux notes.
+   */
+  seasonPosts?: {
+    id: string;
+    dept: string;
+    reads: ('depth' | 'precip' | 'gust')[];
+  }[];
   /** Massif du bulletin d'avalanche Météo-France (numéro et nom officiels) */
   bera?: { id: number; name: string };
   /** Site officiel, page des webcams, et page montagne de Météo-France */
@@ -539,6 +549,10 @@ export const STATIONS: Station[] = [
       { id: '74083002', dept: '74' },
       { id: '74236002', dept: '74' },
     ],
+    seasonPosts: [
+      { id: '74173402', dept: '74', reads: ['depth'] },
+      { id: '73132003', dept: '73', reads: ['depth', 'precip'] },
+    ],
     bera: { id: 5, name: 'Beaufortain' },
     links: {
       site: 'https://www.prazsurarly.com/fr',
@@ -597,6 +611,7 @@ export const STATIONS: Station[] = [
     driveMin: { grenoble: 120, praz: 100 },
     // Val Thorens (2 277 m).
     weatherPosts: [{ id: '73257005', dept: '73' }],
+    seasonPosts: [{ id: '73257003', dept: '73', reads: ['gust'] }],
     bera: { id: 10, name: 'Vanoise' },
     links: {
       site: 'https://www.valthorens.com/',
@@ -857,6 +872,10 @@ export const STATIONS: Station[] = [
       { id: '74083002', dept: '74' },
       { id: '74236002', dept: '74' },
     ],
+    seasonPosts: [
+      { id: '74173402', dept: '74', reads: ['depth'] },
+      { id: '73132003', dept: '73', reads: ['depth', 'precip'] },
+    ],
     bera: { id: 3, name: 'Mont-Blanc' },
     links: {
       site: 'https://www.megeve-tourisme.fr/',
@@ -916,6 +935,11 @@ export const STATIONS: Station[] = [
       { id: '74083002', dept: '74' },
       { id: '74236002', dept: '74' },
     ],
+    seasonPosts: [
+      { id: '74173402', dept: '74', reads: ['depth'] },
+      { id: '74085406', dept: '74', reads: ['depth'] },
+      { id: '73132003', dept: '73', reads: ['depth', 'precip'] },
+    ],
     bera: { id: 3, name: 'Mont-Blanc' },
     links: {
       site: 'https://www.lescontamines.com/hiver',
@@ -950,6 +974,10 @@ export const STATIONS: Station[] = [
       { id: '74014004', dept: '74' },
       { id: '74014002', dept: '74' },
     ],
+    seasonPosts: [
+      { id: '74136005', dept: '74', reads: ['gust'] },
+      { id: '74056405', dept: '74', reads: ['gust'] },
+    ],
     bera: { id: 1, name: 'Chablais' },
     links: {
       site: 'https://www.grand-massif.com/',
@@ -981,6 +1009,11 @@ export const STATIONS: Station[] = [
       { id: '74063002', dept: '74' },
       { id: '74258002', dept: '74' },
     ],
+    seasonPosts: [
+      { id: '74063405', dept: '74', reads: ['depth'] },
+      { id: '74191406', dept: '74', reads: ['depth'] },
+      { id: '74191003', dept: '74', reads: ['gust'] },
+    ],
     bera: { id: 1, name: 'Chablais' },
     links: {
       site: 'https://www.avoriaz.com/',
@@ -1009,6 +1042,7 @@ export const STATIONS: Station[] = [
       { id: '73150004', dept: '73' },
       { id: '73257005', dept: '73' },
     ],
+    seasonPosts: [{ id: '73257003', dept: '73', reads: ['gust'] }],
     bera: { id: 10, name: 'Vanoise' },
     links: {
       site: 'https://courchevel.com/fr/',
@@ -1044,6 +1078,7 @@ export const STATIONS: Station[] = [
       { id: '73257001', dept: '73' },
       { id: '73257005', dept: '73' },
     ],
+    seasonPosts: [{ id: '73257003', dept: '73', reads: ['gust'] }],
     bera: { id: 10, name: 'Vanoise' },
     links: {
       site: 'https://www.meribel.net/',
@@ -1127,6 +1162,7 @@ export const STATIONS: Station[] = [
       { id: '73280001', dept: '73' },
       { id: '73242003', dept: '73' },
     ],
+    seasonPosts: [{ id: '38005402', dept: '38', reads: ['gust'] }],
     bera: { id: 9, name: 'Maurienne' },
     links: {
       site: 'https://www.sybelles.ski/',
@@ -1155,6 +1191,7 @@ export const STATIONS: Station[] = [
       { id: '73244001', dept: '73' },
       { id: '73257001', dept: '73' },
     ],
+    seasonPosts: [{ id: '73257003', dept: '73', reads: ['gust'] }],
     bera: { id: 10, name: 'Vanoise' },
     links: {
       site: 'https://www.valmorel.com/',

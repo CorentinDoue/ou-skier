@@ -72,6 +72,12 @@ const ROWS = {
   hourly: 'h-5',
 } as const;
 
+/**
+ * Place des libellés à gauche en grand écran (`w-28` et l'écart) : les
+ * graphiques d'en dessous prennent la même marge.
+ */
+export const STRIP_LABELS_PX = 120;
+
 /** Libellé d'une ligne, en court sous grand écran (colonne étroite). */
 const Label = ({
   row,

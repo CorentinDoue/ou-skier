@@ -1,4 +1,4 @@
-import type { HourlyInput, WeatherPostSeries } from '../types';
+import type { HourlyInput, ObservedHour, WeatherPostSeries } from '../types';
 
 /** Baisse de température avec l'altitude (°C par mètre). */
 export const LAPSE_RATE = 0.0055;
@@ -18,7 +18,31 @@ export const wetBulbFrom = (tempC: number, humidityPct: number): number => {
   );
 };
 
-type Field = 'tempC' | 'precipMm' | 'windKmh';
+type Field = Exclude<keyof ObservedHour, 'time'>;
+
+/**
+ * Lecture d'une grandeur à une heure donnée : celle du poste le plus proche en
+ * altitude qui la mesure à ce moment-là.
+ */
+export const nearestReader = (posts: WeatherPostSeries[], altM: number) => {
+  const byAltitude = [...posts].sort(
+    (a, b) => Math.abs(a.altM - altM) - Math.abs(b.altM - altM),
+  );
+  const indexed = byAltitude.map((post) => ({
+    post,
+    byTime: new Map(post.hours.map((hour) => [hour.time, hour])),
+  }));
+  return (
+    time: string,
+    field: Field,
+  ): { post: WeatherPostSeries; hour: ObservedHour } | undefined => {
+    for (const { post, byTime } of indexed) {
+      const hour = byTime.get(time);
+      if (hour?.[field] !== undefined) return { post, hour };
+    }
+    return undefined;
+  };
+};
 
 /**
  * Remplace, pour les heures déjà écoulées, les valeurs du modèle par les
@@ -33,20 +57,7 @@ export const applyObservedWeather = (
   altM: number,
 ): HourlyInput[] => {
   if (posts.length === 0) return hours;
-  const byAltitude = [...posts].sort(
-    (a, b) => Math.abs(a.altM - altM) - Math.abs(b.altM - altM),
-  );
-  const indexed = byAltitude.map((post) => ({
-    post,
-    byTime: new Map(post.hours.map((hour) => [hour.time, hour])),
-  }));
-  const find = (time: string, field: Field) => {
-    for (const { post, byTime } of indexed) {
-      const hour = byTime.get(time);
-      if (hour?.[field] !== undefined) return { post, hour };
-    }
-    return undefined;
-  };
+  const find = nearestReader(posts, altM);
 
   return hours.map((hour) => {
     const temp = find(hour.time, 'tempC');

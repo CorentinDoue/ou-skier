@@ -444,6 +444,56 @@ export interface StationDetail {
   facts?: StationFacts;
 }
 
+/**
+ * Une saison à une altitude : une valeur par jour depuis `start`, d'après les
+ * relevés des postes voisins. `null` quand la journée n'a pas été mesurée.
+ */
+export interface SeasonBand {
+  altM: number;
+  tMinC: (number | null)[];
+  tMaxC: (number | null)[];
+  /** Neige tombée dans la journée (cm) */
+  snowCm: (number | null)[];
+  /** Pluie tombée dans la journée (mm) */
+  rainMm: (number | null)[];
+  gustKmh: (number | null)[];
+  /** Poste de repli dont viennent les rafales, quand aucun poste voisin n'en a */
+  gustFrom?: FallbackPost;
+}
+
+/** Poste de repli : plus loin que les autres, la page le dit. */
+export interface FallbackPost {
+  id: string;
+  name: string;
+  altM: number;
+  /** Distance à la station (km) */
+  km: number;
+}
+
+/** Neige au sol en fin de journée à un poste, telle que mesurée (cm). */
+export interface SeasonDepth {
+  id: string;
+  name: string;
+  altM: number;
+  /** Distance à la station (km), pour un poste de repli */
+  km?: number;
+  cm: (number | null)[];
+}
+
+/** Historique d'une saison : `data/seasons/<saison>/<station>.json`. */
+export interface StationSeason {
+  stationId: string;
+  /** « 2026-2027 » */
+  season: string;
+  /** Altitudes, postes et version du calcul : s'ils changent, tout est refait */
+  basis: string;
+  /** Premier jour, et dernier jour relevé (YYYY-MM-DD) */
+  start: string;
+  through: string;
+  bands: Partial<Record<BandId, SeasonBand>>;
+  depths: SeasonDepth[];
+}
+
 /** Grille régulière de la carte : centres des mailles, du sud-ouest au nord-est. */
 export interface MapGrid {
   lat0: number;

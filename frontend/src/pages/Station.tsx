@@ -1,7 +1,6 @@
 import {
   CLOUD_LAYER_LABEL,
   PRACTICES,
-  SCORING,
   PRACTICE_LABEL,
   PRACTICE_SHORT,
   STATIONS_BY_ID,
@@ -19,7 +18,12 @@ import {
   type StationDetail,
   massifOf,
 } from '@ou-skier/shared';
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearch,
+} from '@tanstack/react-router';
 import {
   useEffect,
   useLayoutEffect,
@@ -29,18 +33,20 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  ChartLegend,
   SERIES,
   STICKY_LEFT,
+  HoverText,
   TimeChart,
   onHourlyAxis,
   type ChartSeries,
   gradientColor,
-  type ChartZone,
-  type ColorSteps,
 } from '../components/charts';
 import { SkyIcon } from '../components/icons';
-import { WeatherStrip, type StripDay } from '../components/WeatherStrip';
+import {
+  STRIP_LABELS_PX,
+  WeatherStrip,
+  type StripDay,
+} from '../components/WeatherStrip';
 import { hourSky } from '../hourSky';
 import { FavoriteButton } from '../components/FavoriteButton';
 import { Page, Waiting } from '../components/Page';
@@ -59,6 +65,16 @@ import {
   SlotStrip,
   WarningLine,
 } from '../components/ui';
+import {
+  BAND_LABEL,
+  BAND_ORDER,
+  DEPTH_STEPS,
+  DEPTH_ZONES,
+  GUST_STEPS,
+  TEMP_STEPS,
+  TEMP_ZONES,
+  WIND_ZONES,
+} from '../chartScales';
 import { useForecast, useStationDetail } from '../data';
 import { isWeekend, stationMoment } from '../moment';
 import { usePrefs, type PracticeFilter } from '../prefs';
@@ -67,16 +83,10 @@ import { currentTime } from '../replay';
 import { stationIntro } from '../seo';
 import { useNow, useWideScreen } from '../hooks';
 import type { StationView } from '../router';
-import { FREEZE, RAIN, THAW, WIND } from '../weatherColors';
+import { RAIN, WIND } from '../weatherColors';
 import { bandFor, whyOf } from '../why';
 import { NowView } from './StationNow';
-
-const BAND_LABEL: Record<BandId, string> = {
-  high: 'Haut',
-  low: 'Bas',
-  nordic: 'Fond',
-};
-const BAND_ORDER: BandId[] = ['high', 'low', 'nordic'];
+import { SeasonView } from './StationSeason';
 
 const BandLine = ({ id, band }: { id: BandId; band: BandDay }) => (
   <div className="tile px-3 py-2 text-xs">
@@ -129,16 +139,6 @@ const nowIndexOf = (series: DetailSeries): number => {
   return Math.round((toMs(now) - toMs(series.start)) / HOUR_MS);
 };
 
-/** Température : orange au-dessus de zéro (la neige se dégrade), bleu en dessous. */
-const TEMP_STEPS: ColorSteps = [
-  { from: -Infinity, color: FREEZE.line },
-  { from: 0, color: THAW.line },
-];
-const TEMP_ZONES: ChartZone[] = [
-  { to: 0, color: FREEZE.zone, swatch: FREEZE.line, label: 'gel' },
-  { from: 0, color: THAW.zone, swatch: THAW.line, label: 'dégel' },
-];
-
 /** Intensité des chutes de neige (cm par heure), du flocon à la grosse chute. */
 const SNOW_INTENSITY = gradientColor([
   [0.1, '#bfdbfe'],
@@ -161,70 +161,6 @@ const RAIN_LEGEND = [
   { color: RAIN_INTENSITY(0.5), label: 'faible (< 2 mm/h)' },
   { color: RAIN_INTENSITY(3), label: 'modérée (2–7 mm/h)' },
   { color: RAIN_INTENSITY(7), label: 'forte (> 7 mm/h)' },
-];
-
-/** Neige au sol : juste, correcte, abondante. */
-const DEPTH_STEPS: ColorSteps = [
-  { from: -Infinity, color: '#d97706' },
-  { from: 30, color: '#0284c7' },
-  { from: 100, color: '#1e3a8a' },
-];
-const DEPTH_ZONES: ChartZone[] = [
-  { to: 30, color: '#fffbeb', swatch: '#d97706', label: '< 30 cm : juste' },
-  {
-    from: 30,
-    to: 100,
-    color: '#f0f9ff',
-    swatch: '#0284c7',
-    label: '30–100 cm',
-  },
-  {
-    from: 100,
-    color: '#e0f2fe',
-    swatch: '#1e3a8a',
-    label: '> 100 cm : abondant',
-  },
-];
-
-/** Rafales : gêne à 40 km/h, puis seuils de fermeture des remontées du barème. */
-const GUST = {
-  windy: 40,
-  warn: SCORING.liftWarnGustKmh,
-  closed: SCORING.liftClosedGustKmh,
-};
-const GUST_STEPS: ColorSteps = [
-  { from: -Infinity, color: WIND.calm.line },
-  { from: GUST.windy, color: WIND.fresh.line },
-  { from: GUST.warn, color: WIND.strong.line },
-  { from: GUST.closed, color: WIND.storm.line },
-];
-const WIND_ZONES: ChartZone[] = [
-  {
-    to: GUST.windy,
-    color: WIND.calm.zone,
-    swatch: WIND.calm.line,
-    label: 'calme',
-  },
-  {
-    from: GUST.windy,
-    to: GUST.warn,
-    color: WIND.fresh.zone,
-    swatch: WIND.fresh.line,
-    label: 'venté',
-  },
-  {
-    from: GUST.warn,
-    to: GUST.closed,
-    color: WIND.strong.zone,
-    swatch: WIND.strong.line,
-    label: `remontées menacées (> ${GUST.warn} km/h)`,
-  },
-  {
-    from: GUST.closed,
-    color: WIND.storm.zone,
-    swatch: WIND.storm.line,
-    label: `fermetures probables (> ${GUST.closed} km/h)`,
-  },
 ];
 
 /** Largeur des graphiques qui défilent, sous grand écran (px). */
@@ -251,12 +187,13 @@ const SeriesCharts = ({
   // sur maintenant à l'ouverture et à chaque changement d'altitude.
   const scroller = useRef<HTMLDivElement>(null);
   const wide = useWideScreen();
-  // Sous grand écran, graphiques sur une largeur fixe qui défile.
-  const size = wide ? {} : { pixelWidth: SCROLL_WIDTH_PX };
+  // Sous grand écran, graphiques sur une largeur fixe qui défile. Partout, un
+  // par ligne et calé sur les libellés du bandeau météo : une même heure se lit
+  // à la verticale.
+  const size = wide
+    ? { axisWidth: STRIP_LABELS_PX }
+    : { pixelWidth: SCROLL_WIDTH_PX };
   const [view, setView] = useState<number>();
-  // Pleine largeur même en grand écran : aligné sur les libellés du bandeau
-  // météo.
-  const altitudeSize = wide ? { axisWidth: 120 } : size;
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
@@ -366,38 +303,36 @@ const SeriesCharts = ({
         style={view ? ({ '--view': `${view}px` } as CSSProperties) : undefined}
       >
         <div
-          className="grid gap-x-8 gap-y-5 lg:grid-cols-2"
+          className="grid grid-cols-1 gap-y-3"
           style={wide ? undefined : { width: SCROLL_WIDTH_PX }}
         >
-          <div className="lg:col-span-2">
-            <TimeChart
-              {...shared}
-              {...altitudeSize}
-              title="Iso 0 °C et limite pluie-neige"
-              unit="m"
-              zones={
-                domain
-                  ? [
-                      {
-                        from: domain.low,
-                        to: domain.high,
-                        color: '#ecfdf5',
-                        swatch: '#34d399',
-                        label: `domaine skiable (${domain.low}–${domain.high} m)`,
-                      },
-                    ]
-                  : undefined
-              }
-              series={altitudeSeries}
-            >
-              <p className={`mt-1 text-xs text-base-content/70 ${STICKY_LEFT}`}>
-                Bulletin Météo-France du massif, toutes les six heures, puis
-                l’isotherme 0 °C du modèle (pointillés). La limite pluie-neige
-                n’est donnée que lorsqu’il précipite : sous elle, il neige.
-              </p>
-            </TimeChart>
-          </div>
-          <div className={`lg:col-span-2 ${STICKY_LEFT}`}>
+          <TimeChart
+            {...shared}
+            {...size}
+            title="Iso 0 °C et limite pluie-neige"
+            unit="m"
+            zones={
+              domain
+                ? [
+                    {
+                      from: domain.low,
+                      to: domain.high,
+                      color: '#ecfdf5',
+                      swatch: '#34d399',
+                      label: `domaine skiable (${domain.low}–${domain.high} m)`,
+                    },
+                  ]
+                : undefined
+            }
+            series={altitudeSeries}
+          >
+            <p className={`mt-1 text-xs text-base-content/70 ${STICKY_LEFT}`}>
+              Bulletin Météo-France du massif, toutes les six heures, puis
+              l’isotherme 0 °C du modèle (pointillés). La limite pluie-neige
+              n’est donnée que lorsqu’il précipite : sous elle, il neige.
+            </p>
+          </TimeChart>
+          <div className={STICKY_LEFT}>
             {available.length > 1 && (
               <div className="mb-2 max-w-md">
                 <RadioTabs<BandId>
@@ -411,19 +346,19 @@ const SeriesCharts = ({
                 />
               </div>
             )}
-            <p className="mb-2 min-h-8 text-xs text-base-content/70">
-              {hover === null
-                ? 'Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs.'
-                : `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
-            </p>
+            <HoverText
+              className="mb-1"
+              idle="Fond gris : passé corrigé par les relevés réels. Trait pointillé : maintenant. Touchez un graphique pour lire les valeurs."
+            >
+              {hover !== null &&
+                `${hourLabel(timeAt(series.start, hover))}${layer ? ` · ${CLOUD_LAYER_LABEL[layer].toLowerCase()}` : ''} · soleil ${series.sunPct[hover]} %`}
+            </HoverText>
           </div>
-          <div className="lg:col-span-2">
-            <WeatherStrip
-              {...shared}
-              hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
-              days={stripDays}
-            />
-          </div>
+          <WeatherStrip
+            {...shared}
+            hourSkies={series.tempC.map((_, index) => hourSky(series, index))}
+            days={stripDays}
+          />
           <TimeChart
             {...shared}
             {...size}
@@ -447,6 +382,7 @@ const SeriesCharts = ({
             title="Chutes de neige"
             unit="cm par heure"
             emptyLabel="Pas de chute de neige sur la période"
+            legend={SNOW_LEGEND}
             series={[
               {
                 label: 'Neige',
@@ -456,9 +392,7 @@ const SeriesCharts = ({
                 barColor: SNOW_INTENSITY,
               },
             ]}
-          >
-            <ChartLegend items={SNOW_LEGEND} />
-          </TimeChart>
+          />
           <TimeChart
             {...shared}
             {...size}
@@ -514,6 +448,7 @@ const SeriesCharts = ({
             title="Pluie"
             unit="mm par heure"
             emptyLabel="Pas de pluie sur la période"
+            legend={RAIN_LEGEND}
             series={[
               {
                 label: 'Pluie',
@@ -523,9 +458,7 @@ const SeriesCharts = ({
                 barColor: RAIN_INTENSITY,
               },
             ]}
-          >
-            <ChartLegend items={RAIN_LEGEND} />
-          </TimeChart>
+          />
         </div>
       </div>
     </Card>
@@ -713,6 +646,7 @@ const VIEWS: { id: StationView; label: string }[] = [
   { id: 'maintenant', label: 'Aujourd’hui' },
   { id: 'avenir', label: 'Prochains jours' },
   { id: 'evolution', label: 'Heure par heure' },
+  { id: 'saison', label: 'Saison' },
 ];
 
 const Empty = ({ children }: { children: ReactNode }) => (
@@ -769,9 +703,15 @@ const BestDays = ({
 
 export const StationPage = () => {
   const { id } = useParams({ from: '/station/$id' });
-  const { v: view = 'maintenant', ...at } = useSearch({
+  const {
+    v: view = 'maintenant',
+    saison,
+    alt,
+    ...at
+  } = useSearch({
     from: '/station/$id',
   });
+  const navigate = useNavigate({ from: '/station/$id' });
   const query = useForecast();
   const forecast = query.data;
   const detailQuery = useStationDetail(id);
@@ -876,7 +816,7 @@ export const StationPage = () => {
       <nav
         ref={tabs}
         aria-label="Vues de la station"
-        className="tabs tabs-border"
+        className="tabs tabs-border flex-nowrap"
       >
         {VIEWS.map((item) => (
           <Link
@@ -892,7 +832,7 @@ export const StationPage = () => {
             resetScroll={false}
             activeOptions={{ exact: true }}
             aria-current={item.id === view ? 'page' : undefined}
-            className="tab flex-1 px-1 font-medium whitespace-nowrap text-base-content/70 sm:flex-none sm:px-4"
+            className="tab flex-1 px-1 font-medium whitespace-nowrap text-base-content/70 max-[24rem]:flex-auto max-[24rem]:px-0 max-[24rem]:text-xs sm:flex-none sm:px-4"
           >
             {item.label}
           </Link>
@@ -941,6 +881,22 @@ export const StationPage = () => {
         ) : (
           withoutDetail
         ))}
+
+      {view === 'saison' && !notIntegrated && station && (
+        <SeasonView
+          station={station}
+          today={today}
+          season={saison}
+          band={alt}
+          onPick={(picked) =>
+            void navigate({
+              search: (search) => ({ ...search, ...picked }),
+              replace: true,
+              resetScroll: false,
+            })
+          }
+        />
+      )}
 
       {view === 'avenir' && !notIntegrated && station && (
         <>

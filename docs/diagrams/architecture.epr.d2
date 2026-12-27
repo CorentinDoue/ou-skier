@@ -12,7 +12,7 @@ alarme: "<b>Alarme CloudWatch</b><br><small>aucune collecte réussie<br>en 2 h 3
 sujet: "<b>Sujet SNS</b><br><small>panne, puis reprise</small>"
 mail: "<b>E-mail d'alerte</b><br><small>détail : alerte.png</small>"
 priv: "<b>S3 privé</b><br><small>raw/ · latest/ · state/</small>" { shape: cylinder }
-pub: "<b>S3 public</b><br><small>data/forecast.json<br>data/map.json<br>data/stations/*.json</small>" { shape: cylinder }
+pub: "<b>S3 public</b><br><small>data/forecast.json<br>data/map.json<br>data/stations/*.json<br>data/seasons/*/*.json</small>" { shape: cylinder }
 site: "<b>S3 site</b><br><small>application, une page par station<br>et par massif, origins.json</small>" { shape: cylinder }
 cdn: "<b>CloudFront</b><br><small>/data/* et site<br>404 si adresse inconnue</small>"
 pwa: "<b>PWA mobile</b><br><small>planning, carte, stations<br>départ choisi et classement<br>dans le navigateur</small>"

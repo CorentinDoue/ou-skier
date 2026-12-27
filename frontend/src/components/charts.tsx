@@ -1,3 +1,4 @@
+import { useWideScreen } from '../hooks';
 import {
   useId,
   useLayoutEffect,
@@ -129,14 +130,22 @@ export const gradientColor =
 export const STICKY_LEFT =
   'sticky left-0 w-[var(--view,100%)] lg:static lg:w-auto';
 
+export interface LegendItem {
+  color: string;
+  label: string;
+}
+
 /** Légende d'un graphique : pastilles de couleur et leur sens. */
 export const ChartLegend = ({
   items,
+  inline = false,
 }: {
-  items: { color: string; label: string }[];
+  items: LegendItem[];
+  /** Sur la ligne du titre, plutôt que sous le graphique */
+  inline?: boolean;
 }) => (
   <div
-    className={`mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-base-content/70 ${STICKY_LEFT}`}
+    className={`${inline ? 'mr-auto' : 'mt-1'} flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-base-content/70 ${STICKY_LEFT}`}
   >
     {items.map((item) => (
       <span key={item.label} className="flex items-center gap-1">
@@ -201,10 +210,39 @@ export const axisNumber = (value: number): string =>
   // Un cumul de pas décimaux peut finir juste sous zéro : jamais de « −0 ».
   AXIS.format(Math.round(value * 10) / 10 || 0).replace('-', '−');
 
+/** Place de la plus longue valeur d'une courbe, en caractères. */
+const valueWidth = (values: (number | null)[]): number =>
+  Math.max(
+    0,
+    ...values.map((value) => (value === null ? 0 : axisNumber(value).length)),
+  );
+
+/**
+ * Consigne, remplacée au survol par ce qu'il montre. Les deux partagent la même
+ * place : ce qui suit ne bouge pas quand l'une prend celle de l'autre.
+ */
+export const HoverText = ({
+  idle,
+  children,
+  className = '',
+}: {
+  idle: string;
+  /** Texte du survol ; absent, la consigne s'affiche */
+  children?: ReactNode;
+  className?: string;
+}) => (
+  <p className={`grid text-xs text-base-content/70 ${className}`}>
+    <span className={`[grid-area:1/1] ${children ? 'invisible' : ''}`}>
+      {idle}
+    </span>
+    {children && <span className="[grid-area:1/1]">{children}</span>}
+  </p>
+);
+
 /** Largeur supposée le temps de mesurer la vraie (px). */
 const WIDTH = 360;
 /** Hauteur fixe (px) : elle ne dépend pas de la largeur mesurée. */
-const HEIGHT = 150;
+const HEIGHT = 116;
 const FONT_SIZE = 11;
 
 /**
@@ -260,6 +298,7 @@ export const TimeChart = ({
   onHover,
   includeZero = false,
   zones,
+  legend,
   emptyLabel,
   pixelWidth,
   axisWidth,
@@ -291,6 +330,8 @@ export const TimeChart = ({
   emptyLabel?: string;
   /** Zones de fond (plages de valeurs), légendées sous le graphique */
   zones?: ChartZone[];
+  /** Légende des couleurs, quand il n'y a pas de zones */
+  legend?: LegendItem[];
   children?: ReactNode;
 }) => {
   const gradientId = useId();
@@ -300,11 +341,21 @@ export const TimeChart = ({
   const H = HEIGHT;
   // Le bandeau météo va jusqu'au bord droit : un graphique aligné dessus aussi.
   const aligned = pixelWidth !== undefined || axisWidth !== undefined;
+  // Large, la légende tient à côté du titre : une ligne de moins par graphique.
+  const wide = useWideScreen();
+  const inlineLegend = wide && axisWidth !== undefined;
+  const legendItems =
+    zones?.map((zone) => ({
+      color: zone.swatch ?? zone.color,
+      label: zone.label,
+    })) ??
+    legend ??
+    [];
   const pad = {
     left: axisWidth ?? (aligned ? 72 : 40),
     right: aligned ? 0 : 6,
-    top: 10,
-    bottom: 20,
+    top: 6,
+    bottom: 18,
   };
   const all = series.flatMap((item) =>
     item.values.filter((value): value is number => value !== null),
@@ -332,8 +383,23 @@ export const TimeChart = ({
 
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
+  /** Bord gauche d'un pas de temps : début de jour, maintenant. */
+  const edge = (index: number): number =>
+    aligned ? pad.left + (index / hours) * plotW : x(index);
+  /**
+   * Où tracer la valeur d'un pas. Sous un bandeau météo, au milieu de sa case,
+   * pour que les deux se lisent à la verticale ; sinon d'un bord à l'autre.
+   */
   const x = (index: number): number =>
-    pad.left + (index / Math.max(1, hours - 1)) * plotW;
+    pad.left +
+    (aligned ? (index + 0.5) / hours : index / Math.max(1, hours - 1)) * plotW;
+  /** Milieu d'un jour (ou d'un mois), écourté s'il dépasse la période. */
+  const middle = (at: number): number => {
+    const from = dayStarts[at]!.index;
+    return aligned
+      ? (edge(from) + edge(dayStarts[at + 1]?.index ?? hours)) / 2
+      : x(from + stepsPerDay / 2);
+  };
   const y = (value: number): number =>
     pad.top + (1 - (value - min) / (max - min)) * plotH;
   const ticks: number[] = [];
@@ -367,7 +433,10 @@ export const TimeChart = ({
   const locate = (clientX: number, target: SVGSVGElement): void => {
     const box = target.getBoundingClientRect();
     const ratio = ((clientX - box.left) / box.width) * W;
-    const index = Math.round(((ratio - pad.left) / plotW) * (hours - 1));
+    const share = (ratio - pad.left) / plotW;
+    const index = aligned
+      ? Math.floor(share * hours)
+      : Math.round(share * (hours - 1));
     onHover(Math.min(hours - 1, Math.max(0, index)));
   };
 
@@ -379,11 +448,14 @@ export const TimeChart = ({
         {title}{' '}
         <span className="font-normal text-base-content/70">({unit})</span>
       </span>
+      {legendItems.length > 0 && inlineLegend && !empty && (
+        <ChartLegend items={legendItems} inline />
+      )}
       <span className="flex min-h-4 gap-3 text-base-content/70">
-        {/* Une seule courbe : le titre la nomme, sa pastille n'apprend rien
+        {/* La place des valeurs est toujours prise : rien ne bouge au survol.
+            Une seule courbe : le titre la nomme, sa pastille n'apprend rien
             tant qu'aucune valeur ne la suit. */}
-        {(series.length > 1 || hover !== null) &&
-          !empty &&
+        {!empty &&
           series.map((item) => {
             const value = hover === null ? null : item.values[hover];
             const last = [...item.values].reverse().find((v) => v !== null);
@@ -391,7 +463,10 @@ export const TimeChart = ({
               ? stepColor(item.steps, value ?? last ?? 0)
               : item.color;
             return (
-              <span key={item.label} className="flex items-center gap-1">
+              <span
+                key={item.label}
+                className={`flex items-center gap-1 ${series.length === 1 && hover === null ? 'invisible' : ''}`}
+              >
                 {item.dashed ? (
                   // Mêmes tirets que la courbe : si court, un contour pointillé
                   // serait dessiné plein.
@@ -408,11 +483,12 @@ export const TimeChart = ({
                   />
                 )}
                 {series.length > 1 && item.label}
-                {value !== null && value !== undefined && (
-                  <span className="font-semibold tabular-nums text-base-content">
-                    {axisNumber(value)}
-                  </span>
-                )}
+                <span
+                  className="text-right font-semibold tabular-nums text-base-content"
+                  style={{ minWidth: `${valueWidth(item.values)}ch` }}
+                >
+                  {value !== null && value !== undefined && axisNumber(value)}
+                </span>
               </span>
             );
           })}
@@ -435,7 +511,7 @@ export const TimeChart = ({
       <div className="sticky left-0 z-10 h-0 w-0">
         <div
           className="absolute left-0 top-0 bg-base-100"
-          style={{ width: pad.left - 4, height: H }}
+          style={{ width: pad.left - (aligned ? 8 : 4), height: H }}
         >
           {ticks.map((tick) => (
             <span
@@ -497,7 +573,10 @@ export const TimeChart = ({
           <rect
             x={pad.left}
             y={pad.top}
-            width={x(Math.min(hours - 1, observedHours)) - pad.left}
+            width={
+              edge(Math.min(aligned ? hours : hours - 1, observedHours)) -
+              pad.left
+            }
             height={plotH}
             fill="#64748b"
             fillOpacity={visibleZones.length > 0 ? 0.08 : 0.07}
@@ -516,18 +595,18 @@ export const TimeChart = ({
             strokeWidth={tick === 0 ? 1 : 0.6}
           />
         ))}
-        {dayStarts.map((day) => (
+        {dayStarts.map((day, at) => (
           <g key={day.index}>
             <line
-              x1={x(day.index)}
-              x2={x(day.index)}
+              x1={edge(day.index)}
+              x2={edge(day.index)}
               y1={pad.top}
               y2={pad.top + plotH}
               stroke="var(--color-chart-grid)"
               strokeWidth="0.6"
             />
             <text
-              x={x(day.index + stepsPerDay / 2)}
+              x={middle(at)}
               y={H - 4}
               textAnchor="middle"
               fontSize={FONT_SIZE}
@@ -590,8 +669,8 @@ export const TimeChart = ({
         {nowIndex >= 0 && nowIndex < hours && (
           <g>
             <line
-              x1={x(nowIndex)}
-              x2={x(nowIndex)}
+              x1={edge(nowIndex)}
+              x2={edge(nowIndex)}
               y1={pad.top - 4}
               y2={pad.top + plotH}
               stroke="var(--color-base-content)"
@@ -628,13 +707,8 @@ export const TimeChart = ({
             ) : null;
           })}
       </svg>
-      {zones && zones.length > 0 && (
-        <ChartLegend
-          items={zones.map((zone) => ({
-            color: zone.swatch ?? zone.color,
-            label: zone.label,
-          }))}
-        />
+      {legendItems.length > 0 && !inlineLegend && (
+        <ChartLegend items={legendItems} />
       )}
       {children}
     </figure>
