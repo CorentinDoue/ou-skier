@@ -13,8 +13,10 @@ import {
   type ReactNode,
 } from 'react';
 import { parseFavorites, toggled } from './favorites';
+import { storage } from './storage';
 
-const DEPARTURES_KEY = 'ou-skier.departures';
+/** Lue aussi par le script des pages écrites au build (`seo/pages.tsx`). */
+export const DEPARTURES_KEY = 'ou-skier.departures';
 const PRACTICE_KEY = 'ou-skier.practice';
 const FAVORITES_KEY = 'ou-skier.favorites';
 
@@ -22,11 +24,11 @@ const FAVORITES_KEY = 'ou-skier.favorites';
 // fois, pour ne pas perdre les choix déjà faits par les visiteurs.
 for (const key of [DEPARTURES_KEY, PRACTICE_KEY]) {
   const legacy = key.replace('ou-skier.', 'ski-planner.');
-  const value = localStorage.getItem(legacy);
-  if (value !== null && localStorage.getItem(key) === null) {
-    localStorage.setItem(key, value);
+  const value = storage?.getItem(legacy);
+  if (value != null && storage?.getItem(key) === null) {
+    storage.setItem(key, value);
   }
-  localStorage.removeItem(legacy);
+  storage?.removeItem(legacy);
 }
 /** Nombre de départs récents gardés dans le navigateur. */
 const MAX_RECENT = 6;
@@ -48,7 +50,7 @@ const isDeparture = (value: unknown): value is Departure => {
 const readDepartures = (): Departure[] => {
   try {
     const stored: unknown = JSON.parse(
-      localStorage.getItem(DEPARTURES_KEY) ?? 'null',
+      storage?.getItem(DEPARTURES_KEY) ?? 'null',
     );
     if (Array.isArray(stored) && stored.length > 0) {
       const valid = stored.filter(isDeparture);
@@ -61,12 +63,12 @@ const readDepartures = (): Departure[] => {
 };
 
 const readPractice = (): PracticeFilter => {
-  const stored = localStorage.getItem(PRACTICE_KEY);
+  const stored = storage?.getItem(PRACTICE_KEY);
   return PRACTICES.includes(stored as Practice) ? (stored as Practice) : 'all';
 };
 
 const readFavorites = (): string[] =>
-  parseFavorites(localStorage.getItem(FAVORITES_KEY), (id) =>
+  parseFavorites(storage?.getItem(FAVORITES_KEY) ?? null, (id) =>
     Object.hasOwn(STATIONS_BY_ID, id),
   );
 

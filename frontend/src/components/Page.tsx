@@ -27,7 +27,7 @@ import {
   PracticeIcon,
 } from './icons';
 import { ReplayBanner, VersionTimeline } from './VersionTimeline';
-import { LoadError, Loader, type PageSkeleton } from './states';
+import { Blank, LoadError, Loader, type PageSkeleton } from './states';
 
 /** Entrées de la navigation : barre du bas sur téléphone, du haut au-delà. */
 const NAV: { to: Section; label: string; icon: ReactNode }[] = [
@@ -159,7 +159,9 @@ const Navbar = ({
           >
             <PinIcon />
             <span className="sr-only">Départ : </span>
-            <span className="max-w-[9rem] truncate">{origin.name}</span>
+            <span data-depart className="max-w-[9rem] truncate">
+              {origin.name}
+            </span>
             <ChevronIcon size={16} />
             <span className="sr-only"> (changer)</span>
           </button>
@@ -233,12 +235,15 @@ const Heading = ({
   forecast,
   action,
   around,
+  loading,
   compact,
   large,
 }: {
   text: ReactNode;
   around?: [ReactNode, ReactNode];
   forecast: Forecast | undefined;
+  /** Les prévisions arrivent : leur âge garde sa place */
+  loading: boolean;
   action?: ReactNode;
   /** Sur téléphone, la barre du haut suffit : la place va au contenu */
   compact: boolean;
@@ -277,6 +282,11 @@ const Heading = ({
             Mis à jour {formatAgo(readAt(forecast), now.getTime())}
           </p>
         )}
+        {loading && (
+          <Blank>
+            <p className="text-xs">Mis à jour il y a 2 h</p>
+          </Blank>
+        )}
       </div>
       {/* Toujours présent, même vide : un bandeau qui arrive est annoncé. */}
       <div role="status">
@@ -304,6 +314,7 @@ export const Page = ({
   heading = title,
   back = false,
   forecast,
+  loading = false,
   wide = false,
   controls,
   strip,
@@ -321,6 +332,8 @@ export const Page = ({
   /** Sous-page : un bouton « Retour » à la place du logo */
   back?: boolean;
   forecast?: Forecast;
+  /** Page montrée avant ses prévisions */
+  loading?: boolean;
   /** Occupe toute la largeur disponible sur grand écran */
   wide?: boolean;
   /** Réglages, dans le ciel, sous le titre */
@@ -358,6 +371,7 @@ export const Page = ({
             <Heading
               text={heading}
               forecast={forecast}
+              loading={loading}
               action={action}
               around={around}
               compact={full}
@@ -424,7 +438,7 @@ export const Waiting = ({
   }
   const { content, ...sky } = skeleton;
   return (
-    <Page {...page} {...sky} horizon>
+    <Page {...page} {...sky} horizon loading>
       <Loader className="flex flex-1 flex-col gap-4">{content}</Loader>
     </Page>
   );

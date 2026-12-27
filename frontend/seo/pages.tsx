@@ -5,6 +5,12 @@ import {
   massifOf,
   massifStations,
 } from '@ou-skier/shared';
+import { QueryClient } from '@tanstack/react-query';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { renderToString } from 'react-dom/server';
+import { App } from '../src/App';
+import { DEPARTURES_KEY } from '../src/prefs';
+import { createAppRouter } from '../src/router';
 import {
   SITE_URL,
   listedPaths,
@@ -15,8 +21,8 @@ import {
 
 /**
  * Pages HTML écrites au build, une par adresse du plan du site : leur titre,
- * leur description et un texte de présentation se lisent sans JavaScript.
- * L'application remplace ce texte dès qu'elle démarre. Rien ici ne dépend des
+ * leur description et un texte de présentation se lisent sans JavaScript. En
+ * attendant l'application, elles montrent ce qu'elle affichera d'abord. Rien ici ne dépend des
  * conditions du jour : la page resterait figée jusqu'au déploiement suivant.
  */
 const escape = (text: string): string =>
@@ -74,8 +80,7 @@ const contentOf = (path: string): { heading: string; body: string } => {
           link('/stations', 'Toutes les stations'),
           link('/carte', 'Carte de la neige'),
           ...massifLinks(),
-        ]) +
-        '<p class="text-base-content/70">Les notes et la météo du jour se chargent…</p>',
+        ]),
     };
   }
   const { title, description } = pageMeta(path);
@@ -92,30 +97,43 @@ const swap = (html: string, from: RegExp, to: string): string => {
   return html.replace(from, () => to);
 };
 
-/** Le texte de présentation, à la place de l'application qui se charge. */
-const withContent = (html: string, path: string): string => {
-  const { heading, body } = contentOf(path);
-  return swap(
-    html,
-    /<div id="root"><\/div>/,
-    `<div id="root"><header class="masthead masthead-horizon px-4 pt-16"><h1 class="mx-auto max-w-2xl text-lg font-bold lg:max-w-7xl lg:text-2xl">${escape(heading)}</h1></header><main class="mx-auto max-w-2xl space-y-3 p-4 text-sm lg:max-w-7xl">${body}</main></div>`,
+/** L'application telle qu'elle s'affiche avant d'avoir reçu la moindre donnée. */
+const renderApp = async (path: string): Promise<string> => {
+  const router = createAppRouter(
+    createMemoryHistory({ initialEntries: [path] }),
+  );
+  await router.load();
+  return (
+    renderToString(<App queryClient={new QueryClient()} router={router} />)
+      // Les liens d'un moment portent la date du build, ou celle d'un exemple.
+      .replace(/ href="[^"]*(\?|\/exemple)[^"]*"/g, '')
   );
 };
 
 /**
- * `index.html` sert à l'accueil, mais aussi à `/jour/…`, `/planning`, et à
- * toutes les adresses une fois le site gardé par le service worker : le texte
- * de l'accueil s'en efface aussitôt, pour ne pas clignoter à leur place.
+ * Avant que l'application ne démarre : le même fichier sert à d'autres adresses
+ * (`index.html` à `/jour/…`, et partout avec le service worker), où il ne doit
+ * pas clignoter ; et le départ choisi remplace celui par défaut.
  */
-const renderHome = (shell: string): string =>
-  swap(
-    withContent(shell, '/'),
-    /<\/body>/,
-    `<script>if(location.pathname!=='/'||navigator.serviceWorker?.controller)document.getElementById('root').textContent=''</script>\n  </body>`,
+const inlineScript = (path: string): string =>
+  `<script>(()=>{const root=document.getElementById('root');if((location.pathname.replace(/\\/$/,'')||'/')!==${JSON.stringify(path)}){root.textContent='';return}try{const name=JSON.parse(localStorage.getItem(${JSON.stringify(DEPARTURES_KEY)}))[0].name;if(name)for(const spot of root.querySelectorAll('[data-depart]'))spot.textContent=name}catch{}})()</script>`;
+
+/**
+ * Le contenu d'une page : son squelette, dessiné par l'application elle-même,
+ * et son texte de présentation pour qui n'exécute pas JavaScript.
+ */
+const withContent = async (html: string, path: string): Promise<string> => {
+  const { heading, body } = contentOf(path);
+  return swap(
+    html,
+    /<div id="root"><\/div>/,
+    `<div id="root">${await renderApp(path)}</div>${inlineScript(path)}
+    <noscript><style>#root{display:none}</style><header class="masthead masthead-horizon px-4 pt-16"><h1 class="mx-auto max-w-2xl text-lg font-bold lg:max-w-7xl lg:text-2xl">${escape(heading)}</h1></header><main class="mx-auto max-w-2xl space-y-3 p-4 text-sm lg:max-w-7xl">${body}<p>Les notes et la météo du jour demandent JavaScript.</p></main></noscript>`,
   );
+};
 
 /** La page d'accueil du build, avec l'en-tête et le texte de `path`. */
-export const renderPage = (shell: string, path: string): string => {
+const renderPage = async (shell: string, path: string): Promise<string> => {
   const { title, description, canonical = SITE_URL } = pageMeta(path);
   const content = (name: string, text: string): [RegExp, string] => [
     new RegExp(`<meta\\s+${name}\\s+content="[^"]*"\\s*/?>`),
@@ -132,7 +150,7 @@ export const renderPage = (shell: string, path: string): string => {
   ];
   return changes.reduce(
     (html, [from, to]) => swap(html, from, to),
-    withContent(shell, path),
+    await withContent(shell, path),
   );
 };
 
@@ -150,17 +168,21 @@ ${listedPaths()
  * `index.html` sert aussi aux adresses sans page à elles. Une fiche va dans son
  * dossier et `/stations` dans `stations.html` : c'est là que SST les cherche.
  */
-export const staticFiles = (shell: string): Record<string, string> => ({
-  'index.html': renderHome(shell),
+export const staticFiles = async (
+  shell: string,
+): Promise<Record<string, string>> => ({
+  'index.html': await withContent(shell, '/'),
   'sitemap.xml': sitemap(),
   ...Object.fromEntries(
-    listedPaths()
-      .filter((path) => path !== '/')
-      .map((path) => [
-        path.lastIndexOf('/') > 0
-          ? `${path.slice(1)}/index.html`
-          : `${path.slice(1)}.html`,
-        renderPage(shell, path),
-      ]),
+    await Promise.all(
+      listedPaths()
+        .filter((path) => path !== '/')
+        .map(async (path) => [
+          path.lastIndexOf('/') > 0
+            ? `${path.slice(1)}/index.html`
+            : `${path.slice(1)}.html`,
+          await renderPage(shell, path),
+        ]),
+    ),
   ),
 });

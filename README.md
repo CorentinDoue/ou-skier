@@ -69,7 +69,11 @@ En bref :
 - Le build écrit aussi une page HTML par station et par massif
   (`frontend/seo/`), avec son titre, sa description et un texte de présentation
   lisibles sans JavaScript, et le plan du site (`sitemap.xml`). Titres et
-  textes : `frontend/src/seo.ts`. Une adresse inconnue reçoit une vraie
+  textes : `frontend/src/seo.ts`. En attendant JavaScript, ces pages et
+  `index.html` montrent le premier affichage de l'application, dessiné au build
+  par l'application elle-même : ne rien y recopier à la main. Le squelette de
+  l'accueil est fait des vrais composants, remplis d'un exemple
+  (`frontend/src/sample.ts`) et grisés par `Blank`. Une adresse inconnue reçoit une vraie
   réponse 404 (`infra/notFound.ts`). Une page ajoutée au routeur doit l'être
   aussi dans ces deux fichiers. Les previews répondent 200 partout et servent
   toujours la page d'accueil du build : pour voir ces pages, `vite preview` et

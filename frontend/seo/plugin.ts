@@ -2,7 +2,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { runnerImport, type Plugin } from 'vite';
 
-/** Écrit les pages de `pages.ts` à côté de `index.html`, une fois le build fini. */
+/** Décrit ici : ce fichier est vérifié sans les types du navigateur. */
+interface Pages {
+  staticFiles: (shell: string) => Promise<Record<string, string>>;
+}
+
+/** Écrit les pages de `pages.tsx` à côté de `index.html`, une fois le build fini. */
 export const staticPages = (): Plugin => {
   let outDir = '';
   return {
@@ -16,12 +21,13 @@ export const staticPages = (): Plugin => {
       order: 'pre',
       sequential: true,
       handler: async () => {
-        const { module } = await runnerImport<typeof import('./pages')>(
-          path.resolve(import.meta.dirname, 'pages.ts'),
+        const { module } = await runnerImport<Pages>(
+          path.resolve(import.meta.dirname, 'pages.tsx'),
+          { configFile: false, esbuild: { jsx: 'automatic' } },
         );
         const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
         await Promise.all(
-          Object.entries(module.staticFiles(shell)).map(
+          Object.entries(await module.staticFiles(shell)).map(
             async ([name, body]) => {
               const file = path.join(outDir, name);
               await mkdir(path.dirname(file), { recursive: true });

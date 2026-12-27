@@ -47,8 +47,8 @@ describe('référencement', () => {
     expect(shell).not.toContain('canonical');
   });
 
-  it('écrit une page par adresse, avec son titre et son texte', () => {
-    const files = staticFiles(shell);
+  it('écrit une page par adresse, avec son titre et son texte', async () => {
+    const files = await staticFiles(shell);
     // Le plan du site en plus.
     expect(Object.keys(files)).toHaveLength(listedPaths().length + 1);
     expect(files['index.html']).toContain('Où skier\u00a0?</h1>');
@@ -64,6 +64,23 @@ describe('référencement', () => {
     expect(files['sitemap.xml']?.match(/<loc>/g)).toHaveLength(
       listedPaths().length,
     );
+  });
+
+  // Dessinée par l'application : si l'accueil change, ce fichier change aussi.
+  it('écrit l’accueil avec le squelette de l’application', async () => {
+    const home = (await staticFiles(shell))['index.html']!;
+    const [app = '', text = ''] = home.split('<noscript>');
+    // Frise, recommandation, autres disciplines : les composants de la page.
+    for (const part of ['moment-crest', 'note-xl', 'measures', 'Autres disc']) {
+      expect(app).toContain(part);
+    }
+    expect(app).toContain('data-depart');
+    const script = /<script>(.*?)<\/script>/.exec(app)?.[1] ?? '';
+    expect(script).toContain('ou-skier.departures');
+    expect(() => new Function(script)).not.toThrow();
+    // Rien de l'exemple n'est un lien : ni date, ni station inventée.
+    expect(app).not.toMatch(/href="[^"]*(\?|exemple)/);
+    expect(text).toContain('href="/massif/vercors"');
   });
 });
 

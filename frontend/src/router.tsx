@@ -4,6 +4,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  type RouterHistory,
 } from '@tanstack/react-router';
 import { DialogsProvider } from './components/DialogsProvider';
 import { parseMoment, parseSlot, type MomentSearch } from './moment';
@@ -158,23 +159,28 @@ const planningRoute = createRoute({
   component: PlanningPage,
 });
 
-export const router = createRouter({
-  routeTree: rootRoute.addChildren([
-    homeRoute,
-    mapRoute,
-    dayRoute,
-    stationRoute,
-    stationsRoute,
-    archivesRoute,
-    planningRoute,
-    massifRoute,
-    legalRoute,
-  ]),
-  scrollRestoration: true,
-});
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  mapRoute,
+  dayRoute,
+  stationRoute,
+  stationsRoute,
+  archivesRoute,
+  planningRoute,
+  massifRoute,
+  legalRoute,
+]);
+
+/** Avec `history`, hors du navigateur : une page écrite au build (`seo/`). */
+export const createAppRouter = (history?: RouterHistory) =>
+  createRouter({
+    routeTree,
+    scrollRestoration: history === undefined,
+    ...(history ? { history } : {}),
+  });
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: typeof router;
+    router: ReturnType<typeof createAppRouter>;
   }
 }

@@ -1,12 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider } from '@tanstack/react-router';
-import { StrictMode } from 'react';
+import { QueryClient } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
+import { App } from './App';
 import './index.css';
-import { PrefsProvider } from './prefs';
-import { VariantProvider } from './variant';
-import { router } from './router';
+import { createAppRouter } from './router';
+
+const router = createAppRouter();
 
 // Hors connexion, les fichiers déjà vus sont servis par le service worker : les
 // requêtes partent donc toujours, au lieu d'attendre le retour du réseau.
@@ -69,13 +68,5 @@ registerSW({
 });
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <PrefsProvider>
-        <VariantProvider>
-          <RouterProvider router={router} />
-        </VariantProvider>
-      </PrefsProvider>
-    </QueryClientProvider>
-  </StrictMode>,
+  <App queryClient={queryClient} router={router} />,
 );
