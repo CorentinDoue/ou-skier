@@ -6,7 +6,6 @@ import {
 } from '@ou-skier/shared';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
-import { CopyForApp } from '../components/OpenLink';
 import { useDialogs } from '../components/dialogs';
 import { Modal } from '../components/Modal';
 import { Page } from '../components/Page';
@@ -22,7 +21,6 @@ import {
   type Plan,
   type PlanChoice,
 } from '../plans';
-import { useInstallBrowser } from '../installStore';
 import { importPlans, usePlans } from '../plansStore';
 import { usePrefs } from '../prefs';
 import { sameChoice, upcomingShared, type SharedPlans } from '../sharedPlans';
@@ -168,7 +166,6 @@ export const SharedPlanning = ({
 }) => {
   const now = useNow();
   const { origin } = usePrefs();
-  const inIosBrowser = useInstallBrowser()?.startsWith('ios-') === true;
   const coming = usePlans().filter((plan) => !isPlanOver(plan, now));
   const today = parisDate(now);
   const shown = upcomingShared(plans, today, now);
@@ -189,7 +186,6 @@ export const SharedPlanning = ({
       {shown.length > 0 ? (
         <>
           <ImportCard shared={shown} coming={coming} forecast={forecast} />
-          {inIosBrowser && <CopyForApp />}
           <p className="text-sm">
             Notes d’après les prévisions actuelles, temps de route depuis{' '}
             {origin.name}.

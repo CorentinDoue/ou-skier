@@ -162,8 +162,8 @@ En bref :
   moment et ses propres temps de route. Rien n'est enregistré avant qu'il
   choisisse d'ajouter ces sorties aux siennes ou de remplacer les siennes. Sur
   iPhone, un lien s'ouvre dans le navigateur, jamais dans l'application
-  installée, dont le stockage est séparé : l'application a donc un bouton
-  « Ouvrir un lien reçu », où le coller. Des liens circulent : un changement de
+  installée, dont le stockage est séparé : « Ouvrir un lien reçu », dans le planning,
+  permet de l'y coller. Des liens circulent : un changement de
   format doit continuer à lire les anciens.
 - Sur téléphone et tablette, le site propose une fois de l'installer
   (`frontend/src/install.ts`) : pas avant une visite un autre jour que la

@@ -78,17 +78,6 @@ export const useInstallBrowser = (): InstallBrowser | undefined =>
     () => undefined,
   );
 
-/**
- * Vrai dans l'application installée sur iPhone ou iPad. Aucun lien ne l'ouvre
- * (il va au navigateur), et son stockage est séparé de celui du navigateur.
- */
-export const useIosApp = (): boolean =>
-  useSyncExternalStore(
-    subscribe,
-    () => isStandalone() && browser?.startsWith('ios-') === true,
-    () => false,
-  );
-
 /** Vrai quand un bouton de la page peut lancer l'installation. */
 export const useCanPrompt = (): boolean =>
   useSyncExternalStore(

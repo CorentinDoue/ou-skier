@@ -11,7 +11,6 @@ import { useForecast } from '../data';
 import { formatDay } from '../format';
 import { useNow, useReplayed } from '../hooks';
 import { isPlanOver, openSlots, planDates } from '../plans';
-import { useIosApp } from '../installStore';
 import { usePlans } from '../plansStore';
 import { parseShared } from '../sharedPlans';
 import { SharedPlanning } from './SharedPlanning';
@@ -29,7 +28,6 @@ export const PlanningPage = () => {
   const now = useNow();
   const replayed = useReplayed();
   const { openPlan } = useDialogs();
-  const iosApp = useIosApp();
   const hash = useLocation({ select: (location) => location.hash });
 
   if (!forecast) {
@@ -73,7 +71,7 @@ export const PlanningPage = () => {
       action={
         <div className="flex">
           {coming.length > 0 && <SharePlansButton plans={coming} />}
-          {iosApp && <OpenLinkButton />}
+          <OpenLinkButton />
         </div>
       }
       forecast={forecast}

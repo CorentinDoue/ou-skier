@@ -5,8 +5,9 @@ import { useDialogs } from './dialogs';
 import { ReceiveIcon } from './icons';
 
 /**
- * Application installée sur iPhone : un lien reçu s'ouvre dans le navigateur,
- * jamais ici. On le colle donc à la main pour voir le planning partagé.
+ * Coller un lien reçu pour voir le planning partagé. Utile surtout dans
+ * l'application installée sur iPhone : un lien touché s'y ouvre dans le
+ * navigateur, dont le planning est séparé.
  */
 export const OpenLinkButton = () => {
   const { openLink } = useDialogs();
@@ -65,14 +66,9 @@ export const OpenLinkSheet = ({ onDone }: { onDone: () => void }) => {
         }
       }}
     >
-      <p className="text-sm">
-        Sur iPhone et iPad, un lien s’ouvre dans le navigateur et non dans
-        l’application. Pour voir ici un planning partagé, copiez son lien depuis
-        le message reçu, puis collez-le.
-      </p>
       <div>
         <label htmlFor={fieldId} className="mb-1.5 block text-sm font-medium">
-          Lien
+          Lien du planning partagé
         </label>
         {/* Texte de 16 px : en dessous, iOS agrandit la page. */}
         <input
@@ -108,42 +104,5 @@ export const OpenLinkSheet = ({ onDone }: { onDone: () => void }) => {
         )}
       </div>
     </form>
-  );
-};
-
-/** Dans le navigateur d'un iPhone : comment passer ce planning à l'application. */
-export const CopyForApp = () => {
-  const { announce } = useDialogs();
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      announce('Lien copié : collez-le dans l’application');
-    } catch {
-      announce('Copie impossible ici');
-    }
-  };
-  return (
-    <details className="collapse collapse-arrow shrink-0 bg-base-100 shadow-card">
-      <summary className="collapse-title min-h-0 px-4 py-3 text-sm font-medium">
-        Vous avez installé l’application ?
-      </summary>
-      <div className="collapse-content space-y-3 px-4 text-sm">
-        <p>
-          Son planning est séparé de celui du navigateur. Copiez ce lien, puis,
-          dans l’application, ouvrez Planning et touchez{' '}
-          <span className="inline-flex align-middle">
-            <ReceiveIcon />
-          </span>
-          , à côté du titre.
-        </p>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="btn btn-outline"
-        >
-          Copier le lien
-        </button>
-      </div>
-    </details>
   );
 };
