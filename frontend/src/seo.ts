@@ -27,7 +27,8 @@ export interface PageMeta {
 
 const HOME: PageMeta = {
   title: 'Où skier ? Neige, météo et conditions dans les Alpes',
-  description: `Où skier aujourd’hui, demain ou ce week-end : ${enabledStations().length} stations des Alpes notées chaque jour en ski nordique, piste et poudreuse, selon la neige, la météo et la route.`,
+  description:
+    'Planifiez vos prochaines sorties montagne près de chez vous, en fonction des conditions passées et prévues.',
 };
 
 const PAGES: Record<string, PageMeta> = {
