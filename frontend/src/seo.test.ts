@@ -49,8 +49,12 @@ describe('référencement', () => {
 
   it('écrit une page par adresse, avec son titre et son texte', async () => {
     const files = await staticFiles(shell);
-    // Le plan du site en plus.
-    expect(Object.keys(files)).toHaveLength(listedPaths().length + 1);
+    for (const path of listedPaths().filter((item) => item !== '/')) {
+      expect(
+        files[`${path.slice(1)}/index.html`] ?? files[`${path.slice(1)}.html`],
+        path,
+      ).toBeDefined();
+    }
     expect(files['index.html']).toContain('Où skier\u00a0?</h1>');
     expect(files['index.html']).not.toContain('canonical');
     const page = files['station/chamrousse/index.html'];
@@ -64,6 +68,26 @@ describe('référencement', () => {
     expect(files['sitemap.xml']?.match(/<loc>/g)).toHaveLength(
       listedPaths().length,
     );
+  });
+
+  it('annonce aux agents des adresses qui existent', async () => {
+    const files = await staticFiles(shell);
+    const llms = files['llms.txt']!;
+    expect(llms).toMatch(/^# Où skier\n\n> /);
+    const paths = [...llms.matchAll(/\]\(https:\/\/ou-skier\.fr([^)]*)\)/g)]
+      .map(([, path]) => path!)
+      .filter((path) => path !== '/skill.md');
+    expect([...paths].sort()).toEqual([...listedPaths()].sort());
+
+    const manifest = JSON.parse(files['.well-known/ard.json']!) as {
+      entries: { url: string }[];
+    };
+    expect(files['.well-known/ai-catalog.json']).toBe(
+      files['.well-known/ard.json'],
+    );
+    for (const { url } of manifest.entries) {
+      expect(files[url.replace('https://ou-skier.fr/', '')]).toBeDefined();
+    }
   });
 
   // Dessinée par l'application : si l'accueil change, ce fichier change aussi.
