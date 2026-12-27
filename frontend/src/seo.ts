@@ -28,7 +28,7 @@ export interface PageMeta {
 const HOME: PageMeta = {
   title: 'Où skier ? Neige, météo et conditions dans les Alpes',
   description:
-    'Planifiez vos prochaines sorties montagne près de chez vous, en fonction des conditions passées et prévues.',
+    'Planifiez vos prochaines sorties ski dans les Alpes, près de chez vous, selon les conditions passées et prévues.',
 };
 
 const PAGES: Record<string, PageMeta> = {
