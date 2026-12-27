@@ -54,10 +54,13 @@ export const setupAlert = ({
   // source en échec, un plantage, un dépassement de durée, et une collecte qui
   // ne se lance plus du tout.
   new aws.cloudwatch.MetricAlarm('CollectAlarm', {
+    // AWS met ce texte dans les deux e-mails, la panne comme la reprise : il
+    // doit rester vrai dans les deux cas.
     alarmDescription: [
-      "La collecte de ou-skier.fr n'a pas réussi depuis 2 h 30 : au moins une",
-      'source est en échec, ou la collecte ne se lance plus. Le site garde les',
-      'dernières données lues. Cause et reprise : docs/mises-a-jour.md,',
+      'Surveille la collecte de ou-skier.fr. État ALARM : aucune collecte',
+      'réussie depuis 2 h 30, une source est en échec ou la collecte ne se lance',
+      'plus ; le site garde les dernières données lues. État OK : la collecte',
+      'fonctionne, rien à faire. Trouver la cause : docs/mises-a-jour.md,',
       "« Alerte en cas d'échec ».",
     ].join(' '),
     metricQueries: [
