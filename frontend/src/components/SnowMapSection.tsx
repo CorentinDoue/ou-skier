@@ -24,10 +24,12 @@ import { formatDay } from '../format';
 import { FOCUS_SIZE, PIN_SIZE, numberedPins } from '../mapPins';
 import { formatWindow, momentSearch } from '../moment';
 import { scoreBand, scoreFill, scoreName } from '../scoreColor';
+import { OSM_COPYRIGHT } from '../sources';
 import { RAIN } from '../weatherColors';
 import { whyOf } from '../why';
 import { useDialogs } from './dialogs';
 import { MAP_ERROR, MapLoader } from './LazyMap';
+import { MAP_HEIGHT, MapFrame } from './MapFrame';
 import { RadioTabs } from './RadioTabs';
 import { LoadError } from './states';
 
@@ -297,7 +299,7 @@ const MapView = ({
     // Sans la mention facultative de Leaflet, qui cachait une station au sud.
     instance.attributionControl.setPrefix(false);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap',
+      attribution: `© <a href="${OSM_COPYRIGHT}" target="_blank" rel="noreferrer">les contributeurs d’OpenStreetMap</a>`,
     }).addTo(instance);
     overlay.current = L.layerGroup().addTo(instance);
     pins.current = L.layerGroup().addTo(instance);
@@ -563,16 +565,9 @@ const MapView = ({
     // `full` : la carte est recréée quand il change.
   }, [departure?.name, departure?.lat, departure?.lon, full]);
 
-  // Sur grand écran, la carte prend la hauteur que laisse la fenêtre : 35rem
-  // vont à l'en-tête, à la frise, au titre et à la légende de la carte, et à
-  // la marge du bas. Mesuré : sans ce compte, la page défile sans raison.
   return (
     <div
-      className={`relative isolate ${
-        full
-          ? 'min-h-72 flex-1'
-          : 'h-[min(60dvh,30rem)] lg:h-[calc(100dvh-35rem)] lg:min-h-80'
-      }`}
+      className={`relative isolate ${full ? 'min-h-72 flex-1' : MAP_HEIGHT}`}
     >
       <div
         ref={container}
@@ -706,31 +701,29 @@ const SnowMapSection = ({
     );
   }
   return (
-    <section className="card overflow-hidden bg-base-100 shadow-card">
-      <div className="space-y-2 px-4 pb-2 pt-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="card-heading">
-            Carte · {formatDay(date).toLowerCase()}
-            {mappedWindow &&
-              layer !== 'depth' &&
-              ` · ${formatWindow(mappedWindow)}`}
-          </h2>
-          <Link
-            to="/carte"
-            search={momentSearch({ date, slot })}
-            className="link inline-flex min-h-6 items-center text-sm"
-          >
-            Agrandir
-          </Link>
-        </div>
-        {tabs}
-      </div>
-      {view}
-      <div className="space-y-2 px-4 py-3">
-        <Legend layer={layer} />
-        <p className="text-xs text-base-content/70">{about}</p>
-      </div>
-    </section>
+    <MapFrame
+      title={
+        <>
+          Carte · {formatDay(date).toLowerCase()}
+          {mappedWindow &&
+            layer !== 'depth' &&
+            ` · ${formatWindow(mappedWindow)}`}
+        </>
+      }
+      link={
+        <Link
+          to="/carte"
+          search={momentSearch({ date, slot })}
+          className="link inline-flex min-h-6 items-center text-sm"
+        >
+          Agrandir
+        </Link>
+      }
+      tabs={tabs}
+      view={view}
+      legend={<Legend layer={layer} />}
+      about={about}
+    />
   );
 };
 

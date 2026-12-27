@@ -17,6 +17,7 @@ import {
   type Practice,
   type Station,
   type StationDetail,
+  massifOf,
 } from '@ou-skier/shared';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import {
@@ -63,6 +64,7 @@ import { isWeekend, stationMoment } from '../moment';
 import { usePrefs, type PracticeFilter } from '../prefs';
 import { formatDay, formatShortDay, formatTemp, lineSafe } from '../format';
 import { currentTime } from '../replay';
+import { stationIntro } from '../seo';
 import { useNow, useWideScreen } from '../hooks';
 import type { StationView } from '../router';
 import { FREEZE, RAIN, THAW, WIND } from '../weatherColors';
@@ -777,6 +779,7 @@ export const StationPage = () => {
   const { practice: preferred } = usePrefs();
   const now = useNow();
   const station = STATIONS_BY_ID[id];
+  const massif = massifOf(id);
   const title = station?.name ?? 'Station inconnue';
   const heading = lineSafe(title);
   // Un autre onglet commence sous les onglets, souvent au bas de l'écran :
@@ -906,6 +909,22 @@ export const StationPage = () => {
           withoutDetail={withoutDetail}
           avalancheFirst={preferred === 'powder'}
         />
+      )}
+
+      {view === 'maintenant' && station && (
+        <section className="card space-y-2 bg-base-100 p-4 text-sm shadow-card">
+          <h2 className="card-heading">Skier {station.at}</h2>
+          <p>{stationIntro(station)}</p>
+          {massif && (
+            <Link
+              to="/massif/$id"
+              params={{ id: massif.id }}
+              className="link self-start"
+            >
+              Où skier {massif.at}
+            </Link>
+          )}
+        </section>
       )}
 
       {view === 'evolution' &&

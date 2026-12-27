@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { staticPages } from './seo/plugin';
 
 export default defineConfig({
   plugins: [
@@ -37,8 +38,11 @@ export default defineConfig({
       workbox: {
         // Avec la police, absente de la liste par défaut : elle manquerait hors
         // connexion.
-        globPatterns: ['**/*.{js,css,html,woff2}'],
-        navigateFallbackDenylist: [/^\/data\//],
+        // Une seule page : l'application affiche toutes les adresses. Celles
+        // écrites au build (seo/) ne servent qu'à une première visite.
+        globPatterns: ['**/*.{js,css,woff2}', 'index.html'],
+        // Ni les données, ni un fichier ouvert directement (plan du site, licence).
+        navigateFallbackDenylist: [/^\/data\//, /\.[^/]+$/],
         // La carte (Leaflet) n'est pas téléchargée d'avance : beaucoup de
         // visiteurs sur téléphone ne l'ouvrent pas. Gardée une fois ouverte.
         globIgnores: ['**/node_modules/**/*', '**/SnowMapSection-*'],
@@ -58,6 +62,7 @@ export default defineConfig({
         ],
       },
     }),
+    staticPages(),
   ],
   resolve: {
     alias: { '~': path.resolve(__dirname, './src') },

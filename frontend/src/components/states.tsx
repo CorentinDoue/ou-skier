@@ -47,6 +47,28 @@ export const Loader = ({
   </div>
 );
 
+/**
+ * De vrais composants, remplis d'un exemple et vidés par le style : chaque
+ * texte, note ou bouton devient un rectangle gris animé, à sa place exacte.
+ * Une page qui change change donc aussi son squelette. Rien n'y est lu, ni
+ * cliquable, ni cité par un moteur de recherche.
+ */
+export const Blank = ({
+  inline = false,
+  children,
+}: {
+  /** Dans une phrase */
+  inline?: boolean;
+  children: ReactNode;
+}) => {
+  const Tag = inline ? 'span' : 'div';
+  return (
+    <Tag className="blank" aria-hidden inert data-nosnippet="">
+      {children}
+    </Tag>
+  );
+};
+
 /** Plusieurs blocs identiques. */
 export const Blocks = ({
   count,
@@ -85,21 +107,6 @@ const Strip = ({ height }: { height: string }) => (
 
 /** Frise avec ses notes. L'horizon tient lieu de crête, en dessous. */
 const SCORED_STRIP = <Strip height="h-23.25" />;
-
-/** Accueil : discipline, frise, recommandation, options, carte. */
-export const HOME_SKELETON: PageSkeleton = {
-  controls: PRACTICES,
-  strip: SCORED_STRIP,
-  content: (
-    <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-4 lg:space-y-0">
-      <div className="space-y-3">
-        <Blocks count={1} className="h-64" />
-        <Blocks count={2} className="h-20" />
-      </div>
-      <Blocks count={1} className="hidden h-[calc(100dvh-24rem)] lg:block" />
-    </div>
-  ),
-};
 
 /** Classement : discipline et créneau, puis tri, une ligne par station. */
 export const RANKING_SKELETON: PageSkeleton = {

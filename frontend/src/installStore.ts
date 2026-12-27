@@ -19,22 +19,29 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const STANDALONE = window.matchMedia('(display-mode: standalone)');
+// Pas de fenêtre au build, où les pages sont écrites en HTML (`seo/`) : rien à y
+// installer, le lien du pied de page n'arrive que dans le navigateur.
+const IN_BROWSER = typeof window !== 'undefined';
+
+const STANDALONE = IN_BROWSER
+  ? window.matchMedia('(display-mode: standalone)')
+  : undefined;
 
 /** La page est déjà ouverte comme une application. */
 const isStandalone = (): boolean =>
-  STANDALONE.matches ||
+  STANDALONE?.matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-const browser = installBrowser(navigator.userAgent, navigator.maxTouchPoints);
+const browser = IN_BROWSER
+  ? installBrowser(navigator.userAgent, navigator.maxTouchPoints)
+  : undefined;
 
 let promptEvent: InstallPromptEvent | undefined;
 let installed = false;
 const listeners = new Set<() => void>();
 const notifyAll = (): void => listeners.forEach((notify) => notify());
 
-// Écouté dès le chargement : Chrome peut l'envoyer avant le premier affichage.
-window.addEventListener('beforeinstallprompt', (event) => {
+const onPrompt = (event: Event): void => {
   if (!browser) return;
   // La bannière de Chrome ferait une deuxième proposition.
   event.preventDefault();
@@ -42,31 +49,42 @@ window.addEventListener('beforeinstallprompt', (event) => {
   // Chrome ne l'envoie pas quand l'application est installée.
   installed = false;
   notifyAll();
-});
-window.addEventListener('appinstalled', () => {
+};
+const onInstalled = (): void => {
   promptEvent = undefined;
   installed = true;
   notifyAll();
-});
+};
+// Dès le chargement : Chrome peut l'envoyer avant le premier affichage.
+if (IN_BROWSER) {
+  window.addEventListener('beforeinstallprompt', onPrompt);
+  window.addEventListener('appinstalled', onInstalled);
+}
 
 const subscribe = (notify: () => void): (() => void) => {
   listeners.add(notify);
-  STANDALONE.addEventListener('change', notify);
+  STANDALONE?.addEventListener('change', notify);
   return () => {
     listeners.delete(notify);
-    STANDALONE.removeEventListener('change', notify);
+    STANDALONE?.removeEventListener('change', notify);
   };
 };
 
 /** Navigateur où installer ; absent sur ordinateur ou une fois installé. */
 export const useInstallBrowser = (): InstallBrowser | undefined =>
-  useSyncExternalStore(subscribe, () =>
-    installed || isStandalone() ? undefined : browser,
+  useSyncExternalStore(
+    subscribe,
+    () => (installed || isStandalone() ? undefined : browser),
+    () => undefined,
   );
 
 /** Vrai quand un bouton de la page peut lancer l'installation. */
 export const useCanPrompt = (): boolean =>
-  useSyncExternalStore(subscribe, () => promptEvent !== undefined);
+  useSyncExternalStore(
+    subscribe,
+    () => promptEvent !== undefined,
+    () => false,
+  );
 
 /** Ouvre la demande du navigateur ; vrai si elle est acceptée. */
 export const promptInstall = async (): Promise<boolean> => {
