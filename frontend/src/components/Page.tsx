@@ -17,9 +17,13 @@ import { usePrefs } from '../prefs';
 import { useTripleTap } from '../variant';
 import { useDialogs } from './dialogs';
 import {
+  AddToHomeIcon,
   BackIcon,
   ChevronIcon,
   ClockIcon,
+  GitHubIcon,
+  HelpIcon,
+  HistoryIcon,
   ListIcon,
   MapIcon,
   Mark,
@@ -110,7 +114,7 @@ const Navbar = ({
   width: string;
 }) => {
   const { origin } = usePrefs();
-  const { openDeparture, openHelp } = useDialogs();
+  const { openDeparture } = useDialogs();
   const taps = useTripleTap();
   return (
     <header className="sticky top-0 z-header bg-masthead pt-[env(safe-area-inset-top)] text-masthead-content">
@@ -151,7 +155,7 @@ const Navbar = ({
             ))}
           </ul>
         </nav>
-        <div className="flex shrink-0 items-center justify-end gap-1 lg:flex-1">
+        <div className="mr-2 flex shrink-0 items-center justify-end lg:flex-1">
           <button
             type="button"
             aria-haspopup="dialog"
@@ -166,15 +170,6 @@ const Navbar = ({
             <ChevronIcon size={16} />
             <span className="sr-only"> (changer)</span>
           </button>
-          <button
-            type="button"
-            aria-label="Comment lire les notes"
-            aria-haspopup="dialog"
-            onClick={(event) => openHelp(event.currentTarget)}
-            className={`${ON_MASTHEAD} btn-circle text-lg`}
-          >
-            ?
-          </button>
         </div>
       </div>
       <ReplayBanner width={width} />
@@ -182,58 +177,79 @@ const Navbar = ({
   );
 };
 
+/**
+ * Entrée du pied de page : pictogramme au-dessus du mot sur téléphone, où
+ * elles se partagent la largeur ; à côté sur grand écran.
+ */
+const FOOTER_ACTION =
+  'btn btn-ghost h-auto min-w-0 flex-1 flex-col justify-start gap-1 px-1 py-2 text-xs font-medium text-primary lg:h-9 lg:flex-none lg:flex-row lg:justify-center lg:gap-1.5 lg:px-3 lg:py-0 lg:text-label';
+
+/** Ce que l'on lit une fois : plus discret, à peine une ligne. */
+const FOOTER_LINK =
+  'link link-hover inline-flex min-h-8 items-center gap-1.5 text-base-content/70';
+
+/** Deux rangs : ce qui sert à lire les prévisions, puis ce qui parle du site. */
 const Footer = () => {
   const timeline = useVersionTimeline();
   const { href } = useLocation();
   const { openHelp, openInstall } = useDialogs();
   const installable = useInstallBrowser() !== undefined;
   return (
-    <footer className="footer gap-x-6 gap-y-2 px-4 pb-4 text-xs text-base-content/70 sm:flex sm:flex-row">
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={(event) => openHelp(event.currentTarget)}
-        className="link min-h-6"
-      >
-        Comment lire les notes, sources
-      </button>
-      {/* Grand écran : la frise s'ouvre sur place. Téléphone : une page. */}
-      <button
-        type="button"
-        aria-expanded={timeline}
-        onClick={() => versionTimeline.set(!timeline)}
-        className="link hidden min-h-6 lg:inline"
-      >
-        Revoir les prévisions passées
-      </button>
-      <Link
-        to="/archives"
-        search={{ de: href }}
-        className="link min-h-6 lg:hidden"
-      >
-        Revoir les prévisions passées
-      </Link>
-      {installable && (
+    <footer className="mx-4 flex flex-col border-t border-base-300 pt-1 pb-2 text-xs lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-6 lg:py-2">
+      <div className="flex lg:-ml-3">
         <button
           type="button"
           aria-haspopup="dialog"
-          onClick={(event) => openInstall(event.currentTarget)}
-          className="link min-h-6"
+          onClick={(event) => openHelp(event.currentTarget)}
+          className={FOOTER_ACTION}
         >
-          Installer l’application
+          <HelpIcon />
+          Notes et sources
         </button>
-      )}
-      <Link to="/mentions-legales" className="link min-h-6">
-        Mentions légales
-      </Link>
-      <a
-        href="https://github.com/CorentinDoue/ou-skier"
-        target="_blank"
-        rel="noreferrer"
-        className="link min-h-6"
-      >
-        Code source sur GitHub
-      </a>
+        {/* Grand écran : la frise s'ouvre sur place. Téléphone : une page. */}
+        <button
+          type="button"
+          aria-expanded={timeline}
+          onClick={() => versionTimeline.set(!timeline)}
+          className={`${FOOTER_ACTION} max-lg:hidden`}
+        >
+          <HistoryIcon />
+          Prévisions passées
+        </button>
+        <Link
+          to="/archives"
+          search={{ de: href }}
+          className={`${FOOTER_ACTION} lg:hidden`}
+        >
+          <HistoryIcon />
+          Prévisions passées
+        </Link>
+        {installable && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={(event) => openInstall(event.currentTarget)}
+            className={FOOTER_ACTION}
+          >
+            <AddToHomeIcon />
+            Installer l’appli
+          </button>
+        )}
+      </div>
+      <div className="flex justify-center gap-x-6">
+        <Link to="/mentions-legales" className={FOOTER_LINK}>
+          Mentions légales
+        </Link>
+        <a
+          href="https://github.com/CorentinDoue/ou-skier"
+          target="_blank"
+          rel="noreferrer"
+          className={FOOTER_LINK}
+        >
+          <GitHubIcon />
+          Code source
+        </a>
+      </div>
     </footer>
   );
 };

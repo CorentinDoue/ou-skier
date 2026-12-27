@@ -64,7 +64,7 @@ chaque publication est copiée à l'identique dans
 arborescence que `data/` : `forecast.json`, `stations/<id>.json`, `map.json`.
 `data/archive/index.json` liste les versions disponibles.
 
-- **Sur grand écran** : « Revoir les prévisions passées », en pied de page, ouvre
+- **Sur grand écran** : « Prévisions passées », en pied de page, ouvre
   une frise en bas de l'écran : un curseur, un cran par version. Elle suit d'une
   page à l'autre, et la page en cours change pendant que le curseur bouge. Une
   version pèse environ 135 Ko compressée, plus 30 Ko avec la carte ; un seul
@@ -156,7 +156,7 @@ mesuré au moins 3 cm. Mieux vaut suivre leur évolution que leur niveau.
   (`STALE_HOURS`, dans `frontend/src/freshness.ts`) : elle est lue à 5, 11, 17
   et 21 h, donc une lecture a manqué.
 - L'heure de la dernière lecture de chaque source est dans « Comment lire les
-  notes », le « ? » de la barre du haut.
+  notes », « Notes et sources » en pied de page.
 - Le code de la carte n'est pas téléchargé d'avance : hors connexion, elle ne
   s'affiche que si elle a déjà été ouverte une fois.
 

@@ -1,6 +1,6 @@
 /**
  * Fabrique des versions passées dans `frontend/public/data/archive`, pour
- * essayer « Revoir les prévisions passées » en local. Les notes sont refaites à
+ * essayer « Prévisions passées » en local. Les notes sont refaites à
  * partir des dernières lectures de `pnpm collect:local`, l'horloge reculée :
  * elles servent à essayer l'interface, pas à juger les prévisions. Ne lit
  * aucune source et ne touche pas aux prévisions du présent.

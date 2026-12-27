@@ -124,7 +124,7 @@ En bref :
   du jour même au surlendemain. Voir
   [docs/mises-a-jour.md](docs/mises-a-jour.md#vérification-des-prévisions).
 - Chaque publication est aussi copiée telle quelle dans `data/archive/`,
-  gardée 14 jours. « Revoir les prévisions passées », en pied de page, montre
+  gardée 14 jours. « Prévisions passées », en pied de page, montre
   le site tel qu'il était à ce moment. Voir
   [docs/mises-a-jour.md](docs/mises-a-jour.md#revoir-une-prévision-passée).
 - Le calcul est fait de fonctions pures dans `shared/src/engine` :

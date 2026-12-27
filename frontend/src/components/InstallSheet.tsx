@@ -86,7 +86,7 @@ export const InstallSheet = ({
       {automatic && (
         <p className="text-xs text-base-content/70">
           Cette proposition ne reviendra pas. Vous la retrouverez en bas de
-          page, sous « Installer l’application ».
+          page, sous « Installer l’appli ».
         </p>
       )}
     </div>
