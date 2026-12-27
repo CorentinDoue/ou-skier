@@ -132,6 +132,10 @@ En bref :
   créneaux si le détail était déjà connu, sinon journée à journée. Une autre
   option n'est signalée que si le gain de note justifie la route en plus, comme
   dans le classement. Les sorties passées s'effacent après deux semaines.
+- Sur téléphone et tablette, le site propose une fois de l'installer
+  (`frontend/src/install.ts`) : pas avant une visite un autre jour que la
+  première, avec le bouton du navigateur s'il en donne un, sinon les gestes à
+  faire dans ce navigateur. Le pied de page y ramène à tout moment.
 - L'interface utilise [daisyUI](https://daisyui.com), des composants en CSS
   posés sur Tailwind ; le thème est dans `frontend/src/index.css`. Ses rôles et
   ses règles d'usage : voir [docs/design-system.md](docs/design-system.md).

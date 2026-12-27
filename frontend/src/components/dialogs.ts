@@ -16,6 +16,8 @@ export interface Dialogs {
   openDeparture: (trigger: HTMLElement) => void;
   /** Planifier une sortie, ou en modifier une */
   openPlan: (start: PlanStart, trigger: HTMLElement) => void;
+  /** Installer le site comme une application (téléphone et tablette) */
+  openInstall: (trigger: HTMLElement) => void;
   /**
    * Bulle de résumé d'une note, au survol de la souris : le détail reste dans
    * la feuille, au clic. `hint` dit ce que fait le clic, s'il ne l'ouvre pas.
@@ -31,6 +33,7 @@ export const DialogsContext = createContext<Dialogs>({
   openHelp: nothing,
   openDeparture: nothing,
   openPlan: nothing,
+  openInstall: nothing,
   showTip: nothing,
   hideTip: nothing,
 });

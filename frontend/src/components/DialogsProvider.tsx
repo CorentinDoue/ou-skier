@@ -8,18 +8,25 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import {
+  markOffered,
+  useInstallBrowser,
+  useInstallOffer,
+} from '../installStore';
 import { usePrefs } from '../prefs';
+import type { InstallBrowser } from '../install';
 import type { PlanStart } from '../plans';
 import type { WhyDetails } from '../why';
 import { DeparturePicker } from './DeparturePicker';
 import { DialogsContext, type Dialogs } from './dialogs';
+import { InstallSheet } from './InstallSheet';
 import { Modal } from './Modal';
 import { PlanForm } from './PlanForm';
 import { ScoreHelp } from './ScoreHelp';
 import { WhyContent } from './WhySheet';
 import { WhyTip } from './WhyTip';
 
-type DialogId = 'why' | 'help' | 'departure' | 'plan';
+type DialogId = 'why' | 'help' | 'departure' | 'plan' | 'install';
 
 /** Durée d'affichage de la confirmation (départ changé, sortie ajoutée). */
 const TOAST_MS = 3000;
@@ -52,6 +59,12 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
     hint: string;
   }>();
   const tipTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const browser = useInstallBrowser();
+  // Gardé après la fermeture, comme `why`, même une fois installée.
+  const [install, setInstall] = useState<{
+    browser: InstallBrowser;
+    automatic: boolean;
+  }>();
   const departureInput = useRef<HTMLInputElement>(null);
   const close = useCallback(() => setOpen(undefined), []);
   // Une feuille qui laisse la place à une autre ne doit pas la fermer.
@@ -79,6 +92,12 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
         setPlan((last) => ({ start, opening: (last?.opening ?? 0) + 1 }));
         show('plan', from);
       },
+      openInstall: (from) => {
+        if (!browser) return;
+        markOffered();
+        setInstall({ browser, automatic: false });
+        show('install', from);
+      },
       showTip: (details, anchor, hint = TIP_HINT) => {
         clearTimeout(tipTimer.current);
         tipTimer.current = setTimeout(() => {
@@ -89,7 +108,16 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
       },
       hideTip,
     };
-  }, [hideTip]);
+  }, [hideTip, browser]);
+
+  const offerInstall = useCallback(() => {
+    if (!browser) return;
+    hideTip();
+    setInstall({ browser, automatic: true });
+    setTrigger(undefined);
+    setOpen('install');
+  }, [browser, hideTip]);
+  useInstallOffer(open !== undefined, offerInstall);
 
   // La bulle est posée d'après la place de la note : elle part au défilement.
   useEffect(() => {
@@ -180,6 +208,14 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
             }}
           />
         )}
+      </Modal>
+      <Modal
+        open={open === 'install'}
+        trigger={trigger}
+        title="Installer l’application"
+        onClose={() => closed('install')}
+      >
+        {install && <InstallSheet {...install} onDone={close} />}
       </Modal>
       {tip && (
         <WhyTip details={tip.details} anchor={tip.anchor} hint={tip.hint} />
