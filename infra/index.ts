@@ -1,5 +1,6 @@
 import { setupCollect } from '@functions/collect/config';
 import { ARCHIVE_DAYS } from '@functions/collect/storage';
+import { setupAlert } from './alert';
 import { setupGithubDeploy } from './github';
 import { setupPreview } from './preview';
 
@@ -55,7 +56,8 @@ export const frontend = new sst.aws.StaticSite('Frontend', {
   },
 });
 
-setupCollect({ dataBucket });
+const collectFunction = setupCollect({ dataBucket });
+setupAlert({ collectFunction });
 
 const githubDeploy = setupGithubDeploy();
 export const githubDeployRole = githubDeploy?.role;

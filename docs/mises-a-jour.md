@@ -134,6 +134,25 @@ mesuré au moins 3 cm. Mieux vaut suivre leur évolution que leur niveau.
 | Catalogue des stations (`stations.ts`)    | À la main, puis déploiement                                                                                                                                 |
 | Le site lui-même                          | `pnpm deploy`                                                                                                                                               |
 
+## Alerte en cas d'échec
+
+Un e-mail part quand aucune collecte n'a réussi depuis 2 h 30, soit deux réveils
+d'affilée en échec, puis un autre quand elle repart (`infra/alert.ts`, stage
+prod seulement). Une collecte est en échec dès qu'une seule source l'est, même
+si le reste a été publié. Un échec isolé, rattrapé au réveil suivant, ne
+prévient pas. L'alerte part aussi si la collecte ne se lance plus du tout.
+
+Tant que la panne dure, il n'y a pas de nouvel e-mail, même si une autre source
+tombe à son tour.
+
+- **Trouver la cause** : `pnpm collect:prod` relance la collecte et affiche les
+  sources en échec, avec leur message, sous `failed`.
+- **Choisir ou changer l'adresse** :
+  `pnpm sst secret set AlertEmail <adresse> --stage prod`, puis déployer
+  (`pnpm run deploy`, ou relancer le workflow « Déploiement ») et suivre le lien
+  de confirmation reçu par e-mail. L'adresse ne doit pas être écrite dans le
+  dépôt, qui est public.
+
 ## Forcer une mise à jour
 
 Pour ne pas attendre le prochain réveil ou le prochain créneau, la fonction
