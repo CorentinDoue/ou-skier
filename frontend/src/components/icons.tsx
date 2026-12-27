@@ -304,6 +304,13 @@ export const ShareIcon = () => (
   </UiGlyph>
 );
 
+/** Recevoir : le pendant de `ShareIcon`, la flèche entre dans le carré. */
+export const ReceiveIcon = () => (
+  <UiGlyph>
+    <path d="M12 3.5V15M8 11.5l4 4 4-4M8 10.5H5.5v10h13v-10H16" />
+  </UiGlyph>
+);
+
 /** Menu d'un navigateur : trois points. */
 export const MenuDotsIcon = () => (
   <UiGlyph>

@@ -15,18 +15,21 @@ import {
 } from '../installStore';
 import { usePrefs } from '../prefs';
 import type { InstallBrowser } from '../install';
-import type { PlanStart } from '../plans';
+import type { Plan, PlanStart } from '../plans';
 import type { WhyDetails } from '../why';
 import { DeparturePicker } from './DeparturePicker';
 import { DialogsContext, type Dialogs } from './dialogs';
 import { InstallSheet } from './InstallSheet';
 import { Modal } from './Modal';
+import { OpenLinkSheet } from './OpenLink';
 import { PlanForm } from './PlanForm';
+import { SharePlansSheet } from './SharePlans';
 import { ScoreHelp } from './ScoreHelp';
 import { WhyContent } from './WhySheet';
 import { WhyTip } from './WhyTip';
 
-type DialogId = 'why' | 'help' | 'departure' | 'plan' | 'install';
+type DialogId =
+  'why' | 'help' | 'departure' | 'plan' | 'share' | 'link' | 'install';
 
 /** Durée d'affichage d'une confirmation (départ changé, sortie ajoutée…). */
 const TOAST_MS = 3000;
@@ -52,6 +55,8 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
   const [why, setWhy] = useState<WhyDetails>();
   // `opening` change à chaque ouverture : la feuille repart de zéro.
   const [plan, setPlan] = useState<{ start: PlanStart; opening: number }>();
+  // Gardé après la fermeture, comme `why`.
+  const [shared, setShared] = useState<Plan[]>();
   const [toast, setToast] = useState<{ text: string }>();
   const [tip, setTip] = useState<{
     details: WhyDetails;
@@ -98,6 +103,11 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
         setPlan((last) => ({ start, opening: (last?.opening ?? 0) + 1 }));
         show('plan', from);
       },
+      openShare: (plans, from) => {
+        setShared(plans);
+        show('share', from);
+      },
+      openLink: (from) => show('link', from),
       openInstall: (from) => {
         if (!browser) return;
         markOffered();
@@ -210,6 +220,24 @@ export const DialogsProvider = ({ children }: { children: ReactNode }) => {
             }}
           />
         )}
+      </Modal>
+      <Modal
+        open={open === 'share'}
+        trigger={trigger}
+        title="Partager mon planning"
+        onClose={() => closed('share')}
+      >
+        {open === 'share' && shared && (
+          <SharePlansSheet plans={shared} onDone={close} />
+        )}
+      </Modal>
+      <Modal
+        open={open === 'link'}
+        trigger={trigger}
+        title="Ouvrir un lien reçu"
+        onClose={() => closed('link')}
+      >
+        {open === 'link' && <OpenLinkSheet onDone={close} />}
       </Modal>
       <Modal
         open={open === 'install'}

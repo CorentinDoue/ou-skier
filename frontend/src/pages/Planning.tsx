@@ -64,20 +64,27 @@ export const PlanningPage = () => {
   return (
     <Page
       title="Planning"
-      heading="Planning des 7 prochains jours"
-      forecast={forecast}
-      wide
-    >
-      <p className="text-sm">
-        Notez où vous comptez skier. En revenant ici, vous verrez si les
-        conditions ont changé et s’il y a mieux. Vos sorties restent sur cet
-        appareil.
-      </p>
-      {(coming.length > 0 || iosApp) && (
-        <div className="flex flex-wrap gap-2">
+      // Court : sur téléphone, les icônes et l'âge des prévisions tiennent à côté.
+      heading={
+        <>
+          <span className="sr-only">Planning des </span>7 prochains jours
+        </>
+      }
+      action={
+        <div className="flex">
           {coming.length > 0 && <SharePlansButton plans={coming} />}
           {iosApp && <OpenLinkButton />}
         </div>
+      }
+      forecast={forecast}
+      wide
+    >
+      {/* Une fois une sortie prévue, sa carte montre à quoi sert la page. */}
+      {coming.length === 0 && (
+        <p className="text-sm">
+          Notez où vous comptez skier : vous verrez ici si les conditions
+          changent et s’il y a mieux. Vos sorties restent sur cet appareil.
+        </p>
       )}
       <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">
         {planDates(today).map((date) => {
