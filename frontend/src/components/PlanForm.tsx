@@ -29,6 +29,7 @@ import { usePrefs } from '../prefs';
 import { bandFor } from '../why';
 import { SinglePracticeSwitch } from './RadioTabs';
 import { ConfidenceTag, Conditions, ScoreBadge } from './ui';
+import { isUncertain } from '../warnings';
 
 const Fields = ({
   start,
@@ -211,7 +212,11 @@ const Fields = ({
         <p className="tile p-3 text-sm">Choisissez au moins un créneau.</p>
       ) : entry && day ? (
         <div className="tile flex items-center gap-3 p-3">
-          <ScoreBadge score={entry.result.score} size="lg" />
+          <ScoreBadge
+            score={entry.result.score}
+            uncertain={isUncertain(entry.result)}
+            size="lg"
+          />
           <div className="min-w-0 space-y-1">
             <p className="text-sm font-medium">
               {entry === ranked[0]

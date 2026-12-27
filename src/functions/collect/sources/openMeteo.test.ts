@@ -1,4 +1,4 @@
-import type { StationBandWeather } from '@ou-skier/shared';
+import { MEMBER_MODELS, type StationBandWeather } from '@ou-skier/shared';
 import { describe, expect, it } from 'vitest';
 import {
   MODELS,
@@ -50,8 +50,10 @@ describe('soleil et rayonnement', () => {
     expect(hour?.swRadWm2).toBe(100);
     expect(hour?.sunshineS).toBeLessThan(60);
     // Le désaccord sur le soleil se juge aussi sans lui.
-    expect(hour?.members?.sunshineS).toHaveLength(2);
-    expect(hour?.members?.precipMm).toHaveLength(3);
+    expect(hour?.members?.sunshineS).toHaveLength(
+      MEMBER_MODELS.sunshineS.length,
+    );
+    expect(hour?.members?.precipMm).toHaveLength(MEMBER_MODELS.precipMm.length);
   });
 
   it('continue avec le modèle restant quand l’autre s’arrête', () => {

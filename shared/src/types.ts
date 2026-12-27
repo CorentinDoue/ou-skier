@@ -87,7 +87,10 @@ export interface HourlyInput {
   observed?: boolean;
   /** Précipitations mesurées par un pluviomètre, et non prévues */
   precipObserved?: boolean;
-  /** Valeur de chaque modèle, pour mesurer leur désaccord */
+  /**
+   * Valeur de chaque modèle, pour mesurer leur désaccord, dans l'ordre de
+   * `MEMBER_MODELS`
+   */
   members?: {
     sunshineS: (number | null)[];
     precipMm: (number | null)[];
@@ -166,6 +169,25 @@ export interface WeatherPostSeries {
 /** Fenêtre horaire `[début, fin[` en heures locales. */
 export type HourWindow = [fromHour: number, toHour: number];
 
+/** Modèles météo comparés, tels qu'on les nomme sur le site. */
+export type ModelName = 'Météo-France' | 'ICON' | 'ECMWF';
+/** Modèles derrière chaque liste de `HourlyInput.members`, dans l'ordre. */
+export const MEMBER_MODELS = {
+  // Météo-France, trop optimiste en montagne, ne compte pas pour le soleil.
+  sunshineS: ['ICON', 'ECMWF'],
+  precipMm: ['Météo-France', 'ICON', 'ECMWF'],
+} as const satisfies Record<string, readonly ModelName[]>;
+
+/** Une grandeur sur laquelle les modèles divergent nettement. */
+export interface ModelDisagreement {
+  /** Soleil (heures) ou précipitations (mm d'eau), cumulés sur la fenêtre */
+  kind: 'sun' | 'precip';
+  window: HourWindow;
+  models: { name: ModelName; value: number }[];
+  /** Valeur dont le calcul de la note se sert */
+  used: number;
+}
+
 /** Résumé d'une journée sur une tranche d'altitude. */
 export interface BandDay {
   altM: number;
@@ -204,6 +226,8 @@ export interface BandDay {
   bestWindow: { alpine: HourWindow; nordic: HourWindow };
   /** Les modèles météo divergent nettement sur cette journée */
   modelsDisagree: boolean;
+  /** Sur quoi ils divergent ; absent des publications plus anciennes */
+  disagreements?: ModelDisagreement[];
   /** Position dominante par rapport aux nuages, si elle est connue */
   cloudLayer?: CloudLayer;
 }

@@ -288,6 +288,35 @@ describe('note d’une combinaison de créneaux', () => {
   });
 });
 
+describe('désaccord entre modèles sur plusieurs créneaux', () => {
+  it('garde celui de chaque créneau', () => {
+    const sun = {
+      kind: 'sun' as const,
+      window: WINDOWS[1]!,
+      models: [
+        { name: 'ICON' as const, value: 0 },
+        { name: 'ECMWF' as const, value: 3 },
+      ],
+      used: 1.5,
+    };
+    const source = day(TODAY, { piste: 80 }, [{ piste: 40 }, { piste: 80 }]);
+    source.slots![1]!.bands = {
+      high: {
+        ...band({ modelsDisagree: true, disagreements: [sun] }),
+        window: WINDOWS[1]!,
+      },
+    };
+    source.slots![0]!.bands = { high: { ...band(), window: WINDOWS[0]! } };
+    const merged = forecastAtSlots(
+      forecast({ chamrousse: [source] }),
+      TODAY,
+      [0, 1],
+    )?.stations[0]?.days[0]?.bands.high;
+    expect(merged?.modelsDisagree).toBe(true);
+    expect(merged?.disagreements).toEqual([sun]);
+  });
+});
+
 describe('évolution des conditions', () => {
   it('ne s’arrête pas aux petits écarts', () => {
     const { trend, cause, changes } = compareOutlooks(

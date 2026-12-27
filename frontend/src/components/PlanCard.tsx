@@ -24,6 +24,7 @@ import {
 } from '../plans';
 import { removePlan, savePlan, usePlans } from '../plansStore';
 import { usePrefs } from '../prefs';
+import { besideNote, isUncertain } from '../warnings';
 import { bandFor, whyOf } from '../why';
 import { useDialogs } from './dialogs';
 import { CheckIcon, PracticeIcon } from './icons';
@@ -240,7 +241,7 @@ export const SharedPlanCard = ({
         <>
           <PlanDetail plan={plan} conditions={conditions} forecast={forecast} />
           <WarningLine
-            warnings={day.practices[plan.practice]?.warnings ?? []}
+            warnings={besideNote(day.practices[plan.practice]?.warnings ?? [])}
           />
         </>
       ) : (
@@ -311,7 +312,7 @@ export const PlanCard = ({
           <EvolutionBlock plan={plan} review={review} now={now} />
           {/* Les nouveaux sont déjà dits juste au-dessus. */}
           <WarningLine
-            warnings={(result?.warnings ?? []).filter(
+            warnings={besideNote(result?.warnings ?? []).filter(
               (text) => !review.evolution?.newWarnings.includes(text),
             )}
           />
@@ -326,7 +327,11 @@ export const PlanCard = ({
                     key={item.kind}
                     className="tile flex items-center gap-3 py-1.5 pr-1.5 pl-3 text-sm"
                   >
-                    <ScoreBadge score={item.entry.result.score} size="sm" />
+                    <ScoreBadge
+                      score={item.entry.result.score}
+                      uncertain={isUncertain(item.entry.result)}
+                      size="sm"
+                    />
                     <p className="min-w-0 flex-1 leading-snug">
                       <span className="font-medium">
                         {alternativeText(item)}

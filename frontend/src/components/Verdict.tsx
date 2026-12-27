@@ -266,7 +266,11 @@ export const Verdict = ({
                       {SLOT_SPOKEN[best.slot]}, {formatWindow(best.window)}
                     </span>
                   </span>
-                  <ScoreBadge score={best.score} size="sm" />
+                  <ScoreBadge
+                    score={best.score}
+                    uncertain={best.uncertain}
+                    size="sm"
+                  />
                 </Link>
               ))}
             {result && (

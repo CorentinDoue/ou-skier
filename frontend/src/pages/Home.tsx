@@ -55,6 +55,7 @@ import { SAMPLE_FORECAST, sampleMoments } from '../sample';
 import { scoreBand } from '../scoreColor';
 import { usePrefs, type PracticeFilter } from '../prefs';
 import { useTripleTap, useVariant, worstFirst, worstPlan } from '../variant';
+import { besideNote, isUncertain } from '../warnings';
 import { bandFor, whyOf } from '../why';
 
 /**
@@ -214,7 +215,10 @@ const NextWindow = ({
           {whenLabel(next.date, next.slot, today)} — {best.station.name}
         </span>
       </span>
-      <ScoreBadge score={best.result.score} />
+      <ScoreBadge
+        score={best.result.score}
+        uncertain={isUncertain(best.result)}
+      />
     </Link>
   );
 };
@@ -352,7 +356,7 @@ const DayCard = ({
           </div>
         </div>
         {band && <LabelledConditions band={band} hours={hoursOf(window)} />}
-        <Warnings warnings={best.result.warnings} />
+        <Warnings warnings={besideNote(best.result.warnings)} />
         {best.result.reasons.length > 0 && (
           <p className="text-sm">{lineSafe(best.result.reasons.join(' · '))}</p>
         )}

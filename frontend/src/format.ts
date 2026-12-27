@@ -43,6 +43,12 @@ export const formatDrive = (minutes: number): string => {
     : `${Math.floor(minutes / 60)}\u00a0h${rest === 0 ? '' : `\u00a0${String(rest).padStart(2, '0')}`}`;
 };
 
+/** Durée de soleil, à dix minutes près : « 3 h 40 », « aucun ». */
+export const formatSun = (hours: number): string => {
+  const minutes = Math.round(hours * 6) * 10;
+  return minutes === 0 ? 'aucun' : formatDrive(minutes);
+};
+
 /** « 2 h 15 de route, par Vaujany » ; « Sur place » sans route à faire. */
 export const driveText = (minutes: number, via?: string): string =>
   `${formatDrive(minutes)}${minutes > 0 ? ' de route' : ''}${via ? `, par ${via}` : ''}`;

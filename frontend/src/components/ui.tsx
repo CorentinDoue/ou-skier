@@ -11,7 +11,7 @@ import {
 import { formatTemp } from '../format';
 import { formatWindow, hoursOf, withDayRisk } from '../moment';
 import { scoreBand, scoreFill, scoreName } from '../scoreColor';
-import { groupBySeverity, isSevere } from '../warnings';
+import { groupBySeverity, isSevere, isUncertain } from '../warnings';
 import { whyOf, type WhyDetails } from '../why';
 import { useDialogs } from './dialogs';
 import {
@@ -39,16 +39,30 @@ const NOTE_SIZE = {
   xl: 'note-xl',
 };
 
-/** Pastille d'une note. Avec `why`, un bouton qui ouvre l'explication. */
+/** Triangle posé sur le coin d'une note, à l'échelle de sa pastille. */
+const UncertainMark = () => (
+  <svg viewBox="0 0 16 16" aria-hidden className="note-mark">
+    <path d="M8 1.6 1.2 14h13.6z" className="note-mark-body" />
+    <path d="M8 6.2v3.6M8 12v.05" className="note-mark-sign" />
+  </svg>
+);
+
+/**
+ * Pastille d'une note. Avec `why`, un bouton qui ouvre l'explication. Un
+ * triangle la dit incertaine : les modèles météo sont en désaccord.
+ */
 export const ScoreBadge = ({
   score,
   size = 'md',
   why,
+  uncertain = isUncertain(why?.result),
 }: {
   score: number | undefined;
   size?: keyof typeof NOTE_SIZE;
   /** Explication de la note (voir `whyOf`) */
   why?: WhyDetails;
+  /** Modèles en désaccord ; à donner quand il n'y a pas de `why` */
+  uncertain?: boolean;
 }) => {
   const { openWhy, showTip, hideTip } = useDialogs();
   const className = `note ${NOTE_SIZE[size]}`;
@@ -61,11 +75,13 @@ export const ScoreBadge = ({
     );
   }
   const { id: palier } = scoreBand(score);
+  const name = `${scoreName(score)}${uncertain ? ', modèles météo en désaccord' : ''}`;
   if (!why) {
     return (
       <span data-palier={palier} className={className} style={scoreFill(score)}>
         <span aria-hidden>{score}</span>
-        <span className="sr-only">{scoreName(score)}</span>
+        <span className="sr-only">{name}</span>
+        {uncertain && <UncertainMark />}
       </span>
     );
   }
@@ -74,17 +90,18 @@ export const ScoreBadge = ({
       type="button"
       data-palier={palier}
       aria-haspopup="dialog"
-      aria-label={`${scoreName(score)} — pourquoi ?`}
+      aria-label={`${name} — pourquoi ?`}
       onClick={(event) => openWhy(why, event.currentTarget)}
       // À la souris seulement : au doigt, l'appui ouvre la feuille.
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') showTip(why, event.currentTarget);
       }}
       onPointerLeave={hideTip}
-      className={`${className} relative z-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
+      className={`${className} z-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
       style={scoreFill(score)}
     >
       {score}
+      {uncertain && <UncertainMark />}
     </button>
   );
 };

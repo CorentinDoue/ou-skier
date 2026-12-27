@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineSafe } from './format';
+import { formatSun, lineSafe } from './format';
 
 describe('lineSafe', () => {
   it('garde le « / » d’un nom avec ce qui le précède', () => {
@@ -16,5 +16,13 @@ describe('lineSafe', () => {
     expect(lineSafe('Éclaircies, 2 modèles en désaccord')).toBe(
       'Éclaircies, 2 modèles en désaccord',
     );
+  });
+});
+
+describe('formatSun', () => {
+  it('arrondit à dix minutes', () => {
+    expect(formatSun(3.7)).toBe('3\u00a0h\u00a040');
+    expect(formatSun(0.5)).toBe('30\u00a0min');
+    expect(formatSun(0.05)).toBe('aucun');
   });
 });

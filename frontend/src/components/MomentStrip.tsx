@@ -19,6 +19,7 @@ import { bandFor, whyOf } from '../why';
 import { useDialogs } from './dialogs';
 import { SkyIcon } from './icons';
 import { ScoreBadge } from './ui';
+import { isUncertain } from '../warnings';
 
 /**
  * Pages qui partagent la frise, et ses paramètres d'adresse. Le classement
@@ -110,7 +111,13 @@ const MomentCell = ({
             {band && <SkyIcon kind={skyOf(band, hours)} size={22} />}
           </span>
         )}
-        {plan && <ScoreBadge score={best?.result.score} size="sm" />}
+        {plan && (
+          <ScoreBadge
+            score={best?.result.score}
+            uncertain={isUncertain(best?.result)}
+            size="sm"
+          />
+        )}
       </span>
     </>
   );

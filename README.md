@@ -231,7 +231,8 @@ complète, et ce qu'il faut relancer après un changement de calcul, est dans
 ## Limites actuelles
 
 - La météo est une moyenne de trois modèles (Météo-France, ICON, européen).
-  Quand ils divergent, la journée est signalée comme incertaine. Pour la
+  Quand ils divergent sur le soleil ou les précipitations, un triangle le
+  signale sur la note, et son explication dit ce que chacun annonce. Pour la
   température (`temperature.ts`), ICON compte double et prend toute la place
   en altitude, où les deux autres sont trop froids.
 - Les modèles annoncent trop de neige : une chute prévue est réduite d'un quart

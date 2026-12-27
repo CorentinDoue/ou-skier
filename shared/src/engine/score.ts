@@ -99,6 +99,12 @@ export const SCORING = {
   nordicClosedCap: 10,
 };
 
+/**
+ * Avertissement d'une note incertaine. Le site le montre sur la pastille de la
+ * note, et le détaille dans son explication.
+ */
+export const MODELS_DISAGREE = 'Modèles météo en désaccord sur cette journée';
+
 const snowScore = (practice: Practice, band: BandDay): number => {
   if (practice === 'powder') {
     if (band.surface === 'rain' || band.surface === 'wet') return 0;
@@ -241,7 +247,7 @@ export const scorePractice = (args: {
     );
   }
   if (reference.modelsDisagree) {
-    warnings.push('Modèles météo en désaccord sur cette journée');
+    warnings.push(MODELS_DISAGREE);
   }
 
   if (practice === 'nordic') {
