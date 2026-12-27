@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Plan, PlanChoice } from './plans';
 import {
   addShared,
+  findShared,
   parseShared,
   replaceWithShared,
   shareUrl,
@@ -56,6 +57,13 @@ describe('lien de partage', () => {
       plans: [choice()],
       damaged: false,
     });
+  });
+
+  it('se retrouve dans un message collé en entier', () => {
+    const url = shareUrl(plans, 'https://ou-skier.fr');
+    const found = findShared(`On part là ?\n${url}\nDis-moi !`);
+    expect(read(found ?? '')).toEqual({ plans, damaged: false });
+    expect(findShared('https://ou-skier.fr/planning')).toBeUndefined();
   });
 
   it('garde ce qui se lit d’un lien coupé ou modifié', () => {

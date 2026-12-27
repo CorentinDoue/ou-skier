@@ -45,7 +45,7 @@ export const SharePlansButton = ({ plans }: { plans: Plan[] }) => {
           setRefused(false);
           setOpen(true);
         }}
-        className="btn btn-outline self-start"
+        className="btn btn-outline"
       >
         <ShareIcon />
         Partager mon planning

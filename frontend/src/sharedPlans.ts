@@ -42,6 +42,13 @@ export const sameChoice = (a: PlanChoice, b: PlanChoice): boolean =>
   a.practice === b.practice &&
   a.slots.join() === b.slots.join();
 
+/**
+ * Ce qui suit le `#` d'un lien de partage, retrouvé dans un texte collé : le
+ * lien seul, ou tout le message qui le contenait.
+ */
+export const findShared = (text: string): string | undefined =>
+  /#(partage=[\w.-]+)/.exec(text)?.[1];
+
 const parsePlan = (
   text: string,
   exists: (stationId: string) => boolean,

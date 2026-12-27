@@ -1,6 +1,7 @@
 import { STATIONS_BY_ID, parisDate } from '@ou-skier/shared';
 import { useLocation } from '@tanstack/react-router';
 import { useDialogs } from '../components/dialogs';
+import { OpenLinkButton } from '../components/OpenLink';
 import { Page, Waiting } from '../components/Page';
 import { PastPlanRow, PlanCard } from '../components/PlanCard';
 import { PlanDay } from '../components/PlanDay';
@@ -10,6 +11,7 @@ import { useForecast } from '../data';
 import { formatDay } from '../format';
 import { useNow, useReplayed } from '../hooks';
 import { isPlanOver, openSlots, planDates } from '../plans';
+import { useIosApp } from '../installStore';
 import { usePlans } from '../plansStore';
 import { parseShared } from '../sharedPlans';
 import { SharedPlanning } from './SharedPlanning';
@@ -27,6 +29,7 @@ export const PlanningPage = () => {
   const now = useNow();
   const replayed = useReplayed();
   const { openPlan } = useDialogs();
+  const iosApp = useIosApp();
   const hash = useLocation({ select: (location) => location.hash });
 
   if (!forecast) {
@@ -70,7 +73,12 @@ export const PlanningPage = () => {
         conditions ont changé et s’il y a mieux. Vos sorties restent sur cet
         appareil.
       </p>
-      {coming.length > 0 && <SharePlansButton plans={coming} />}
+      {(coming.length > 0 || iosApp) && (
+        <div className="flex flex-wrap gap-2">
+          {coming.length > 0 && <SharePlansButton plans={coming} />}
+          {iosApp && <OpenLinkButton />}
+        </div>
+      )}
       <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">
         {planDates(today).map((date) => {
           const planned = coming.filter((plan) => plan.date === date);
