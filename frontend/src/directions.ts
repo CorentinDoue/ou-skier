@@ -21,8 +21,8 @@ export const departureCoords = (origin: Departure): Coords | undefined => {
 const point = ({ lat, lon }: Coords): string => `${lat},${lon}`;
 
 /**
- * Lien vers l'itinéraire dans Google Maps, jusqu'à l'accès dont le site annonce
- * le temps de route. Rien quand il n'y a pas de route à faire, ou pas connue.
+ * Lien vers l'itinéraire dans Google Maps, jusqu'au parking de l'accès dont le
+ * site annonce le temps de route. Rien quand il n'y a pas de route à faire, ou pas connue.
  *
  * Un simple lien, sans clé ni appel depuis la page :
  * https://developers.google.com/maps/documentation/urls/get-started
@@ -39,7 +39,7 @@ export const directionsUrl = (
     api: '1',
     // Sans position connue, le nom de la ville : Google la retrouve.
     origin: from ? point(from) : origin.name,
-    destination: point(access ?? station.coords),
+    destination: point((access ?? station).parking),
     travelmode: 'driving',
   });
   return `https://www.google.com/maps/dir/?${params.toString()}`;

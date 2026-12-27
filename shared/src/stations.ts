@@ -13,6 +13,8 @@ export interface StationAccess {
    * s'ajoutent au temps de route. Absent pour un accès skiable.
    */
   liftMin?: number;
+  /** Parking où mène le lien « Itinéraire » (voir `Station.parking`) */
+  parking: { lat: number; lon: number };
 }
 
 export interface Station {
@@ -37,6 +39,13 @@ export interface Station {
    * aussi l'accès principal du domaine pour le calcul des temps de route.
    */
   coords: { lat: number; lon: number };
+  /**
+   * Parking de l'accès principal, où mène le lien « Itinéraire ». Distinct de
+   * `coords`, qui fixe la maille météo et le temps de route : le déplacer ne
+   * change ni l'un ni l'autre. Choisi au plus près d'une remontée ou d'un
+   * départ de ski de fond dans la BD TOPO de l'IGN, sauf mention contraire.
+   */
+  parking: { lat: number; lon: number };
   /**
    * Autres accès en voiture, quand le domaine se rejoint aussi par un autre
    * village ou par une remontée de vallée (funiculaire de Bourg-Saint-Maurice
@@ -102,6 +111,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1300, high: 1400 },
     nordicAlt: 1330,
     coords: { lat: 45.29, lon: 5.767 },
+    parking: { lat: 45.29147, lon: 5.7672 },
     driveMin: { grenoble: 30, praz: 105 },
     // Nivôse du col de Porte (1 325 m) et Saint-Pierre – Les Égaux (950 m).
     weatherPosts: [
@@ -129,6 +139,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1020, high: 1800 },
     nordicAlt: 1250,
     coords: { lat: 45.115, lon: 5.6 },
+    parking: { lat: 45.1304, lon: 5.55999 },
     driveMin: { grenoble: 40, praz: 135 },
     // Villard-de-Lans (1 027 m) et la Nivôse du Gua (1 646 m).
     weatherPosts: [
@@ -158,6 +169,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1650, high: 2250 },
     nordicAlt: 1600,
     coords: { lat: 45.125, lon: 5.875 },
+    parking: { lat: 45.12334, lon: 5.87646 },
     driveMin: { grenoble: 45, praz: 115 },
     // Chamrousse (1 730 m) et la Nivôse de l'Aigleton (2 240 m, Belledonne).
     weatherPosts: [
@@ -186,6 +198,7 @@ export const STATIONS: Station[] = [
     alt: { low: 900, high: 1300 },
     nordicAlt: 1000,
     coords: { lat: 45.342, lon: 5.815 },
+    parking: { lat: 45.32529, lon: 5.80665 },
     driveMin: { grenoble: 45, praz: 110 },
     // Saint-Pierre – Les Égaux (950 m) et la Nivôse du col de Porte (1 325 m).
     weatherPosts: [
@@ -213,6 +226,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1050, high: 2050 },
     nordicAlt: 1250,
     coords: { lat: 45.045, lon: 5.555 },
+    parking: { lat: 45.04591, lon: 5.55854 },
     driveMin: { grenoble: 50, praz: 145 },
     // Villard-de-Lans (1 027 m) et la Nivôse du Gua (1 646 m).
     weatherPosts: [
@@ -242,6 +256,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1000, high: 1700 },
     nordicAlt: 1200,
     coords: { lat: 45.175, lon: 5.542 },
+    parking: { lat: 45.17502, lon: 5.54312 },
     driveMin: { grenoble: 50, praz: 140 },
     // Autrans (1 069 m) et Villard-de-Lans (1 027 m, hauteur de neige).
     weatherPosts: [
@@ -268,9 +283,20 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1350, high: 2400 },
     coords: { lat: 45.257, lon: 5.993 },
+    parking: { lat: 45.25731, lon: 5.99604 },
     access: [
-      { name: 'Pipay', lat: 45.2658, lon: 6.0158 },
-      { name: 'Le Pleynet', lat: 45.2723, lon: 6.0556 },
+      {
+        name: 'Pipay',
+        lat: 45.2658,
+        lon: 6.0158,
+        parking: { lat: 45.26582, lon: 6.01523 },
+      },
+      {
+        name: 'Le Pleynet',
+        lat: 45.2723,
+        lon: 6.0556,
+        parking: { lat: 45.27108, lon: 6.05531 },
+      },
     ],
     driveMin: { grenoble: 60, praz: 90 },
     // Pipay (1 578 m) et la Nivôse de l'Aigleton (2 240 m).
@@ -299,6 +325,8 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1450, high: 2100 },
     coords: { lat: 45.393, lon: 6.117 },
+    // Parking de Fontaine Terre
+    parking: { lat: 45.3963, lon: 6.11752 },
     driveMin: { grenoble: 60, praz: 105 },
     // Pipay (1 578 m, à 16 km) et la Nivôse de l'Aigleton (2 240 m).
     weatherPosts: [
@@ -327,6 +355,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1367, high: 2184 },
     nordicAlt: 1400,
     coords: { lat: 45.026, lon: 5.861 },
+    parking: { lat: 45.02272, lon: 5.86224 },
     driveMin: { grenoble: 60, praz: 130 },
     // Chamrousse (1 730 m, à 11 km) et Lavaldens (1 070 m).
     weatherPosts: [
@@ -355,6 +384,8 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1250, high: 1750 },
     coords: { lat: 44.895, lon: 5.553 },
+    // Parking du Grand Veymont
+    parking: { lat: 44.89299, lon: 5.54926 },
     driveMin: { grenoble: 60, praz: 130 },
     // Gresse (1 220 m) et la Nivôse du Gua (1 646 m).
     weatherPosts: [
@@ -382,6 +413,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1000, high: 1300 },
     nordicAlt: 1150,
     coords: { lat: 45.432, lon: 5.853 },
+    parking: { lat: 45.46622, lon: 5.86294 },
     driveMin: { grenoble: 60, praz: 115 },
     // Entremont-le-Vieux (1 059 m) et la Nivôse du col de Porte (1 325 m).
     weatherPosts: [
@@ -409,6 +441,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1050, high: 1400 },
     nordicAlt: 1300,
     coords: { lat: 45.325, lon: 6.04 },
+    parking: { lat: 45.32495, lon: 6.04712 },
     driveMin: { grenoble: 60, praz: 120 },
     // Pipay (1 578 m) et la Nivôse de l'Aigleton (2 240 m).
     weatherPosts: [
@@ -432,8 +465,15 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 3600 },
     coords: { lat: 45.007, lon: 6.122 },
+    parking: { lat: 45.01045, lon: 6.12495 },
     access: [
-      { name: 'Venosc (télécabine)', lat: 44.9902, lon: 6.116, liftMin: 20 },
+      {
+        name: 'Venosc (télécabine)',
+        lat: 44.9902,
+        lon: 6.116,
+        liftMin: 20,
+        parking: { lat: 44.98684, lon: 6.11608 },
+      },
     ],
     driveMin: { grenoble: 75, praz: 160 },
     // Alpe d'Huez (1 860 m, à 9 km) et la Nivôse des Écrins (2 970 m).
@@ -461,9 +501,21 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 3330 },
     coords: { lat: 45.092, lon: 6.068 },
+    parking: { lat: 45.08893, lon: 6.07607 },
     access: [
-      { name: 'Oz-en-Oisans', lat: 45.1406, lon: 6.0516 },
-      { name: 'Vaujany', lat: 45.1576, lon: 6.0784 },
+      {
+        name: 'Oz-en-Oisans',
+        lat: 45.1406,
+        lon: 6.0516,
+        // Parking le Souget
+        parking: { lat: 45.13016, lon: 6.07319 },
+      },
+      {
+        name: 'Vaujany',
+        lat: 45.1576,
+        lon: 6.0784,
+        parking: { lat: 45.15594, lon: 6.07902 },
+      },
     ],
     driveMin: { grenoble: 80, praz: 155 },
     // Alpe d'Huez (1 860 m) et la Nivôse des Écrins (2 970 m, à 25 km).
@@ -491,6 +543,7 @@ export const STATIONS: Station[] = [
     practices: ['powder'],
     alt: { low: 1450, high: 3550 },
     coords: { lat: 45.045, lon: 6.306 },
+    parking: { lat: 45.04472, lon: 6.30346 },
     driveMin: { grenoble: 90, praz: 165 },
     // Villar-d'Arène (1 665 m) et la Nivôse de la Meije (3 093 m).
     weatherPosts: [
@@ -516,6 +569,8 @@ export const STATIONS: Station[] = [
     alt: { low: 1150, high: 2070 },
     nordicAlt: 1650,
     coords: { lat: 45.758, lon: 6.537 },
+    // Parking du Monument
+    parking: { lat: 45.76157, lon: 6.53304 },
     driveMin: { grenoble: 105, praz: 25 },
     // Col des Saisies (1 614 m) et la Nivôse de la Grande Parei (2 260 m).
     weatherPosts: [
@@ -543,6 +598,8 @@ export const STATIONS: Station[] = [
     alt: { low: 1036, high: 2070 },
     nordicAlt: 1040,
     coords: { lat: 45.837, lon: 6.572 },
+    // Parking du Front de Neige
+    parking: { lat: 45.83412, lon: 6.57015 },
     driveMin: { grenoble: 105, praz: 0 },
     // Combloux (1 183 m) et le Mont d'Arbois (1 833 m).
     weatherPosts: [
@@ -574,9 +631,23 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1200, high: 2800 },
     coords: { lat: 44.933, lon: 6.585 },
+    // Parking Chante-Guisane
+    parking: { lat: 44.93455, lon: 6.58545 },
     access: [
-      { name: 'Briançon (Prorel)', lat: 44.896, lon: 6.6314 },
-      { name: 'Le Monêtier-les-Bains', lat: 44.9761, lon: 6.5099 },
+      {
+        name: 'Briançon (Prorel)',
+        lat: 44.896,
+        lon: 6.6314,
+        // Parking le Prorel
+        parking: { lat: 44.89636, lon: 6.62976 },
+      },
+      {
+        name: 'Le Monêtier-les-Bains',
+        lat: 44.9761,
+        lon: 6.5099,
+        // Parking des Charmettes 1
+        parking: { lat: 44.97183, lon: 6.51046 },
+      },
     ],
     driveMin: { grenoble: 120, praz: 165 },
     // Villar-Saint-Pancrace (1 310 m) et la Nivôse du Galibier (2 559 m).
@@ -604,9 +675,21 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1450, high: 3230 },
     coords: { lat: 45.298, lon: 6.58 },
+    parking: { lat: 45.29911, lon: 6.57597 },
     access: [
-      { name: 'Les Menuires', lat: 45.3243, lon: 6.5389 },
-      { name: 'Saint-Martin-de-Belleville', lat: 45.3798, lon: 6.5046 },
+      {
+        name: 'Les Menuires',
+        lat: 45.3243,
+        lon: 6.5389,
+        parking: { lat: 45.32433, lon: 6.53697 },
+      },
+      {
+        name: 'Saint-Martin-de-Belleville',
+        lat: 45.3798,
+        lon: 6.5046,
+        // Parking du Cochet
+        parking: { lat: 45.37528, lon: 6.50437 },
+      },
     ],
     driveMin: { grenoble: 120, praz: 100 },
     // Val Thorens (2 277 m).
@@ -631,16 +714,35 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1200, high: 3250 },
     coords: { lat: 45.572, lon: 6.79 },
+    // Parking des Villards
+    parking: { lat: 45.57264, lon: 6.77758 },
     access: [
       {
         name: 'Bourg-Saint-Maurice (funiculaire)',
         lat: 45.6138,
         lon: 6.7731,
         liftMin: 10,
+        parking: { lat: 45.61398, lon: 6.77455 },
       },
-      { name: 'Montchavin', lat: 45.5599, lon: 6.7366 },
-      { name: 'Plagne Centre', lat: 45.5059, lon: 6.6744 },
-      { name: 'Champagny (télécabine)', lat: 45.4552, lon: 6.6942 },
+      {
+        name: 'Montchavin',
+        lat: 45.5599,
+        lon: 6.7366,
+        parking: { lat: 45.56076, lon: 6.73396 },
+      },
+      {
+        name: 'Plagne Centre',
+        lat: 45.5059,
+        lon: 6.6744,
+        // OpenStreetMap, absent de la BD TOPO
+        parking: { lat: 45.50572, lon: 6.67339 },
+      },
+      {
+        name: 'Champagny (télécabine)',
+        lat: 45.4552,
+        lon: 6.6942,
+        parking: { lat: 45.45693, lon: 6.6931 },
+      },
     ],
     driveMin: { grenoble: 120, praz: 110 },
     // La Plagne (2 120 m) et la Nivôse de la Grande Parei (2 260 m).
@@ -669,6 +771,8 @@ export const STATIONS: Station[] = [
     alt: { low: 1600, high: 1800 },
     nordicAlt: 1650,
     coords: { lat: 45.019, lon: 6.605 },
+    // Parking de Greissan
+    parking: { lat: 45.01731, lon: 6.63358 },
     driveMin: { grenoble: 120, praz: 180 },
     // Cervières (1 614 m, à 19 km) et la Nivôse du Galibier (2 559 m).
     weatherPosts: [
@@ -689,6 +793,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1000, high: 2100 },
     nordicAlt: 1100,
     coords: { lat: 45.972, lon: 6.455 },
+    parking: { lat: 45.95983, lon: 6.4577 },
     driveMin: { grenoble: 120, praz: 55 },
     // Le Grand-Bornand (1 430 m) et Flaine (1 611 m).
     weatherPosts: [
@@ -717,6 +822,8 @@ export const STATIONS: Station[] = [
     alt: { low: 1860, high: 2700 },
     nordicAlt: 1860,
     coords: { lat: 44.931, lon: 6.724 },
+    // Parking Chalvet
+    parking: { lat: 44.93203, lon: 6.72659 },
     driveMin: { grenoble: 150, praz: 145 },
     // Cervières (1 614 m) et Arvieux (1 825 m).
     weatherPosts: [
@@ -743,9 +850,22 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1550, high: 3450 },
     coords: { lat: 45.468, lon: 6.906 },
+    // Parking du Lac
+    parking: { lat: 45.47039, lon: 6.90832 },
     access: [
-      { name: 'Tignes-les-Brévières', lat: 45.5106, lon: 6.9191 },
-      { name: 'Val d’Isère', lat: 45.4496, lon: 6.9787 },
+      {
+        name: 'Tignes-les-Brévières',
+        lat: 45.5106,
+        lon: 6.9191,
+        parking: { lat: 45.50644, lon: 6.92248 },
+      },
+      {
+        name: 'Val d’Isère',
+        lat: 45.4496,
+        lon: 6.9787,
+        // P1
+        parking: { lat: 45.44636, lon: 6.97579 },
+      },
     ],
     driveMin: { grenoble: 150, praz: 110 },
     // Tignes (2 084 m) et la Nivôse du Chevril (2 559 m).
@@ -774,6 +894,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1750, high: 1800 },
     nordicAlt: 1750,
     coords: { lat: 45.32, lon: 6.994 },
+    parking: { lat: 45.32292, lon: 7.00144 },
     driveMin: { grenoble: 155, praz: 130 },
     // Bessans (1 731 m) et Val-d'Isère (1 850 m).
     weatherPosts: [
@@ -798,9 +919,21 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 3000 },
     coords: { lat: 45.372, lon: 7.047 },
+    parking: { lat: 45.37356, lon: 7.05539 },
     access: [
-      { name: 'Lanslebourg', lat: 45.2853, lon: 6.8766 },
-      { name: 'Termignon', lat: 45.2769, lon: 6.8169 },
+      {
+        name: 'Lanslebourg',
+        lat: 45.2853,
+        lon: 6.8766,
+        // OpenStreetMap, absent de la BD TOPO
+        parking: { lat: 45.28571, lon: 6.88354 },
+      },
+      {
+        name: 'Termignon',
+        lat: 45.2769,
+        lon: 6.8169,
+        parking: { lat: 45.27447, lon: 6.81879 },
+      },
     ],
     driveMin: { grenoble: 160, praz: 140 },
     // Bessans (1 731 m) et la Nivôse de Bonneval (2 741 m).
@@ -829,6 +962,8 @@ export const STATIONS: Station[] = [
     alt: { low: 1100, high: 2600 },
     nordicAlt: 1450,
     coords: { lat: 45.904, lon: 6.424 },
+    // Parking de la Ruade
+    parking: { lat: 45.90374, lon: 6.42649 },
     driveMin: { grenoble: 105, praz: 35 },
     driveEstimated: true,
     // Le Grand-Bornand (1 430 m, à 9 km) et Flaine (1 611 m).
@@ -856,14 +991,23 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 2350 },
     coords: { lat: 45.857, lon: 6.617 },
+    parking: { lat: 45.85601, lon: 6.61631 },
     access: [
       {
         name: 'Saint-Gervais (télécabine)',
         lat: 45.8929,
         lon: 6.7113,
         liftMin: 15,
+        // Parking le Bettex
+        parking: { lat: 45.89081, lon: 6.70674 },
       },
-      { name: 'Combloux', lat: 45.8949, lon: 6.6448 },
+      {
+        name: 'Combloux',
+        lat: 45.8949,
+        lon: 6.6448,
+        // Parking Haut de Combloux
+        parking: { lat: 45.89357, lon: 6.62381 },
+      },
     ],
     driveMin: { grenoble: 90, praz: 10 },
     driveEstimated: true,
@@ -897,9 +1041,22 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1035, high: 3275 },
     coords: { lat: 45.924, lon: 6.87 },
+    // Parking Télécabine Brévent
+    parking: { lat: 45.92476, lon: 6.86238 },
     access: [
-      { name: 'Les Houches', lat: 45.8915, lon: 6.7991 },
-      { name: 'Argentière', lat: 45.9838, lon: 6.9299 },
+      {
+        name: 'Les Houches',
+        lat: 45.8915,
+        lon: 6.7991,
+        parking: { lat: 45.88918, lon: 6.78815 },
+      },
+      {
+        name: 'Argentière',
+        lat: 45.9838,
+        lon: 6.9299,
+        // Parking des Grands Montets
+        parking: { lat: 45.97852, lon: 6.92516 },
+      },
     ],
     driveMin: { grenoble: 125, praz: 45 },
     driveEstimated: true,
@@ -928,6 +1085,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1164, high: 2487 },
     nordicAlt: 1200,
     coords: { lat: 45.822, lon: 6.727 },
+    parking: { lat: 45.81193, lon: 6.7238 },
     driveMin: { grenoble: 110, praz: 30 },
     driveEstimated: true,
     // Combloux (1 183 m) et le Mont d'Arbois (1 833 m).
@@ -962,10 +1120,28 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 2480 },
     coords: { lat: 46.006, lon: 6.69 },
+    parking: { lat: 46.00665, lon: 6.68748 },
     access: [
-      { name: 'Les Carroz', lat: 46.0255, lon: 6.6384 },
-      { name: 'Samoëns', lat: 46.0834, lon: 6.7269, liftMin: 15 },
-      { name: 'Morillon', lat: 46.0838, lon: 6.6773, liftMin: 10 },
+      {
+        name: 'Les Carroz',
+        lat: 46.0255,
+        lon: 6.6384,
+        parking: { lat: 46.02522, lon: 6.64564 },
+      },
+      {
+        name: 'Samoëns',
+        lat: 46.0834,
+        lon: 6.7269,
+        liftMin: 15,
+        parking: { lat: 46.07733, lon: 6.72108 },
+      },
+      {
+        name: 'Morillon',
+        lat: 46.0838,
+        lon: 6.6773,
+        liftMin: 10,
+        parking: { lat: 46.08284, lon: 6.68138 },
+      },
     ],
     driveMin: { grenoble: 145, praz: 70 },
     driveEstimated: true,
@@ -998,9 +1174,22 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1000, high: 2275 },
     coords: { lat: 46.19, lon: 6.775 },
+    // Parking Couvert de la Falaise P1 & P2
+    parking: { lat: 46.19283, lon: 6.77061 },
     access: [
-      { name: 'Morzine', lat: 46.18, lon: 6.7091 },
-      { name: 'Les Gets', lat: 46.1551, lon: 6.6633 },
+      {
+        name: 'Morzine',
+        lat: 46.18,
+        lon: 6.7091,
+        // Parking du Pléney
+        parking: { lat: 46.1798, lon: 6.70214 },
+      },
+      {
+        name: 'Les Gets',
+        lat: 46.1551,
+        lon: 6.6633,
+        parking: { lat: 46.15712, lon: 6.66881 },
+      },
     ],
     driveMin: { grenoble: 170, praz: 100 },
     driveEstimated: true,
@@ -1034,7 +1223,16 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1300, high: 2738 },
     coords: { lat: 45.415, lon: 6.634 },
-    access: [{ name: 'Le Praz', lat: 45.4316, lon: 6.6192 }],
+    // OpenStreetMap, absent de la BD TOPO
+    parking: { lat: 45.41489, lon: 6.63392 },
+    access: [
+      {
+        name: 'Le Praz',
+        lat: 45.4316,
+        lon: 6.6192,
+        parking: { lat: 45.43218, lon: 6.61967 },
+      },
+    ],
     driveMin: { grenoble: 100, praz: 80 },
     driveEstimated: true,
     // La Plagne (2 120 m, à 10 km) et Val Thorens (2 277 m).
@@ -1063,12 +1261,15 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1400, high: 2950 },
     coords: { lat: 45.397, lon: 6.566 },
+    // les Rhodos
+    parking: { lat: 45.39249, lon: 6.568 },
     access: [
       {
         name: 'Brides-les-Bains (télécabine)',
         lat: 45.4525,
         lon: 6.5668,
         liftMin: 25,
+        parking: { lat: 45.45374, lon: 6.56671 },
       },
     ],
     driveMin: { grenoble: 95, praz: 75 },
@@ -1099,6 +1300,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1175, high: 2800 },
     coords: { lat: 45.627, lon: 6.85 },
+    parking: { lat: 45.62885, lon: 6.84781 },
     driveMin: { grenoble: 125, praz: 105 },
     driveEstimated: true,
     // Peisey-Nancroix (1 557 m) et la Nivôse de la Grande Parei (2 260 m).
@@ -1124,6 +1326,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1430, high: 2600 },
     coords: { lat: 45.165, lon: 6.43 },
+    parking: { lat: 45.16291, lon: 6.42898 },
     driveMin: { grenoble: 100, praz: 105 },
     driveEstimated: true,
     // Albiez-Montrond (1 633 m) et la Nivôse des Rochilles (2 444 m).
@@ -1151,9 +1354,22 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1100, high: 2620 },
     coords: { lat: 45.25, lon: 6.26 },
+    // Parking des Ravières
+    parking: { lat: 45.25558, lon: 6.25891 },
     access: [
-      { name: 'Le Corbier', lat: 45.239, lon: 6.268 },
-      { name: 'Saint-Colomban-des-Villards', lat: 45.2938, lon: 6.2259 },
+      {
+        name: 'Le Corbier',
+        lat: 45.239,
+        lon: 6.268,
+        parking: { lat: 45.24255, lon: 6.26707 },
+      },
+      {
+        name: 'Saint-Colomban-des-Villards',
+        lat: 45.2938,
+        lon: 6.2259,
+        // OpenStreetMap, absent de la BD TOPO
+        parking: { lat: 45.29381, lon: 6.23118 },
+      },
     ],
     driveMin: { grenoble: 95, praz: 95 },
     driveEstimated: true,
@@ -1183,7 +1399,16 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1250, high: 2550 },
     coords: { lat: 45.461, lon: 6.442 },
-    access: [{ name: 'Saint-François-Longchamp', lat: 45.4173, lon: 6.3621 }],
+    // Parking Morel
+    parking: { lat: 45.45895, lon: 6.44142 },
+    access: [
+      {
+        name: 'Saint-François-Longchamp',
+        lat: 45.4173,
+        lon: 6.3621,
+        parking: { lat: 45.41959, lon: 6.36528 },
+      },
+    ],
     driveMin: { grenoble: 90, praz: 70 },
     driveEstimated: true,
     // Saint-Jean-de-Belleville (1 150 m) et Saint-Martin-de-Belleville (1 443 m).
@@ -1211,6 +1436,8 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1080, high: 2300 },
     coords: { lat: 45.687, lon: 6.568 },
+    // Parking de la Serraz
+    parking: { lat: 45.6841, lon: 6.56299 },
     driveMin: { grenoble: 90, praz: 60 },
     driveEstimated: true,
     // Beaufort (1 036 m) et le col des Saisies (1 614 m).
@@ -1239,7 +1466,16 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1650, high: 2750 },
     coords: { lat: 44.575, lon: 6.68 },
-    access: [{ name: 'Risoul 1850', lat: 44.6229, lon: 6.6358 }],
+    // l'Adroit
+    parking: { lat: 44.5737, lon: 6.68066 },
+    access: [
+      {
+        name: 'Risoul 1850',
+        lat: 44.6229,
+        lon: 6.6358,
+        parking: { lat: 44.62408, lon: 6.63518 },
+      },
+    ],
     driveMin: { grenoble: 200, praz: 225 },
     driveEstimated: true,
     // Les Orres (1 457 m) et la Nivôse du Parpaillon (2 545 m).
@@ -1267,6 +1503,8 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1850, high: 2725 },
     coords: { lat: 44.695, lon: 6.325 },
+    // Place des Drapeaux
+    parking: { lat: 44.69702, lon: 6.32245 },
     driveMin: { grenoble: 145, praz: 220 },
     driveEstimated: true,
     // Saint-Jean-Saint-Nicolas (1 210 m) et la Nivôse d'Orcières (2 280 m).
@@ -1293,6 +1531,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1400, high: 2750 },
     coords: { lat: 44.82, lon: 6.485 },
+    parking: { lat: 44.81913, lon: 6.48713 },
     driveMin: { grenoble: 170, praz: 195 },
     driveEstimated: true,
     // Puy-Saint-Vincent (1 388 m) et la Nivôse d'Orcières (2 280 m, à 16 km).
@@ -1319,6 +1558,7 @@ export const STATIONS: Station[] = [
     practices: A,
     alt: { low: 1500, high: 2500 },
     coords: { lat: 44.675, lon: 5.93 },
+    parking: { lat: 44.6751, lon: 5.93068 },
     driveMin: { grenoble: 110, praz: 185 },
     driveEstimated: true,
     // Agnières-en-Dévoluy (1 244 m) et La Motte – Molines (1 250 m).
@@ -1345,6 +1585,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1300, high: 1550 },
     nordicAlt: 1350,
     coords: { lat: 45.643, lon: 5.985 },
+    parking: { lat: 45.64681, lon: 5.98571 },
     driveMin: { grenoble: 70, praz: 95 },
     driveEstimated: true,
     // La Féclaz (1 328 m) et la Nivôse d'Allant (1 684 m).
@@ -1372,6 +1613,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1400, high: 1500 },
     nordicAlt: 1430,
     coords: { lat: 45.965, lon: 6.33 },
+    parking: { lat: 45.96617, lon: 6.33119 },
     driveMin: { grenoble: 115, praz: 100 },
     driveEstimated: true,
     // Le Grand-Bornand (1 430 m, à 11 km) et Le Reposoir (975 m).
@@ -1397,6 +1639,7 @@ export const STATIONS: Station[] = [
     alt: { low: 1000, high: 1300 },
     nordicAlt: 1150,
     coords: { lat: 46.039, lon: 5.701 },
+    parking: { lat: 46.04028, lon: 5.70387 },
     driveMin: { grenoble: 135, praz: 125 },
     driveEstimated: true,
     // Sutrieu (878 m) et La Balme-sur-Cerdon (596 m) : postes bas, à défaut de mieux.
@@ -1422,6 +1665,8 @@ export const STATIONS: Station[] = [
     alt: { low: 1410, high: 2355 },
     nordicAlt: 1420,
     coords: { lat: 45.3818, lon: 6.7213 },
+    // le Bouquetin
+    parking: { lat: 45.38291, lon: 6.71914 },
     driveMin: { grenoble: 110, praz: 80 },
     driveEstimated: true,
     // Saint-Martin-de-Belleville (1 443 m, hauteur de neige) et La Plagne
@@ -1454,6 +1699,7 @@ export const STATIONS: Station[] = [
     // Fond de la vallée de Champagny, au-dessus du village. L'alpin de
     // Champagny est un accès au domaine des Arcs / La Plagne.
     coords: { lat: 45.4607, lon: 6.7437 },
+    parking: { lat: 45.45879, lon: 6.74398 },
     driveMin: { grenoble: 105, praz: 80 },
     driveEstimated: true,
     // La Plagne (2 120 m, hauteur de neige) et Peisey-Nancroix (1 557 m).

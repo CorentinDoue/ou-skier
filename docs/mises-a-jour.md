@@ -233,7 +233,8 @@ rien lancer.
 
 ### Ajouter une station, de bout en bout
 
-1. Ajouter la fiche dans `shared/src/stations.ts` et ses accès éventuels ;
+1. Ajouter la fiche dans `shared/src/stations.ts` et ses accès éventuels, avec
+   un parking pour chacun (`parking`, destination du lien « Itinéraire ») ;
    lancer `pnpm collect:local` et comparer ce qui est calculé à la réalité
    avant de la passer à `enabled: true`.
 2. `pnpm origins` pour les temps de route (reprend son cache : seuls les

@@ -40,6 +40,8 @@ le bulletin d'avalanche ni les informations des stations.
 - Skipass : bulletins d'enneigement des stations.
 - [OpenStreetMap](https://www.openstreetmap.org) : fond de carte, et
   itinéraires calculés avec [Valhalla](https://valhalla1.openstreetmap.de).
+- [BD TOPO de l'IGN](https://www.data.gouv.fr/datasets/bd-topo-r) : parkings des
+  stations, où mène le lien « Itinéraire » (quatre viennent d'OpenStreetMap).
 - [geo.api.gouv.fr](https://geo.api.gouv.fr) : liste des communes.
 
 ## Principe
@@ -256,7 +258,8 @@ complète, et ce qu'il faut relancer après un changement de calcul, est dans
 - Les temps de route sont calculés une fois, cols fermés l'hiver exclus : ils
   ignorent le trafic et les fermetures ponctuelles (avalanches, chutes de
   neige).
-- Les coordonnées des stations sont approximatives.
+- Les coordonnées des stations sont approximatives : elles servent à la météo
+  et aux temps de route. Le lien « Itinéraire » mène, lui, à un parking.
 - Le quota gratuit d'Open-Meteo est presque entièrement consommé par la
   carte : voir [docs/mises-a-jour.md](docs/mises-a-jour.md).
 
