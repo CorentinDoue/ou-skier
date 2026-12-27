@@ -4,7 +4,9 @@ import { lineSafe } from '../format';
 import { useNow, useReplayed } from '../hooks';
 import { plannableSlots, type PlanStart } from '../plans';
 import { scoreBand } from '../scoreColor';
+import { besideNote, isUncertain } from '../warnings';
 import { LOWERS_SCORE, type WhyDetails } from '../why';
+import { Disagreements } from './Disagreements';
 import { AvalancheTag, ConfidenceTag, ScoreBadge, Warnings } from './ui';
 
 const SubScore = ({
@@ -58,7 +60,11 @@ export const WhyContent = ({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <ScoreBadge score={result.score} size="lg" />
+        <ScoreBadge
+          score={result.score}
+          uncertain={isUncertain(result)}
+          size="lg"
+        />
         <div className="min-w-0">
           <p className="text-lg font-bold leading-snug">{station.name}</p>
           <p className="text-sm text-base-content/70">
@@ -92,6 +98,9 @@ export const WhyContent = ({
           La note combine la neige et la météo. {LOWERS_SCORE[practice]}
         </p>
       </div>
+      {isUncertain(result) && (
+        <Disagreements items={details.disagreements ?? []} />
+      )}
       {result.reasons.length > 0 && (
         <ul className="list-disc space-y-1 pl-5">
           {result.reasons.map((reason) => (
@@ -99,7 +108,7 @@ export const WhyContent = ({
           ))}
         </ul>
       )}
-      <Warnings warnings={result.warnings} />
+      <Warnings warnings={besideNote(result.warnings)} />
       <div className="flex flex-wrap gap-2 empty:hidden">
         {pathname !== `/station/${station.id}` && (
           <Link

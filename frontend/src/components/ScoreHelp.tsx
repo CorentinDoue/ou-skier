@@ -79,7 +79,12 @@ export const ScoreHelp = () => {
             </li>
           ))}
         </ul>
-        <p>Un cran de moins quand les trois modèles météo divergent.</p>
+        <p>
+          Un cran de moins quand les modèles météo divergent sur le soleil ou
+          les précipitations. Un triangle sur la note le signale : touchez-la
+          pour voir ce que chaque modèle annonce. Le soleil ne compare qu’ICON
+          et ECMWF, car Météo-France en annonce trop en montagne.
+        </p>
       </Section>
       <Section title="Les pictogrammes">
         <ul className="space-y-1">

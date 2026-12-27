@@ -84,6 +84,7 @@ import { stationIntro } from '../seo';
 import { useNow, useWideScreen } from '../hooks';
 import type { StationView } from '../router';
 import { RAIN, WIND } from '../weatherColors';
+import { besideNote } from '../warnings';
 import { bandFor, whyOf } from '../why';
 import { NowView } from './StationNow';
 import { SeasonView } from './StationSeason';
@@ -633,7 +634,7 @@ const DayBlock = ({
                 · neige {result.snowScore} · météo {result.weatherScore}
               </p>
               <SlotStrip station={station} day={day} practice={practice} />
-              <WarningLine warnings={result.warnings} />
+              <WarningLine warnings={besideNote(result.warnings)} />
             </div>
           );
         })}

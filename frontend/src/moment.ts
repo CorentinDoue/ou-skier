@@ -18,6 +18,7 @@ import {
 } from '@ou-skier/shared';
 import { capitalize, formatDay } from './format';
 import { scoreName } from './scoreColor';
+import { isUncertain } from './warnings';
 
 /** Libellés courts des créneaux, là où la place manque. */
 export const SLOT_SHORT = ['Matin', 'Midi', 'Aprèm'] as const;
@@ -346,7 +347,14 @@ export const bestSlot = (
   practice: Practice,
   now: Date,
 ):
-  | { slot: number; window: HourWindow; score: number; remaining: boolean }
+  | {
+      slot: number;
+      window: HourWindow;
+      score: number;
+      /** Modèles météo en désaccord sur ce créneau */
+      uncertain: boolean;
+      remaining: boolean;
+    }
   | undefined => {
   const slots = day?.slots ?? [];
   const remaining = slots.some(({ window }) =>
@@ -354,10 +362,18 @@ export const bestSlot = (
   );
   return slots
     .flatMap(({ window, practices }, slot) => {
-      const score = practices[practice]?.score;
-      return score === undefined || isPast({ date: day!.date, window }, now)
+      const result = practices[practice];
+      return !result || isPast({ date: day!.date, window }, now)
         ? []
-        : [{ slot, window, score, remaining }];
+        : [
+            {
+              slot,
+              window,
+              score: result.score,
+              uncertain: isUncertain(result),
+              remaining,
+            },
+          ];
     })
     .sort((a, b) => b.score - a.score || a.slot - b.slot)[0];
 };

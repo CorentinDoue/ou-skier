@@ -6,8 +6,10 @@ import {
 } from '@ou-skier/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  besideNote,
   groupBySeverity,
   isSevere,
+  isUncertain,
   sharedWarnings,
   warningsOf,
 } from './warnings';
@@ -64,6 +66,17 @@ describe('avertissements', () => {
     expect(groups.map((group) => group.severe)).toEqual([false, true]);
     expect(groups.flatMap((group) => group.items)).toEqual(warnings);
     expect(groupBySeverity([])).toEqual([]);
+  });
+
+  it('laisse à la pastille le désaccord entre modèles', () => {
+    const warnings = written(4);
+    expect(isUncertain({ warnings })).toBe(true);
+    expect(besideNote(warnings)).toHaveLength(warnings.length - 1);
+    expect(isUncertain({ warnings: besideNote(warnings) })).toBe(false);
+    expect(isUncertain(undefined)).toBe(false);
+    expect(
+      warningsOf({ practices: { piste: practice(warnings) } }, ['piste']),
+    ).toHaveLength(warnings.length - 1);
   });
 
   it('réunit les disciplines qui partagent un avertissement', () => {

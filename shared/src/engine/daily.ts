@@ -1,10 +1,13 @@
-import type {
-  BandDay,
-  BandSlot,
-  CloudLayer,
-  HourlyInput,
-  HourWindow,
-  Surface,
+import {
+  MEMBER_MODELS,
+  type BandDay,
+  type BandSlot,
+  type CloudLayer,
+  type HourlyInput,
+  type HourWindow,
+  type ModelDisagreement,
+  type ModelName,
+  type Surface,
 } from '../types';
 import { daysBetween } from '../time';
 import { trackDepth, type MeasuredDepth, type ObservedDepth } from './depth';
@@ -65,25 +68,65 @@ const pickSurface = (args: {
   return 'packed';
 };
 
-/** Plus grand écart entre modèles sur le total d'une variable. */
-const memberRange = (
+/** Cumul de chaque modèle sur une fenêtre, pour ceux qui la couvrent en entier. */
+const memberTotals = (
   hours: HourlyInput[],
-  pick: (members: NonNullable<HourlyInput['members']>) => (number | null)[],
-): number => {
-  const count = Math.max(
-    0,
-    ...hours.map((hour) => (hour.members ? pick(hour.members).length : 0)),
-  );
-  const totals: number[] = [];
-  for (let model = 0; model < count; model += 1) {
-    const values = hours.map((hour) =>
-      hour.members ? (pick(hour.members)[model] ?? null) : null,
-    );
-    if (values.every((value) => value !== null)) {
-      totals.push(sum(values as number[]));
-    }
-  }
-  return totals.length < 2 ? 0 : Math.max(...totals) - Math.min(...totals);
+  variable: keyof typeof MEMBER_MODELS,
+): { name: ModelName; value: number }[] =>
+  MEMBER_MODELS[variable].flatMap((name, model) => {
+    const values = hours.map((hour) => hour.members?.[variable][model] ?? null);
+    return values.every((value) => value !== null)
+      ? [{ name, value: sum(values) }]
+      : [];
+  });
+
+/**
+ * Grandeurs sur lesquelles les modèles divergent nettement. La mesure est la
+ * même pour les trois pratiques ; chacune retient celle de la tranche qui la
+ * représente (le fond pour le nordique, le haut des pistes pour l'alpin).
+ */
+const findDisagreements = (
+  hours: HourlyInput[],
+  window: HourWindow,
+): ModelDisagreement[] => {
+  const compare = (
+    kind: ModelDisagreement['kind'],
+    totals: { name: ModelName; value: number }[],
+    used: number,
+    threshold: number,
+  ): ModelDisagreement[] => {
+    const values = totals.map((total) => total.value);
+    if (values.length < 2) return [];
+    if (Math.max(...values) - Math.min(...values) < threshold) return [];
+    return [
+      {
+        kind,
+        window,
+        models: totals.map(({ name, value }) => ({
+          name,
+          value: round1(value),
+        })),
+        used: round1(used),
+      },
+    ];
+  };
+  return [
+    ...compare(
+      'sun',
+      memberTotals(hours, 'sunshineS').map(({ name, value }) => ({
+        name,
+        value: value / 3600,
+      })),
+      sum(hours.map((hour) => hour.sunshineS)) / 3600,
+      DISAGREEMENT.sunFrac * hours.length,
+    ),
+    ...compare(
+      'precip',
+      memberTotals(hours, 'precipMm'),
+      sum(hours.map((hour) => hour.precipMm)),
+      DISAGREEMENT.precipMm,
+    ),
+  ];
 };
 
 /** Position la plus fréquente par rapport aux nuages sur une fenêtre. */
@@ -163,13 +206,7 @@ export const buildBandDays = (
       .filter((value): value is number => value !== null);
     const alpine = dayWeather('alpine', weatherHours, weatherWindow[0]);
     const nordic = dayWeather('nordic', weatherHours, weatherWindow[0]);
-    const sunRange =
-      memberRange(weatherHours, (members) => members.sunshineS) /
-      (weatherHours.length * 3600);
-    const precipRange = memberRange(
-      weatherHours,
-      (members) => members.precipMm,
-    );
+    const disagreements = findDisagreements(weatherHours, weatherWindow);
     const cloudLayer = dominantCloudLayer(weatherHours);
 
     return {
@@ -207,9 +244,8 @@ export const buildBandDays = (
         freezing.length === 0 ? null : Math.round(mean(freezing) / 50) * 50,
       weather: { alpine: alpine.score, nordic: nordic.score },
       bestWindow: { alpine: alpine.bestWindow, nordic: nordic.bestWindow },
-      modelsDisagree:
-        sunRange >= DISAGREEMENT.sunFrac ||
-        precipRange >= DISAGREEMENT.precipMm,
+      modelsDisagree: disagreements.length > 0,
+      ...(disagreements.length > 0 ? { disagreements } : {}),
       ...(cloudLayer ? { cloudLayer } : {}),
     };
   };

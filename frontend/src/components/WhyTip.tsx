@@ -1,5 +1,6 @@
 import { PRACTICE_SHORT } from '@ou-skier/shared';
 import { scoreBand } from '../scoreColor';
+import { isUncertain } from '../warnings';
 import type { WhyDetails } from '../why';
 
 /** Largeur de la bulle (px), pour la garder dans l'écran. */
@@ -7,7 +8,7 @@ const WIDTH = 256;
 /** Écart entre la bulle et la note qu'elle résume (px). */
 const GAP = 8;
 /** Place qu'il faut au-dessus de la note pour y poser la bulle (px). */
-const ROOM_ABOVE = 130;
+const ROOM_ABOVE = 150;
 
 /**
  * Résumé d'une note au survol de la souris : sa neige et sa météo, comme la
@@ -54,6 +55,7 @@ export const WhyTip = ({
       <p>
         Météo : {weather} ({result.weatherScore}/100)
       </p>
+      {isUncertain(result) && <p>Modèles météo en désaccord</p>}
       <p className="text-xs opacity-80">{hint}</p>
     </div>
   );

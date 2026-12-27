@@ -467,6 +467,53 @@ describe('outils de prévision', () => {
     expect(observedDepthAt(1835, undefined)).toBeUndefined();
   });
 
+  it('détaille ce que chaque modèle annonce quand ils divergent', () => {
+    const members = (sun: number[], precip: number[]) =>
+      buildBandDays(
+        2000,
+        makeHours([
+          () => ({
+            sunshineS: 1800,
+            precipMm: 1,
+            members: { sunshineS: sun, precipMm: precip },
+          }),
+          SUNNY_COLD,
+        ]),
+        '2026-12-01',
+      )['2026-12-01'];
+    // Sept heures comparées, de 9 h à 16 h.
+    const split = members([0, 3600], [0, 1, 2]);
+    expect(split?.modelsDisagree).toBe(true);
+    expect(split?.disagreements).toEqual([
+      {
+        kind: 'sun',
+        window: [9, 16],
+        models: [
+          { name: 'ICON', value: 0 },
+          { name: 'ECMWF', value: 7 },
+        ],
+        used: 3.5,
+      },
+      {
+        kind: 'precip',
+        window: [9, 16],
+        models: [
+          { name: 'Météo-France', value: 0 },
+          { name: 'ICON', value: 7 },
+          { name: 'ECMWF', value: 14 },
+        ],
+        used: 7,
+      },
+    ]);
+    // Le créneau du midi se juge sur ses propres heures.
+    expect(split?.slots?.[1]?.disagreements?.map((item) => item.kind)).toEqual([
+      'sun',
+    ]);
+    const agreed = members([1800, 1800], [1, 1, 1]);
+    expect(agreed?.modelsDisagree).toBe(false);
+    expect(agreed).not.toHaveProperty('disagreements');
+  });
+
   it('abaisse la fiabilité quand les modèles divergent', () => {
     expect(confidenceFor(1)).toBe('high');
     expect(confidenceFor(1, true)).toBe('medium');

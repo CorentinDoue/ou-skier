@@ -4,6 +4,7 @@ import {
   type BandDay,
   type Confidence,
   type DayForecast,
+  type ModelDisagreement,
   type Practice,
   type PracticeScore,
   type SkyKind,
@@ -55,6 +56,8 @@ export interface WhyDetails {
   snow: string;
   weather: string;
   avalancheRisk?: number;
+  /** Sur quoi les modèles météo divergent, quand ils divergent */
+  disagreements?: ModelDisagreement[];
 }
 
 /** Tranche d'altitude qui représente une pratique : le fond, sinon le haut. */
@@ -100,5 +103,6 @@ export const whyOf = (
     ...(band?.avalancheRisk === undefined
       ? {}
       : { avalancheRisk: band.avalancheRisk }),
+    ...(band?.disagreements ? { disagreements: band.disagreements } : {}),
   };
 };

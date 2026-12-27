@@ -1,4 +1,9 @@
-import type { DayForecast, Practice } from '@ou-skier/shared';
+import {
+  MODELS_DISAGREE,
+  type DayForecast,
+  type Practice,
+  type PracticeScore,
+} from '@ou-skier/shared';
 
 /**
  * Avertissement d'avalanche de niveau 4 ou 5, à montrer plus fort que les
@@ -25,20 +30,38 @@ export const groupBySeverity = (
   return groups;
 };
 
+/**
+ * Vrai quand les modèles météo divergent : la pastille de la note porte alors
+ * un triangle. Lu dans les avertissements, que les versions passées ont aussi.
+ */
+export const isUncertain = (
+  result: Pick<PracticeScore, 'warnings'> | undefined,
+): boolean => result?.warnings.includes(MODELS_DISAGREE) ?? false;
+
+/**
+ * Avertissements à écrire à côté d'une note : tous, sauf le désaccord entre
+ * modèles, que sa pastille montre et que son explication détaille.
+ */
+export const besideNote = (warnings: string[]): string[] =>
+  warnings.filter((text) => text !== MODELS_DISAGREE);
+
 /** Un avertissement, et les disciplines qu'il concerne. */
 export interface PracticeWarning {
   text: string;
   practices: Practice[];
 }
 
-/** Avertissements d'une journée, sans doublon, par ordre de discipline. */
+/**
+ * Avertissements d'une journée à écrire à côté de ses notes, sans doublon, par
+ * ordre de discipline.
+ */
 export const warningsOf = (
   day: Pick<DayForecast, 'practices'>,
   practices: Practice[],
 ): PracticeWarning[] => {
   const found: PracticeWarning[] = [];
   for (const practice of practices) {
-    for (const text of day.practices[practice]?.warnings ?? []) {
+    for (const text of besideNote(day.practices[practice]?.warnings ?? [])) {
       const known = found.find((item) => item.text === text);
       if (known) known.practices.push(practice);
       else found.push({ text, practices: [practice] });

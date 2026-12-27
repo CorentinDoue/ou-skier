@@ -305,7 +305,13 @@ const mergeBands = (bands: BandDay[]): BandDay => {
   const first = bands[0] as BandDay;
   const last = bands[bands.length - 1] as BandDay;
   const risks = bands.flatMap((band) => band.avalancheRisk ?? []);
-  const { cloudLayer: _layer, avalancheRisk: _risk, ...rest } = first;
+  const disagreements = bands.flatMap((band) => band.disagreements ?? []);
+  const {
+    cloudLayer: _layer,
+    avalancheRisk: _risk,
+    disagreements: _disagreements,
+    ...rest
+  } = first;
   return {
     ...rest,
     depthCm: last.depthCm,
@@ -316,6 +322,9 @@ const mergeBands = (bands: BandDay[]): BandDay => {
     tMeanDayC: mean(bands.map((band) => band.tMeanDayC)),
     gustMaxKmh: Math.max(...bands.map((band) => band.gustMaxKmh)),
     sunFrac: mean(bands.map((band) => band.sunFrac)),
+    modelsDisagree: bands.some((band) => band.modelsDisagree),
+    // Chaque désaccord garde les heures de son créneau.
+    ...(disagreements.length > 0 ? { disagreements } : {}),
     ...(risks.length > 0 ? { avalancheRisk: Math.max(...risks) } : {}),
     ...(first.cloudLayer !== undefined &&
     bands.every((band) => band.cloudLayer === first.cloudLayer)

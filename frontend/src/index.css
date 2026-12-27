@@ -425,6 +425,7 @@
 /* ================================================================== Notes */
 
 @utility note {
+  position: relative;
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -456,6 +457,30 @@
     background: var(--color-base-100);
     color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
   }
+}
+/* Triangle d'une note incertaine : hors de la pastille, pour ne pas cacher le
+   chiffre, et cerné de blanc pour se détacher du palier comme du ciel. */
+@utility note-mark {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.35rem;
+  width: clamp(0.875rem, 34%, 1.5rem);
+  aspect-ratio: 1;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+@utility note-mark-body {
+  fill: var(--color-caution);
+  stroke: var(--color-base-100);
+  stroke-width: 2.5;
+  paint-order: stroke;
+}
+@utility note-mark-sign {
+  stroke: var(--color-base-100);
+  stroke-width: 1.8;
 }
 @utility note-xs {
   height: 1.25rem;

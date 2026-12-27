@@ -43,7 +43,7 @@ import {
 import { usePrefs } from '../prefs';
 import { useVariant, worstFirst, worstPlan } from '../variant';
 import { arrangeRanking, type RankingSort, type Row } from '../ranking';
-import { sharedWarnings } from '../warnings';
+import { besideNote, sharedWarnings } from '../warnings';
 import { bandFor, reasonsBeside, whyOf } from '../why';
 
 /**
@@ -65,7 +65,9 @@ const StationRow = ({
   const details = useId();
   const { station, practice, day, result } = entry;
   const band = bandFor(day, practice);
-  const own = result.warnings.filter((text) => !hidden.includes(text));
+  const own = besideNote(result.warnings).filter(
+    (text) => !hidden.includes(text),
+  );
   return (
     <li
       className={`collapse rounded-none ${open ? 'collapse-open' : 'collapse-close'}`}
@@ -227,7 +229,9 @@ export const DayPage = () => {
           notAdvised: [],
         }
       : arrangeRanking(ranked, sort);
-  const common = sharedWarnings(shown.map((row) => row.entry.result.warnings));
+  const common = sharedWarnings(
+    shown.map((row) => besideNote(row.entry.result.warnings)),
+  );
 
   const search = (change: {
     p?: typeof practice;

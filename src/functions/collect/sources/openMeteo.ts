@@ -31,6 +31,7 @@ const HOURLY_VARIABLES = [
  * Météo-France (AROME/ARPEGE) est le plus fin mais s'arrête à 4 jours, ICON
  * à 7 jours, le modèle européen va jusqu'à 15 jours.
  */
+// Même ordre que `MEMBER_MODELS`, qui les nomme sur le site.
 export const MODELS = [
   'meteofrance_seamless',
   'icon_seamless',
@@ -42,6 +43,7 @@ type Model = (typeof MODELS)[number];
  * comparé aux relevés des postes, son rayonnement est trop fort de près de
  * 30 %, deux fois plus que celui des deux autres.
  */
+// Même ordre que `MEMBER_MODELS`.
 const SUN_MODELS: readonly Model[] = ['icon_seamless', 'ecmwf_ifs025'];
 /** Modèle de référence pour la température (voir `temperature.ts`). */
 const ICON: Model = 'icon_seamless';
