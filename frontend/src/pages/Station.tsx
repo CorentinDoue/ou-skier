@@ -642,8 +642,10 @@ const DayBlock = ({
   <section
     className={`card bg-base-100 shadow-card ${isWeekend(day.date) ? 'border border-secondary/50' : ''}`}
   >
-    <div className="flex items-center gap-3 px-4 pt-3">
-      <div className="min-w-0 flex-1">
+    {/* Sous 360 px, les notes passent sous le jour : côte à côte, elles
+        élargiraient la page. */}
+    <div className="flex items-center gap-3 px-4 pt-3 max-[22.5rem]:flex-wrap">
+      <div className="min-w-0 flex-1 max-[22.5rem]:basis-full">
         <h2 className="text-sm font-medium">{formatDay(day.date)}</h2>
         <div className="mt-1">
           <Conditions
@@ -752,8 +754,8 @@ const BestDays = ({
               <p className="font-medium">
                 {PRACTICE_LABEL[practice]} · {formatDay(day.date).toLowerCase()}
               </p>
-              <p className="truncate text-xs text-base-content/70">
-                {result.reasons.join(' · ')}
+              <p className="text-xs text-base-content/70">
+                {lineSafe(result.reasons.join('\u00a0· '))}
               </p>
             </div>
           </li>

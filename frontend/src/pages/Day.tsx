@@ -89,21 +89,24 @@ const StationRow = ({
               {station.name}
             </Link>
           </h2>
-          <p className="flex gap-1.5 text-sm">
-            <span className="shrink-0 font-medium">
+          {/* Passe à la ligne plutôt que de finir par « … » : la qualité de la
+              neige se lit en entier, même à 360 px. */}
+          <p className="text-sm">
+            <span className="font-medium whitespace-nowrap">
               {formatDrive(entry.driveMin)}
             </span>
             {result.score < WORTH_IT_SCORE && rank === 1 ? (
-              <span>· Pas conseillé</span>
+              <span>{'\u00a0· '}Pas conseillé</span>
             ) : (
-              <span className="truncate text-base-content/70">
+              <span className="text-base-content/70">
                 {/* « Neige : » : sous l'onglet Poudreuse, le mot seul se
                     lirait comme la discipline. */}
-                · Neige : {SURFACE_LABEL[result.surface].toLowerCase()}
+                {'\u00a0· '}Neige{'\u00a0'}:{' '}
+                {SURFACE_LABEL[result.surface].toLowerCase()}
                 <span className="hidden lg:inline">
                   {/* La fraîche et la température sont dans les colonnes. */}
                   {reasonsBeside(result.reasons.slice(1)).map(
-                    (reason) => ` · ${reason}`,
+                    (reason) => `\u00a0· ${lineSafe(reason)}`,
                   )}
                 </span>
               </span>

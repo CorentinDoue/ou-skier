@@ -168,7 +168,7 @@ const OptionRow = ({
       >
         {entry.station.name}
       </Link>
-      <p className="truncate text-xs text-base-content/70">
+      <p className="text-xs text-base-content/70">
         {driveText(entry.driveMin, entry.via)}
       </p>
       <div className="mt-1">
