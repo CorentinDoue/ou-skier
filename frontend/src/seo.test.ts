@@ -49,8 +49,10 @@ describe('référencement', () => {
 
   it('écrit une page par adresse, avec son titre et son texte', () => {
     const files = staticFiles(shell);
-    // Le plan du site en plus, l'accueil en moins.
-    expect(Object.keys(files)).toHaveLength(listedPaths().length);
+    // Le plan du site en plus.
+    expect(Object.keys(files)).toHaveLength(listedPaths().length + 1);
+    expect(files['index.html']).toContain('Où skier\u00a0?</h1>');
+    expect(files['index.html']).not.toContain('canonical');
     const page = files['station/chamrousse/index.html'];
     expect(page).toContain('<title>Chamrousse : neige, météo');
     expect(page).toContain(

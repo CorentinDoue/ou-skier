@@ -11,18 +11,25 @@ export const staticPages = (): Plugin => {
     configResolved: (config) => {
       outDir = path.resolve(config.root, config.build.outDir);
     },
-    closeBundle: async () => {
-      const { module } = await runnerImport<typeof import('./pages')>(
-        path.resolve(import.meta.dirname, 'pages.ts'),
-      );
-      const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
-      await Promise.all(
-        Object.entries(module.staticFiles(shell)).map(async ([name, body]) => {
-          const file = path.join(outDir, name);
-          await mkdir(path.dirname(file), { recursive: true });
-          await writeFile(file, body);
-        }),
-      );
+    // Avant le service worker, qui calcule l'empreinte d'`index.html`.
+    closeBundle: {
+      order: 'pre',
+      sequential: true,
+      handler: async () => {
+        const { module } = await runnerImport<typeof import('./pages')>(
+          path.resolve(import.meta.dirname, 'pages.ts'),
+        );
+        const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
+        await Promise.all(
+          Object.entries(module.staticFiles(shell)).map(
+            async ([name, body]) => {
+              const file = path.join(outDir, name);
+              await mkdir(path.dirname(file), { recursive: true });
+              await writeFile(file, body);
+            },
+          ),
+        );
+      },
     },
   };
 };

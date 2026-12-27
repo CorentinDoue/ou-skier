@@ -34,6 +34,9 @@ const list = (links: string[]): string =>
 
 const paragraph = (text: string): string => `<p>${escape(text)}</p>`;
 
+const massifLinks = (): string[] =>
+  MASSIFS.map(({ id, at }) => link(`/massif/${id}`, `Où skier ${at}`));
+
 /** Titre et texte de présentation d'une page. */
 const contentOf = (path: string): { heading: string; body: string } => {
   const [, kind, id = ''] = path.split('/');
@@ -62,29 +65,58 @@ const contentOf = (path: string): { heading: string; body: string } => {
         ),
     };
   }
+  if (path === '/') {
+    return {
+      heading: 'Où skier\u00a0?',
+      body:
+        paragraph(pageMeta(path).description) +
+        list([
+          link('/stations', 'Toutes les stations'),
+          link('/carte', 'Carte de la neige'),
+          ...massifLinks(),
+        ]) +
+        '<p class="text-base-content/70">Les notes et la météo du jour se chargent…</p>',
+    };
+  }
   const { title, description } = pageMeta(path);
   return {
     heading: title.replace(/ \| .*$/, ''),
     body:
       paragraph(description) +
-      (path === '/stations'
-        ? list(
-            MASSIFS.map(({ id, at }) =>
-              link(`/massif/${id}`, `Où skier ${at}`),
-            ),
-          )
-        : ''),
+      (path === '/stations' ? list(massifLinks()) : ''),
   };
 };
+
+const swap = (html: string, from: RegExp, to: string): string => {
+  if (!from.test(html)) throw new Error(`Introuvable dans la page : ${from}`);
+  return html.replace(from, () => to);
+};
+
+/** Le texte de présentation, à la place de l'application qui se charge. */
+const withContent = (html: string, path: string): string => {
+  const { heading, body } = contentOf(path);
+  return swap(
+    html,
+    /<div id="root"><\/div>/,
+    `<div id="root"><header class="masthead masthead-horizon px-4 pt-16"><h1 class="mx-auto max-w-2xl text-lg font-bold lg:max-w-7xl lg:text-2xl">${escape(heading)}</h1></header><main class="mx-auto max-w-2xl space-y-3 p-4 text-sm lg:max-w-7xl">${body}</main></div>`,
+  );
+};
+
+/**
+ * `index.html` sert à l'accueil, mais aussi à `/jour/…`, `/planning`, et à
+ * toutes les adresses une fois le site gardé par le service worker : le texte
+ * de l'accueil s'en efface aussitôt, pour ne pas clignoter à leur place.
+ */
+const renderHome = (shell: string): string =>
+  swap(
+    withContent(shell, '/'),
+    /<\/body>/,
+    `<script>if(location.pathname!=='/'||navigator.serviceWorker?.controller)document.getElementById('root').textContent=''</script>\n  </body>`,
+  );
 
 /** La page d'accueil du build, avec l'en-tête et le texte de `path`. */
 export const renderPage = (shell: string, path: string): string => {
   const { title, description, canonical = SITE_URL } = pageMeta(path);
-  const { heading, body } = contentOf(path);
-  const swap = (html: string, from: RegExp, to: string): string => {
-    if (!from.test(html)) throw new Error(`Introuvable dans la page : ${from}`);
-    return html.replace(from, () => to);
-  };
   const content = (name: string, text: string): [RegExp, string] => [
     new RegExp(`<meta\\s+${name}\\s+content="[^"]*"\\s*/?>`),
     `<meta ${name} content="${escape(text)}" />`,
@@ -97,12 +129,11 @@ export const renderPage = (shell: string, path: string): string => {
     content('name="description"', description),
     content('property="og:title"', title),
     content('property="og:description"', description),
-    [
-      /<div id="root"><\/div>/,
-      `<div id="root"><header class="masthead masthead-horizon px-4 pt-16"><h1 class="mx-auto max-w-2xl text-lg font-bold lg:max-w-7xl lg:text-2xl">${escape(heading)}</h1></header><main class="mx-auto max-w-2xl space-y-3 p-4 text-sm lg:max-w-7xl">${body}</main></div>`,
-    ],
   ];
-  return changes.reduce((html, [from, to]) => swap(html, from, to), shell);
+  return changes.reduce(
+    (html, [from, to]) => swap(html, from, to),
+    withContent(shell, path),
+  );
 };
 
 const sitemap = (): string =>
@@ -115,12 +146,12 @@ ${listedPaths()
 `;
 
 /**
- * Fichiers à ajouter au build. L'accueil n'en est pas : `index.html` sert aussi
- * aux adresses sans page à elles (`/jour/…`, `/planning`), qui ne doivent pas
- * se présenter comme lui. Une fiche va dans son dossier et `/stations` dans
- * `stations.html` : c'est là que SST les cherche.
+ * Fichiers à écrire dans le build. L'accueil n'a pas d'adresse de référence :
+ * `index.html` sert aussi aux adresses sans page à elles. Une fiche va dans son
+ * dossier et `/stations` dans `stations.html` : c'est là que SST les cherche.
  */
 export const staticFiles = (shell: string): Record<string, string> => ({
+  'index.html': renderHome(shell),
   'sitemap.xml': sitemap(),
   ...Object.fromEntries(
     listedPaths()
