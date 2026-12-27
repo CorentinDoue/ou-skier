@@ -15,7 +15,8 @@ offre le meilleur compromis entre la qualité attendue et le temps de route.
 - **Un point de départ au choix** parmi plus de 200 villes et les stations
   elles-mêmes ; les temps de route tiennent compte des cols fermés l'hiver.
 - **Un planning** des sept prochains jours : on y note ses sorties, et le site
-  dit ensuite comment les conditions ont évolué et s'il y a mieux.
+  dit ensuite comment les conditions ont évolué et s'il y a mieux. Il se
+  partage par un lien, à consulter ou à reprendre dans son propre planning.
 - **Une carte** de la neige au sol, de la neige fraîche et du ciel.
 - **Une fiche par station** : conditions du moment, relevés réels des postes
   météo voisins, pistes ouvertes, bulletin d'avalanche du massif, évolution
@@ -154,6 +155,16 @@ En bref :
   créneaux si le détail était déjà connu, sinon journée à journée. Une autre
   option n'est signalée que si le gain de note justifie la route en plus, comme
   dans le classement. Les sorties passées s'effacent après deux semaines.
+- Un planning partagé (`frontend/src/sharedPlans.ts`) tient tout entier dans son
+  lien : `/planning#partage=2026-12-28.01.chamrousse.piste_…` (date, créneaux,
+  station, discipline). Après le `#`, rien n'est envoyé au serveur. Le lien ne
+  porte ni les notes ni le point de départ : qui l'ouvre voit les prévisions du
+  moment et ses propres temps de route. Rien n'est enregistré avant qu'il
+  choisisse d'ajouter ces sorties aux siennes ou de remplacer les siennes. Sur
+  iPhone, un lien s'ouvre dans le navigateur, jamais dans l'application
+  installée, dont le stockage est séparé : « Ouvrir un lien reçu », dans le planning,
+  permet de l'y coller. Des liens circulent : un changement de
+  format doit continuer à lire les anciens.
 - Sur téléphone et tablette, le site propose une fois de l'installer
   (`frontend/src/install.ts`) : pas avant une visite un autre jour que la
   première, avec le bouton du navigateur s'il en donne un, sinon les gestes à

@@ -1,19 +1,25 @@
-import { parisDate } from '@ou-skier/shared';
+import { STATIONS_BY_ID, parisDate } from '@ou-skier/shared';
+import { useLocation } from '@tanstack/react-router';
 import { useDialogs } from '../components/dialogs';
+import { OpenLinkButton } from '../components/OpenLink';
 import { Page, Waiting } from '../components/Page';
 import { PastPlanRow, PlanCard } from '../components/PlanCard';
+import { PlanDay } from '../components/PlanDay';
+import { SharePlansButton } from '../components/SharePlans';
 import { PLANNING_SKELETON } from '../components/states';
 import { useForecast } from '../data';
-import { capitalize, formatDay } from '../format';
+import { formatDay } from '../format';
 import { useNow, useReplayed } from '../hooks';
-import { whenLabel } from '../moment';
 import { isPlanOver, openSlots, planDates } from '../plans';
 import { usePlans } from '../plansStore';
+import { parseShared } from '../sharedPlans';
+import { SharedPlanning } from './SharedPlanning';
 
 /**
  * Sorties prévues sur les sept prochains jours. Chacune dit comment les
  * conditions ont évolué depuis le choix, et s'il y a mieux à faire. Tout reste
- * dans le navigateur (plansStore.ts).
+ * dans le navigateur (plansStore.ts). Un lien de partage montre à la place les
+ * sorties qu'il contient (SharedPlanning.tsx).
  */
 export const PlanningPage = () => {
   const query = useForecast();
@@ -22,6 +28,7 @@ export const PlanningPage = () => {
   const now = useNow();
   const replayed = useReplayed();
   const { openPlan } = useDialogs();
+  const hash = useLocation({ select: (location) => location.hash });
 
   if (!forecast) {
     return (
@@ -46,21 +53,37 @@ export const PlanningPage = () => {
     );
   }
 
+  const shared = parseShared(hash, (id) => Object.hasOwn(STATIONS_BY_ID, id));
+  if (shared) return <SharedPlanning shared={shared} forecast={forecast} />;
+
   const today = parisDate(now);
   const past = plans.filter((plan) => isPlanOver(plan, now)).reverse();
   const coming = plans.filter((plan) => !isPlanOver(plan, now));
   return (
     <Page
       title="Planning"
-      heading="Planning des 7 prochains jours"
+      // Court : sur téléphone, les icônes et l'âge des prévisions tiennent à côté.
+      heading={
+        <>
+          <span className="sr-only">Planning des </span>7 prochains jours
+        </>
+      }
+      action={
+        <div className="flex">
+          {coming.length > 0 && <SharePlansButton plans={coming} />}
+          <OpenLinkButton />
+        </div>
+      }
       forecast={forecast}
       wide
     >
-      <p className="text-sm">
-        Notez où vous comptez skier. En revenant ici, vous verrez si les
-        conditions ont changé et s’il y a mieux. Vos sorties restent sur cet
-        appareil.
-      </p>
+      {/* Une fois une sortie prévue, sa carte montre à quoi sert la page. */}
+      {coming.length === 0 && (
+        <p className="text-sm">
+          Notez où vous comptez skier : vous verrez ici si les conditions
+          changent et s’il y a mieux. Vos sorties restent sur cet appareil.
+        </p>
+      )}
       <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">
         {planDates(today).map((date) => {
           const planned = coming.filter((plan) => plan.date === date);
@@ -68,20 +91,13 @@ export const PlanningPage = () => {
           if (planned.length === 0 && openSlots(date, now).length === 0) {
             return null;
           }
-          const label = whenLabel(date, undefined, today);
           return (
-            <section
+            <PlanDay
               key={date}
-              className="space-y-2"
-              aria-label={formatDay(date)}
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-base-300 pb-1">
-                <h2 className="card-heading">
-                  {date === today || label === 'demain'
-                    ? `${capitalize(label)}, ${formatDay(date).toLowerCase()}`
-                    : formatDay(date)}
-                </h2>
-                {openSlots(date, now).length > 0 && (
+              date={date}
+              today={today}
+              action={
+                openSlots(date, now).length > 0 && (
                   <button
                     type="button"
                     aria-haspopup="dialog"
@@ -91,8 +107,9 @@ export const PlanningPage = () => {
                   >
                     Planifier
                   </button>
-                )}
-              </div>
+                )
+              }
+            >
               {planned.map((plan) => (
                 <PlanCard
                   key={plan.id}
@@ -102,7 +119,7 @@ export const PlanningPage = () => {
                   onEdit={(trigger) => openPlan({ date, plan }, trigger)}
                 />
               ))}
-            </section>
+            </PlanDay>
           );
         })}
       </div>

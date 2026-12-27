@@ -1,0 +1,108 @@
+import { useNavigate } from '@tanstack/react-router';
+import { useId, useRef, useState } from 'react';
+import { findShared } from '../sharedPlans';
+import { useDialogs } from './dialogs';
+import { ReceiveIcon } from './icons';
+
+/**
+ * Coller un lien reçu pour voir le planning partagé. Utile surtout dans
+ * l'application installée sur iPhone : un lien touché s'y ouvre dans le
+ * navigateur, dont le planning est séparé.
+ */
+export const OpenLinkButton = () => {
+  const { openLink } = useDialogs();
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label="Ouvrir un lien reçu"
+      onClick={(event) => openLink(event.currentTarget)}
+      className="btn btn-ghost btn-masthead px-2.5"
+    >
+      <ReceiveIcon />
+      <span className="max-lg:hidden">Ouvrir un lien reçu</span>
+    </button>
+  );
+};
+
+/** Contenu de la feuille « Ouvrir un lien reçu ». */
+export const OpenLinkSheet = ({ onDone }: { onDone: () => void }) => {
+  const navigate = useNavigate();
+  const [text, setText] = useState('');
+  const [problem, setProblem] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  const fieldId = useId();
+  const problemId = useId();
+
+  /** Vrai si le texte contient un planning, qui s'affiche alors. */
+  const show = (value: string): boolean => {
+    const hash = findShared(value);
+    if (hash === undefined) return false;
+    onDone();
+    void navigate({ to: '/planning', hash });
+    return true;
+  };
+  const paste = async (): Promise<void> => {
+    try {
+      const value = await navigator.clipboard.readText();
+      setText(value);
+      if (!show(value)) {
+        setProblem('Le texte copié ne contient pas de planning partagé.');
+      }
+    } catch {
+      // Refusé par l'appareil, ou bulle « Coller » ignorée.
+      setProblem('Collez le lien dans le champ.');
+      field.current?.focus();
+    }
+  };
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!show(text)) {
+          setProblem('Ce lien ne contient pas de planning partagé.');
+        }
+      }}
+    >
+      <div>
+        <label htmlFor={fieldId} className="mb-1.5 block text-sm font-medium">
+          Lien du planning partagé
+        </label>
+        {/* Texte de 16 px : en dessous, iOS agrandit la page. */}
+        <input
+          ref={field}
+          id={fieldId}
+          value={text}
+          inputMode="url"
+          autoComplete="off"
+          aria-describedby={problemId}
+          onChange={(event) => {
+            setText(event.target.value);
+            setProblem('');
+          }}
+          className="input w-full text-base"
+        />
+        <p id={problemId} role="status" className="mt-1.5 text-sm">
+          {problem}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {text.trim() === '' ? (
+          <button
+            type="button"
+            onClick={() => void paste()}
+            className="btn btn-primary flex-auto"
+          >
+            Coller le lien
+          </button>
+        ) : (
+          <button type="submit" className="btn btn-primary flex-auto">
+            Voir le planning
+          </button>
+        )}
+      </div>
+    </form>
+  );
+};

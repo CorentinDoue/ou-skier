@@ -61,6 +61,12 @@ export const LegalPage = () => (
           navigateur les supprime.
         </p>
         <p>
+          Partager son planning crée un lien qui contient les sorties à venir :
+          date, créneaux, station et discipline, rien d’autre. Elles sont dans
+          la partie de l’adresse que le navigateur n’envoie pas au site ; toute
+          personne qui a le lien peut les lire.
+        </p>
+        <p>
           Pour afficher une page, l’hébergeur reçoit votre adresse IP, comme
           pour tout site. Là où une carte s’affiche, son fond vient des serveurs
           d’OpenStreetMap, qui la reçoivent aussi (

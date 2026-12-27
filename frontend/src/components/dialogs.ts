@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { PlanStart } from '../plans';
+import type { Plan, PlanStart } from '../plans';
 import type { WhyDetails } from '../why';
 
 /**
@@ -16,6 +16,10 @@ export interface Dialogs {
   openDeparture: (trigger: HTMLElement) => void;
   /** Planifier une sortie, ou en modifier une */
   openPlan: (start: PlanStart, trigger: HTMLElement) => void;
+  /** Partager des sorties par un lien */
+  openShare: (plans: Plan[], trigger: HTMLElement) => void;
+  /** Coller le lien d'un planning reçu */
+  openLink: (trigger: HTMLElement) => void;
   /** Installer le site comme une application (téléphone et tablette) */
   openInstall: (trigger: HTMLElement) => void;
   /**
@@ -24,6 +28,8 @@ export interface Dialogs {
    */
   showTip: (details: WhyDetails, anchor: HTMLElement, hint?: string) => void;
   hideTip: () => void;
+  /** Confirmation brève, en haut de l'écran */
+  announce: (text: string) => void;
 }
 
 const nothing = (): void => undefined;
@@ -33,9 +39,12 @@ export const DialogsContext = createContext<Dialogs>({
   openHelp: nothing,
   openDeparture: nothing,
   openPlan: nothing,
+  openShare: nothing,
+  openLink: nothing,
   openInstall: nothing,
   showTip: nothing,
   hideTip: nothing,
+  announce: nothing,
 });
 
 export const useDialogs = () => useContext(DialogsContext);

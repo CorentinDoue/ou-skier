@@ -6,6 +6,7 @@ import {
   enabledStations,
   massifStations,
 } from '@ou-skier/shared';
+import { shareUrl } from '../src/sharedPlans';
 import { SITE_NAME, SITE_URL, pageMeta } from '../src/seo';
 
 /**
@@ -82,6 +83,24 @@ Les identifiants sont dans ${SITE_URL}/llms.txt.
 - \`p=${PRACTICES.join('`, `p=')}\` : la discipline du classement d'un jour (${PRACTICES.map((id) => PRACTICE_LABEL[id]).join(', ')}).
 
 Exemple : ${SITE_URL}/jour/AAAA-MM-JJ?p=piste&c=0
+
+## Proposer un planning
+
+Un lien peut contenir des sorties, des sept prochains jours : la personne les consulte, puis les ajoute à son planning si elle le veut.
+
+${shareUrl(
+  [
+    {
+      date: 'AAAA-MM-JJ',
+      slots: [0, 1],
+      stationId: 'chamrousse',
+      practice: 'piste',
+    },
+  ],
+  SITE_URL,
+)}
+
+Dans l'ordre : le jour, les créneaux (\`01\` : matin et midi), l'identifiant de la station, la discipline. Entre deux sorties, un \`_\`.
 
 ## Lire la réponse
 
