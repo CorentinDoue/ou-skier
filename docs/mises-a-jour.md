@@ -167,12 +167,12 @@ mesuré au moins 3 cm. Mieux vaut suivre leur évolution que leur niveau.
 
 ## Ce qui ne se met pas à jour tout seul
 
-| Élément                                   | Mise à jour                                                                                                                                                 |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Table des temps de route (`origins.json`) | À la main, `pnpm origins` puis déploiement ; à refaire si une station ou une ville est ajoutée. Les cols fermés l'hiver y sont exclus une fois pour toutes. |
-| Masque de la carte (`mapMask.ts`)         | Écrit en dur ; à refaire si la grille change ou si une station est ajoutée loin des autres                                                                  |
-| Catalogue des stations (`stations.ts`)    | À la main, puis déploiement                                                                                                                                 |
-| Le site lui-même                          | `pnpm deploy`                                                                                                                                               |
+| Élément                                   | Mise à jour                                                                                                                                                                        |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table des temps de route (`origins.json`) | À la main, `pnpm origins` puis déploiement ; à refaire si une station ou une ville est ajoutée, ou un parking déplacé. Les cols fermés l'hiver y sont exclus une fois pour toutes. |
+| Masque de la carte (`mapMask.ts`)         | Écrit en dur ; à refaire si la grille change ou si une station est ajoutée loin des autres                                                                                         |
+| Catalogue des stations (`stations.ts`)    | À la main, puis déploiement                                                                                                                                                        |
+| Le site lui-même                          | `pnpm deploy`                                                                                                                                                                      |
 
 ## Alerte en cas d'échec
 
@@ -233,7 +233,9 @@ rien lancer.
 
 ### Ajouter une station, de bout en bout
 
-1. Ajouter la fiche dans `shared/src/stations.ts` et ses accès éventuels ;
+1. Ajouter la fiche dans `shared/src/stations.ts` et ses accès éventuels, avec
+   un parking pour chacun (`parking`, arrivée des temps de route et du lien
+   « Itinéraire ») ;
    lancer `pnpm collect:local` et comparer ce qui est calculé à la réalité
    avant de la passer à `enabled: true`.
 2. `pnpm origins` pour les temps de route (reprend son cache : seuls les

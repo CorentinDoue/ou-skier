@@ -12,11 +12,15 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { ORIGINS_VERSION, useOrigins } from './data';
+import { refreshDepartures } from './departures';
 import { parseFavorites, toggled } from './favorites';
 import { storage } from './storage';
 
 /** Lue aussi par le script des pages écrites au build (`seo/pages.tsx`). */
 export const DEPARTURES_KEY = 'ou-skier.departures';
+/** Version de la table d'où viennent les temps des départs enregistrés. */
+const DEPARTURES_VERSION_KEY = 'ou-skier.departures-version';
 const PRACTICE_KEY = 'ou-skier.practice';
 const FAVORITES_KEY = 'ou-skier.favorites';
 
@@ -62,6 +66,11 @@ const readDepartures = (): Departure[] => {
   return DEFAULT_DEPARTURES;
 };
 
+/** Des départs sont enregistrés, avec les temps d'une table remplacée depuis. */
+const hasStaleDepartures = (): boolean =>
+  storage?.getItem(DEPARTURES_KEY) != null &&
+  storage.getItem(DEPARTURES_VERSION_KEY) !== ORIGINS_VERSION;
+
 const readPractice = (): PracticeFilter => {
   const stored = storage?.getItem(PRACTICE_KEY);
   return PRACTICES.includes(stored as Practice) ? (stored as Practice) : 'all';
@@ -97,6 +106,18 @@ export const PrefsProvider = ({ children }: { children: ReactNode }) => {
   const [recent, setRecent] = useState<Departure[]>(readDepartures);
   const [practice, setPracticeState] = useState<PracticeFilter>(readPractice);
   const [favorites, setFavorites] = useState(readFavorites);
+  // Table recalculée depuis la dernière visite : les départs enregistrés
+  // prennent ses temps. Hors connexion, ce sera pour la prochaine fois.
+  const [stale, setStale] = useState(hasStaleDepartures);
+  const { data: table } = useOrigins(stale);
+  useEffect(() => {
+    if (!stale || !table) return;
+    const list = refreshDepartures(readDepartures(), table);
+    localStorage.setItem(DEPARTURES_KEY, JSON.stringify(list));
+    localStorage.setItem(DEPARTURES_VERSION_KEY, ORIGINS_VERSION);
+    setRecent(list);
+    setStale(false);
+  }, [stale, table]);
   // Changés dans un autre onglet, ou dans l'application installée.
   useEffect(() => {
     const update = ({ key }: StorageEvent): void => {
@@ -118,6 +139,9 @@ export const PrefsProvider = ({ children }: { children: ReactNode }) => {
       MAX_RECENT,
     );
     localStorage.setItem(DEPARTURES_KEY, JSON.stringify(list));
+    // Premier départ choisi : ses temps viennent de la table en cours. Sinon,
+    // d'autres départs peuvent encore attendre les leurs.
+    if (!stale) localStorage.setItem(DEPARTURES_VERSION_KEY, ORIGINS_VERSION);
     setRecent(list);
   };
   const setPractice = (next: PracticeFilter): void => {

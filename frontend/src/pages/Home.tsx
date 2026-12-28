@@ -22,6 +22,7 @@ import {
 } from '../components/icons';
 import { LazyMap, MapLoader } from '../components/LazyMap';
 import { Announcer } from '../components/Announcer';
+import { DirectionsLink } from '../components/DirectionsLink';
 import { MomentStrip } from '../components/MomentStrip';
 import { Outdated, Page } from '../components/Page';
 import { PlanButton } from '../components/PlanButton';
@@ -343,16 +344,22 @@ const DayCard = ({
               </span>
               {best.via && `, par ${best.via}`}
             </p>
-            {/* Sur téléphone, sans survol : la station désignée sur la carte.
-                Sous le nom, qui garde toute sa largeur. */}
-            <Link
-              to="/carte"
-              search={{ ...momentSearch(moment), s: best.station.id }}
-              className="link mt-1 inline-flex min-h-6 items-center gap-1 text-sm lg:hidden"
-            >
-              <PinIcon />
-              Voir sur la carte
-            </Link>
+            {/* Sous le nom, qui garde toute sa largeur. */}
+            <p className="mt-1 flex flex-wrap gap-x-4 text-sm">
+              {/* Sur téléphone, sans survol : la station désignée sur la carte. */}
+              <Link
+                to="/carte"
+                search={{ ...momentSearch(moment), s: best.station.id }}
+                className="link inline-flex min-h-6 items-center gap-1 lg:hidden"
+              >
+                <PinIcon />
+                Voir sur la carte
+              </Link>
+              <DirectionsLink
+                station={best.station}
+                className="link inline-flex min-h-6 items-center gap-1"
+              />
+            </p>
           </div>
         </div>
         {band && <LabelledConditions band={band} hours={hoursOf(window)} />}

@@ -76,6 +76,7 @@ const entry = (
       practices: [practice],
       alt: { low: 1500, high: 2000 },
       coords: { lat: 45, lon: 6 },
+      parking: { lat: 45, lon: 6 },
       driveMin: { grenoble: 60, praz: 60 },
       note: '',
       enabled: true,

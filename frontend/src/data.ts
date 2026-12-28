@@ -132,9 +132,13 @@ export const useArchive = (enabled = true) =>
     retry: 1,
   });
 
+/** Version de la table des temps de route : son adresse change avec son contenu. */
+export const ORIGINS_VERSION = originsUrl;
+
 /**
- * Table des temps de route depuis les départs proposés. Chargée seulement à
- * l'ouverture du choix du départ : le départ en cours est gardé avec ses temps.
+ * Table des temps de route depuis les départs proposés. Chargée à l'ouverture
+ * du choix du départ, et une fois quand elle a changé : les départs choisis sont
+ * gardés dans le navigateur avec leurs temps (voir `prefs.tsx`).
  */
 export const useOrigins = (enabled: boolean) =>
   useQuery({

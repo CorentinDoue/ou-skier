@@ -58,6 +58,12 @@ export const SOURCES: DataSource[] = [
     licence: { name: 'ODbL', url: OSM_COPYRIGHT },
   },
   {
+    what: 'Parkings des stations',
+    name: 'IGN, BD TOPO',
+    url: 'https://www.data.gouv.fr/datasets/bd-topo-r',
+    licence: LICENCE_OUVERTE,
+  },
+  {
     what: 'Communes de départ',
     name: 'geo.api.gouv.fr',
     url: 'https://geo.api.gouv.fr/',
