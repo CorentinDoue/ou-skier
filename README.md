@@ -41,8 +41,8 @@ le bulletin d'avalanche ni les informations des stations.
 - [OpenStreetMap](https://www.openstreetmap.org) : fond de carte, et
   itinéraires calculés avec [Valhalla](https://valhalla1.openstreetmap.de).
 - [BD TOPO de l'IGN](https://www.data.gouv.fr/datasets/bd-topo-r) : parkings des
-  stations, où mène le lien « Itinéraire », contrôlés un par un sur la photo
-  aérienne et avec les informations des stations.
+  stations, arrivée des temps de route et du lien « Itinéraire », contrôlés un
+  par un sur la photo aérienne et avec les informations des stations.
 - [geo.api.gouv.fr](https://geo.api.gouv.fr) : liste des communes.
 
 ## Principe
@@ -191,7 +191,7 @@ pnpm archives:demo          # fabrique des versions passées, à partir des lect
 pnpm captures <scénario>     # capture les écrans choisis (voir scripts/captures.ts)
 pnpm dev:front              # http://localhost:3000
 pnpm test:all               # format, types, tests
-pnpm origins                # recalcule la table des temps de route (plusieurs heures)
+pnpm origins                # recalcule la table des temps de route (environ 1 h 30)
 pnpm run deploy             # déploiement manuel (stage prod, eu-north-1, profil AWS ou-skier-sst)
 ```
 
@@ -259,8 +259,9 @@ complète, et ce qu'il faut relancer après un changement de calcul, est dans
 - Les temps de route sont calculés une fois, cols fermés l'hiver exclus : ils
   ignorent le trafic et les fermetures ponctuelles (avalanches, chutes de
   neige).
-- Les coordonnées des stations sont approximatives : elles servent à la météo
-  et aux temps de route. Le lien « Itinéraire » mène, lui, à un parking.
+- Les coordonnées des stations sont approximatives et ne servent qu'à la météo
+  et à la carte. Les temps de route et le lien « Itinéraire » mènent à un
+  parking par accès : il peut être plein, payant ou limité en hauteur.
 - Le quota gratuit d'Open-Meteo est presque entièrement consommé par la
   carte : voir [docs/mises-a-jour.md](docs/mises-a-jour.md).
 

@@ -51,14 +51,15 @@ describe('directionsUrl', () => {
     );
   });
 
-  it('part d’une station choisie comme départ', () => {
+  it('part du parking d’une station choisie comme départ', () => {
     const origin: Departure = {
       id: 'station:val-thorens',
       name: 'Val Thorens',
+      ...valThorens.coords,
       min: { chamrousse: 140 },
     };
     expect(paramsOf(origin, chamrousse)?.get('origin')).toBe(
-      `${valThorens.coords.lat},${valThorens.coords.lon}`,
+      `${valThorens.parking.lat},${valThorens.parking.lon}`,
     );
   });
 

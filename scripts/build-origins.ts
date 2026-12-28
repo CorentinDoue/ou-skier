@@ -1,7 +1,7 @@
 /**
  * Calcule la table des temps de route : de chaque point de départ proposé
- * (communes de plus de 5 000 habitants de la région, quelques grandes villes,
- * et les stations elles-mêmes) vers chaque station du catalogue.
+ * (mairies des communes de plus de 5 000 habitants, quelques grandes villes,
+ * et les stations elles-mêmes) vers le parking de chaque station du catalogue.
  *
  * À lancer à la main quand on ajoute une station ou un départ — les temps de
  * route ne changent pas d'un jour à l'autre. Le résultat est un fichier
@@ -25,8 +25,12 @@ const CACHE = path.join(root, '.local-data/origins-cache.json');
 const VALHALLA = 'https://valhalla1.openstreetmap.de';
 const USER_AGENT = 'matrice-temps-de-route/1.0';
 const PAUSE_MS = 1100;
-/** Au-delà, le serveur public refuse les matrices : on passe par l'itinéraire. */
-const MATRIX_MAX_KM = 100;
+/**
+ * Limites du serveur public pour un itinéraire à étapes : nombre de points, et
+ * somme des distances à vol d'oiseau (1 500 km, moins une marge).
+ */
+const MAX_LOCATIONS = 10;
+const MAX_TOTAL_KM = 1400;
 
 const DEPARTMENTS = ['01', '05', '26', '38', '69', '73', '74'];
 const MIN_POPULATION = 5000;
@@ -194,9 +198,15 @@ const EXCLUDED = WINTER_CLOSED.flatMap((pass) => [
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Heure de la dernière requête : jamais plus d'une par PAUSE_MS. */
+let lastPostAt = 0;
+
 const post = async (endpoint: string, body: unknown): Promise<any> => {
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    await sleep(PAUSE_MS * (attempt + 1));
+    await sleep(
+      Math.max(0, lastPostAt + PAUSE_MS * (attempt + 1) - Date.now()),
+    );
+    lastPostAt = Date.now();
     try {
       const response = await fetch(`${VALHALLA}/${endpoint}`, {
         method: 'POST',
@@ -233,25 +243,57 @@ const routeSeconds = async (
   return typeof seconds === 'number' ? seconds : undefined;
 };
 
-const matrixSeconds = async (
-  from: Point,
-  targets: Point[],
-): Promise<(number | undefined)[]> => {
-  const answer = await post('sources_to_targets', {
-    sources: [from],
-    targets,
-    costing: 'auto',
-    exclude_locations: EXCLUDED,
-  });
-  const row: { time?: number | null }[] = answer?.sources_to_targets?.[0] ?? [];
-  return targets.map((_, index) => row[index]?.time ?? undefined);
-};
-
 const km = (a: Point, b: Point): number =>
   Math.hypot(
     (a.lat - b.lat) * 111,
     (a.lon - b.lon) * 111 * Math.cos((a.lat * Math.PI) / 180),
   );
+
+/**
+ * Regroupe les arrivées en itinéraires départ → A → départ → B…, que le serveur
+ * sait calculer en une requête. Une arrivée trop lointaine reste seule.
+ */
+const batchTargets = <T extends Point>(from: Point, targets: T[]): T[][] => {
+  const batches: T[][] = [];
+  let total = Infinity;
+  for (const target of targets) {
+    const roundTrip = 2 * km(from, target);
+    const batch = batches.at(-1);
+    if (
+      !batch ||
+      batch.length * 2 >= MAX_LOCATIONS ||
+      total + roundTrip > MAX_TOTAL_KM
+    ) {
+      batches.push([target]);
+      total = roundTrip;
+    } else {
+      batch.push(target);
+      total += roundTrip;
+    }
+  }
+  return batches;
+};
+
+/**
+ * Temps vers plusieurs arrivées en une requête. Chaque étape est un itinéraire
+ * complet, au temps identique à une demande séparée. L'API de matrice du même
+ * serveur ne convient pas : elle rend parfois un trajet plus lent, ou rien.
+ */
+const routesSeconds = async (
+  from: Point,
+  targets: Point[],
+): Promise<(number | undefined)[]> => {
+  const point = ({ lat, lon }: Point): Point => ({ lat, lon });
+  const answer = await post('route', {
+    locations: targets.flatMap((target) => [point(from), point(target)]),
+    costing: 'auto',
+    exclude_locations: EXCLUDED,
+    directions_type: 'none',
+  });
+  const legs: { summary?: { time?: number } }[] = answer?.trip?.legs ?? [];
+  // Une étape sur deux est un retour au départ.
+  return targets.map((_, index) => legs[index * 2]?.summary?.time);
+};
 
 const check = async (): Promise<void> => {
   const only = process.argv[process.argv.indexOf('--check') + 1];
@@ -282,19 +324,21 @@ interface OriginPoint extends Point {
   name: string;
   kind: 'city' | 'station';
   dept?: string;
+  /** D'où part la route, quand ce n'est pas la position montrée sur la carte */
+  parking?: Point;
 }
 
 const loadOrigins = async (): Promise<OriginPoint[]> => {
   const origins: OriginPoint[] = [];
   for (const dept of DEPARTMENTS) {
     const response = await fetch(
-      `https://geo.api.gouv.fr/departements/${dept}/communes?fields=nom,code,population,centre`,
+      `https://geo.api.gouv.fr/departements/${dept}/communes?fields=nom,code,population,mairie`,
     );
     const communes = (await response.json()) as {
       nom: string;
       code: string;
       population?: number;
-      centre: { coordinates: [number, number] };
+      mairie: { coordinates: [number, number] };
     }[];
     for (const commune of communes) {
       if ((commune.population ?? 0) < MIN_POPULATION) continue;
@@ -303,8 +347,10 @@ const loadOrigins = async (): Promise<OriginPoint[]> => {
         name: commune.nom,
         kind: 'city',
         dept,
-        lat: commune.centre.coordinates[1],
-        lon: commune.centre.coordinates[0],
+        // La mairie, pas le centre géographique : à Chamonix ou à Passy, il
+        // tombe en pleine montagne et fausse les temps de 40 min et plus.
+        lat: commune.mairie.coordinates[1],
+        lon: commune.mairie.coordinates[0],
       });
     }
   }
@@ -318,6 +364,7 @@ const loadOrigins = async (): Promise<OriginPoint[]> => {
       kind: 'station',
       lat: station.coords.lat,
       lon: station.coords.lon,
+      parking: station.parking,
     });
   }
   return origins;
@@ -332,18 +379,21 @@ const build = async (): Promise<void> => {
     fs.writeFileSync(CACHE, JSON.stringify(cache));
   };
   const origins = await loadOrigins();
-  // Une cible par accès : l'accès principal (les coordonnées de la station)
-  // garde l'identifiant de la station, les autres y ajoutent leur nom.
+  // Une cible par accès : son parking. Seul l'accès principal n'a pas de nom.
   const accessesOf = (station: (typeof STATIONS)[number]) => [
-    { id: station.id, lat: station.coords.lat, lon: station.coords.lon },
-    ...(station.access ?? []).map((access) => ({
-      id: `${station.id}@${slug(access.name)}`,
-      name: access.name,
-      lat: access.lat,
-      lon: access.lon,
-      liftMin: access.liftMin,
+    { ...station.parking, name: undefined, liftMin: undefined },
+    ...(station.access ?? []).map(({ name, liftMin, parking }) => ({
+      ...parking,
+      name,
+      liftMin,
     })),
   ];
+  // Un trajet est reconnu par ses deux bouts : déplacer un parking le fait
+  // recalculer.
+  const tripKey = (origin: OriginPoint, target: Point): string => {
+    const from = origin.parking ?? origin;
+    return `${from.lat},${from.lon}>${target.lat},${target.lon}`;
+  };
   const targets = STATIONS.flatMap((station) =>
     accessesOf(station).map((access) => ({ ...access, station: station.id })),
   );
@@ -355,24 +405,20 @@ const build = async (): Promise<void> => {
   for (const [index, origin] of origins.entries()) {
     const todo = targets.filter(
       (target) =>
-        cache[`${origin.id}>${target.id}`] === undefined &&
+        cache[tripKey(origin, target)] === undefined &&
         origin.id !== `station:${target.station}`,
     );
-    const near = todo.filter((target) => km(origin, target) <= MATRIX_MAX_KM);
-    if (near.length > 0) {
-      const row = await matrixSeconds(origin, near);
-      near.forEach((target, at) => {
-        const seconds = row[at];
-        if (seconds !== undefined) cache[`${origin.id}>${target.id}`] = seconds;
-      });
-    }
-    // Trajets longs, ou que la matrice n'a pas su résoudre (grand détour).
-    for (const target of todo) {
-      const key = `${origin.id}>${target.id}`;
-      if (cache[key] !== undefined) continue;
-      const seconds = await routeSeconds(origin, target);
-      if (seconds === undefined) missing += 1;
-      else cache[key] = seconds;
+    const from = origin.parking ?? origin;
+    for (const batch of batchTargets(from, todo)) {
+      const row = await routesSeconds(from, batch);
+      for (const [at, target] of batch.entries()) {
+        // Une seule arrivée hors d'atteinte fait échouer tout le groupe.
+        const seconds =
+          row[at] ??
+          (batch.length > 1 ? await routeSeconds(from, target) : undefined);
+        if (seconds === undefined) missing += 1;
+        else cache[tripKey(origin, target)] = seconds;
+      }
     }
     save();
     if (todo.length > 0) {
@@ -395,18 +441,17 @@ const build = async (): Promise<void> => {
           let best: { seconds: number; name?: string } | undefined;
           for (const access of accessesOf(station)) {
             const drive =
-              known && !station.driveEstimated && access.id === station.id
+              known && !station.driveEstimated && !access.name
                 ? station.driveMin[known] * 60
-                : cache[`${origin.id}>${access.id}`];
+                : cache[tripKey(origin, access)];
             if (drive === undefined || drive < 0) continue;
             // Ce qui compte est le temps pour être sur les pistes : la
             // remontée d'un accès non skiable s'ajoute à la route.
-            const seconds =
-              drive + ('liftMin' in access ? (access.liftMin ?? 0) : 0) * 60;
+            const seconds = drive + (access.liftMin ?? 0) * 60;
             if (!best || seconds < best.seconds) {
               best = {
                 seconds,
-                ...('name' in access ? { name: access.name } : {}),
+                ...(access.name ? { name: access.name } : {}),
               };
             }
           }
@@ -468,15 +513,6 @@ const build = async (): Promise<void> => {
     `${output.origins.length} départs écrits, ${missing} trajets sans itinéraire`,
   );
 };
-
-/** Identifiant d'un accès dans le cache : « Bourg-Saint-Maurice » → « bourg-saint-maurice ». */
-const slug = (name: string): string =>
-  name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 
 /** Commune du départ par défaut : Grenoble. */
 const DEFAULT_ORIGIN = '38185';

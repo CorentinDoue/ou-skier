@@ -5,6 +5,7 @@ export type StationGroup = 'proche' | 'loin' | 'appartement';
 /** Accès routier à un domaine : village ou gare de remontée de vallée. */
 export interface StationAccess {
   name: string;
+  /** Position approximative, repère pour contrôler celle du parking */
   lat: number;
   lon: number;
   /**
@@ -13,7 +14,7 @@ export interface StationAccess {
    * s'ajoutent au temps de route. Absent pour un accès skiable.
    */
   liftMin?: number;
-  /** Parking où mène le lien « Itinéraire » (voir `Station.parking`) */
+  /** Parking où mène la route par cet accès (voir `Station.parking`) */
   parking: { lat: number; lon: number };
 }
 
@@ -35,17 +36,17 @@ export interface Station {
   /** Altitude représentative des pistes de fond (m, approximative) */
   nordicAlt?: number;
   /**
-   * Coordonnées approximatives, servent à choisir la maille météo. C'est
-   * aussi l'accès principal du domaine pour le calcul des temps de route.
+   * Coordonnées approximatives, servent à choisir la maille météo et à placer
+   * la station sur la carte. La route, elle, mène à `parking`.
    */
   coords: { lat: number; lon: number };
   /**
-   * Parking de l'accès principal, où mène le lien « Itinéraire ». Distinct de
-   * `coords`, qui fixe la maille météo et le temps de route : le déplacer ne
-   * change ni l'un ni l'autre. Choisir le parking public que la station indique
-   * aux visiteurs à la journée, au pied des pistes ou du départ de fond, et
-   * poser le point sur la photo aérienne de l'IGN. Pour un parking couvert, le
-   * poser sur la rue, devant l'entrée des voitures.
+   * Parking de l'accès principal, où mènent le temps de route et le lien
+   * « Itinéraire » : relancer `pnpm origins` après l'avoir déplacé. Choisir le
+   * parking public que la station indique aux visiteurs à la journée, au pied
+   * des pistes ou du départ de fond, et poser le point sur la photo aérienne de
+   * l'IGN. Pour un parking couvert, le poser sur la rue, devant l'entrée des
+   * voitures.
    */
   parking: { lat: number; lon: number };
   /**
