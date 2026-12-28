@@ -6,6 +6,7 @@ import { confidenceFor, observedDepthAt } from './forecast';
 import { scorePractice } from './score';
 import {
   SNOW_PARAMS,
+  coldShareLeft,
   simulateSnowpack,
   snowFraction,
   snowRatio,
@@ -130,7 +131,46 @@ describe('simulateSnowpack', () => {
     expect(last.coldCm).toBeLessThan(states[23]!.powderCm / 2);
   });
 
-  it('une neige humidifiée puis regelée n’est plus de la neige froide', () => {
+  it('un redoux court n’abîme qu’une partie de la neige froide', () => {
+    // Redoux humide de plus en plus long, puis retour du froid.
+    const after = (length: number) => {
+      const states = simulateSnowpack(
+        makeHours([
+          SNOWING,
+          ...Array.from({ length: 4 }, () => SUNNY_COLD),
+        ]).map((hour, index) =>
+          index >= 48 && index < 48 + length
+            ? { ...hour, ...MILD_CLOUDY(12), wetBulbC: 2 }
+            : hour,
+        ),
+      );
+      return {
+        peak: Math.max(...states.map((state) => state.wetness)),
+        coldCm: states[states.length - 1]!.coldCm,
+      };
+    };
+    const runs = Array.from({ length: 40 }, (_, length) => after(length));
+    const intact = runs[0]!.coldCm;
+    const partial = runs.filter(({ peak }) => peak > 0.12 && peak < 0.28);
+    expect(partial.length).toBeGreaterThan(0);
+    for (const { coldCm } of partial) {
+      expect(coldCm).toBeGreaterThan(0);
+      expect(coldCm).toBeLessThan(intact);
+    }
+    const soaked = runs.filter(({ peak }) => peak >= 0.3);
+    expect(soaked.length).toBeGreaterThan(0);
+    for (const { coldCm } of soaked) expect(coldCm).toBe(0);
+  });
+
+  it('la neige froide se perd peu à peu entre les deux seuils d’humidité', () => {
+    expect(coldShareLeft(0.05)).toBe(1);
+    expect(coldShareLeft(0.1)).toBe(1);
+    expect(coldShareLeft(0.2)).toBeCloseTo(0.5);
+    expect(coldShareLeft(0.3)).toBe(0);
+    expect(coldShareLeft(1.5)).toBe(0);
+  });
+
+  it('une neige mouillée puis regelée n’est plus de la neige froide', () => {
     const states = simulateSnowpack(
       makeHours([SNOWING, RAINING, SUNNY_COLD, SUNNY_COLD]),
     );
