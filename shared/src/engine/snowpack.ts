@@ -67,7 +67,9 @@ export const SNOW_PARAMS = {
   /**
    * Neige froide : une chute restée sèche se tasse vite, mais pas jusqu'à
    * disparaître. Tassée de moitié, elle reste meuble hors des pistes tant
-   * qu'elle n'a pas été humidifiée, et s'use lentement (~5 % par jour).
+   * qu'elle n'a pas été mouillée, et s'use lentement (~5 % par jour). Un redoux
+   * court n'abîme que le dessus : elle se perd peu à peu entre `moistThreshold`
+   * et `wetThreshold`.
    */
   coldSettledRatio: 0.5,
   coldLossPerHour: 0.998,
@@ -93,7 +95,7 @@ export interface HourlySnow {
   rainMm: number;
   /** Neige fraîche restée sèche et froide depuis sa chute (cm) */
   powderCm: number;
-  /** Neige tassée mais jamais humidifiée depuis sa chute, encore meuble (cm) */
+  /** Neige tassée mais jamais mouillée depuis sa chute, encore meuble (cm) */
   coldCm: number;
   /** Neige récente, sèche ou humide, pas encore fondue (cm) */
   freshCm: number;
@@ -131,6 +133,16 @@ export const snowFraction = (wetBulbC: number): number => {
   if (wetBulbC <= low) return 1;
   if (wetBulbC >= high) return 0;
   return 1 - (wetBulbC - low) / (high - low);
+};
+
+/**
+ * Part de la neige froide épargnée par un épisode humide, selon l'humidité la
+ * plus forte qu'il a atteinte : intacte sous le seuil où la poudreuse se perd,
+ * nulle une fois la surface mouillée.
+ */
+export const coldShareLeft = (peakWetness: number): number => {
+  const { moistThreshold: low, wetThreshold: high } = SNOW_PARAMS;
+  return Math.min(1, Math.max(0, (high - peakWetness) / (high - low)));
 };
 
 /**
@@ -223,12 +235,12 @@ export const simulateSnowpack = (hours: HourlyInput[]): HourlySnow[] => {
       depthDeltaCm -= p.depthRainCmPerMm * rainMm;
     }
     wetness = Math.min(wetness, p.maxWetness);
+    // La même humidité n'abîme qu'une fois : seul un nouveau maximum compte.
+    const spared = coldShareLeft(peakWetness);
     peakWetness = Math.max(peakWetness, wetness);
+    coldCm = spared === 0 ? 0 : (coldCm * coldShareLeft(peakWetness)) / spared;
 
-    if (wetness >= p.moistThreshold) {
-      powderCm = 0;
-      coldCm = 0;
-    }
+    if (wetness >= p.moistThreshold) powderCm = 0;
     // Une surface de nouveau mouillée n'est plus ni fraîche ni une croûte.
     if (wetness >= p.wetThreshold) {
       crust = false;
